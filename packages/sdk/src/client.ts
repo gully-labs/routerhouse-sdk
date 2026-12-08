@@ -1,6 +1,6 @@
 import { RouterHouseError } from './errors.js';
 import { FALLBACK_CHAINS } from './chains.generated.js';
-import type { Chain, Order, OrderParams, Quote, QuoteParams, RateLimitInfo, TxStatus, VenueList, Hex, Transaction, Address, ApprovalStep } from './types.js';
+import type { Chain, Order, OrderParams, Quote, QuoteParams, StockList, StockQuote, StockQuoteParams, RateLimitInfo, TxStatus, VenueList, Hex, Transaction, Address, ApprovalStep } from './types.js';
 
 export const DEFAULT_BASE_URL = 'https://api.routerhouse.xyz';
 
@@ -35,6 +35,7 @@ function query(p: QuoteParams & Partial<OrderParams>): string {
   if (p.feeRecipient) q.set('feeRecipient', p.feeRecipient);
   if (p.taker) q.set('taker', p.taker);
   if (p.recipient) q.set('recipient', p.recipient);
+  if (p.private) q.set('private', '1');
   return q.toString();
 }
 
@@ -115,6 +116,21 @@ export class RouterHouse {
    */
   order(params: OrderParams, signal?: AbortSignal): Promise<Order> {
     return this.get(`/v1/order?${query(params)}`, signal);
+  }
+
+  /** Tokenised stocks on a chain, with the issuer's rules. Quotes only: stock trading opens after audit and counsel. */
+  stocks(chainId: number, signal?: AbortSignal): Promise<StockList> {
+    return this.get(`/v1/stocks?chainId=${encodeURIComponent(String(chainId))}`, signal);
+  }
+
+  /** A quote for buying or selling a stock token for a dollar amount, judged against a reference price. Never tradable yet. */
+  stockQuote(p: StockQuoteParams, signal?: AbortSignal): Promise<StockQuote> {
+    const q = new URLSearchParams();
+    q.set('chainId', String(p.chainId));
+    q.set('token', p.token);
+    if (p.side) q.set('side', p.side);
+    if (p.amountUsd !== undefined) q.set('amountUsd', String(p.amountUsd));
+    return this.get(`/v1/stocks/quote?${q.toString()}`, signal);
   }
 
   /** Status of a sent transaction. */
@@ -316,6 +332,11 @@ export async function executeOrder(client: RouterHouse, sender: TransactionSende
     if (o.taker && o.taker.toLowerCase() !== taker.toLowerCase()) throw new RouterHouseError('The order was built for another account', 'UNSAFE_ORDER', 0);
     if (!opts.allowOtherRecipient && o.recipient && o.recipient.toLowerCase() !== taker.toLowerCase()) throw new RouterHouseError('The order sends the output to another account', 'UNSAFE_ORDER', 0);
     if (o.transaction && o.transaction.chainId !== chainId) throw new RouterHouseError('The order is for another chain', 'UNSAFE_ORDER', 0);
+    // Nothing is approved or sent for a route the fair-price rule refuses or a stock token (quotes only).
+    if (o.tradable === false || o.fairPrice?.verdict === 'refuse') {
+      const stock = o.safety?.outputToken?.stock || o.safety?.inputToken?.stock;
+      throw new RouterHouseError(o.tradableReason || o.fairPrice?.text || 'This route is not tradable', stock ? 'STOCK_TRADING_CLOSED' : 'FAIR_PRICE_REFUSED', 0, { fairPrice: o.fairPrice });
+    }
   };
 
   let order = await client.order(params, opts.signal);

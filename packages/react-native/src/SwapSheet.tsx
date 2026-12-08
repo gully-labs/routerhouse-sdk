@@ -78,9 +78,11 @@ export function SwapSheet(p: SwapSheetProps) {
           </View>
           {f ? <View style={{ gap: 4 }}>{[row('At least', f.atLeast), row('Price protection', f.protection), row('Route', f.route), row('Router fee', f.routerFee)]}</View> : null}
           {f ? <View style={{ gap: 2 }}>{f.venues.map((v) => row((v.chosen ? '> ' : '  ') + v.name, `${v.out}  ${v.note}`))}</View> : null}
-          <Pressable accessibilityRole="button" disabled={busy || !quote || !p.sender || !p.taker} onPress={go}
-            style={{ minHeight: 48, borderRadius: 12, backgroundColor: t.accent, alignItems: 'center', justifyContent: 'center', opacity: busy || !quote || !p.sender ? 0.5 : 1 }}>
-            {busy ? <ActivityIndicator color={t.onAccent} /> : <Text style={{ color: t.onAccent, fontWeight: '600' }}>{!p.sender || !p.taker ? 'Connect a wallet' : quote ? 'Swap' : 'Enter an amount'}</Text>}
+          {f ? <View style={{ gap: 4 }}>{f.checks.map((c, i) => <Text key={i} style={{ color: c.level === 'bad' ? t.down : t.ink2, fontSize: 12 }}>{c.level === 'bad' ? '! ' : c.level === 'warn' ? '~ ' : ''}{c.text}</Text>)}</View> : null}
+          {f && !f.tradable ? <Text style={{ color: t.down, fontSize: 13 }}>Not tradable: {f.blockedReason}</Text> : null}
+          <Pressable accessibilityRole="button" disabled={busy || !quote || !p.sender || !p.taker || (f !== null && !f.tradable)} onPress={go}
+            style={{ minHeight: 48, borderRadius: 12, backgroundColor: t.accent, alignItems: 'center', justifyContent: 'center', opacity: busy || !quote || !p.sender || (f !== null && !f.tradable) ? 0.5 : 1 }}>
+            {busy ? <ActivityIndicator color={t.onAccent} /> : <Text style={{ color: t.onAccent, fontWeight: '600' }}>{!p.sender || !p.taker ? 'Connect a wallet' : !quote ? 'Enter an amount' : f && !f.tradable ? 'Not tradable' : 'Swap'}</Text>}
           </Pressable>
           {msg ? <Text style={{ color: t.ink2, fontSize: 13 }}>{msg}</Text> : null}
           <Text style={{ color: t.muted, fontSize: 12 }}>Routed by RouterHouse by Gully Core. Outside venues pass through a fill router that is not audited. Your wallet signs every step.</Text>

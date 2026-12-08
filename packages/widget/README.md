@@ -1,6 +1,7 @@
 # @routerhouse/widget
 
-A swap box for any page. It never signs: it lists the visitor's wallets (EIP-6963, the Gully Wallet first; or
+A swap box for any page. Before anything is signed it shows the fair-price verdict and the safety checks; a route the
+API marks not tradable (fair price refused, or a tokenised stock) keeps the Swap button off and says why. It never signs: it lists the visitor's wallets (EIP-6963, the Gully Wallet first; or
 `window.ethereum`) and every transaction is confirmed in that wallet.
 
 ```sh

@@ -39,6 +39,13 @@ Any other wallet works through a `TransactionSender` (`sendTransaction({ to, dat
 - **Errors** are `RouterHouseError` with the API's `code` (`NO_ROUTE`, `RATE_LIMITED`, `NOT_SUPPORTED_YET`, ...),
   `status`, `retryAfter` and `retryable`. Reads are retried twice on 429 / 503 / network errors, honouring `Retry-After`
   (`retries`, `maxRetryDelayMs`, `timeoutMs` options); every call takes an `AbortSignal`.
+- **Fair price and checks:** every quote carries `fairPrice` (the route against an independent price: `ok`, `warn`,
+  `refuse`, `none`) and `safety` (transfer, sell-back and liquidity checks in plain words), plus `tradable`. Show both
+  before anything is signed. `executeOrder` sends nothing, not even an approval, for a route with `tradable: false`
+  (`FAIR_PRICE_REFUSED`, or `STOCK_TRADING_CLOSED` for tokenised stocks).
+- **Stocks (quotes only):** `stocks(chainId)` lists tokenised stocks with the issuer's rules; `stockQuote({ chainId, token,
+  side, amountUsd })` quotes a dollar amount against a reference price. Stock trading opens after audit and counsel.
+- **Private mode:** `private: true` on a quote or order (the call is counted with no chain or dollar figure, never cached).
 - **Integrator fees are not supported yet**: the API refuses `platformFeeBps` > 0 with `NOT_SUPPORTED_YET`, and the SDK
   shows that refusal rather than dropping the field.
 - Outside venues pass through a fill router that is not audited. Kinetiq Elysium and Anubis route through Gully Core

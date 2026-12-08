@@ -4,7 +4,7 @@
 // `gullycore router swap` from @gullylabs/core-cli).
 import { readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { RouterHouse, RouterHouseError, resolveToken, tokensFor, chainName, parseUnits, formatUnits, bps, FALLBACK_CHAINS, DEFAULT_BASE_URL, type Address, type Hex, type ChainIdentity } from '@routerhouse/sdk';
+import { RouterHouse, RouterHouseError, type Quote, resolveToken, tokensFor, chainName, parseUnits, formatUnits, bps, FALLBACK_CHAINS, DEFAULT_BASE_URL, type Address, type Hex, type ChainIdentity } from '@routerhouse/sdk';
 import { styleFor, banner, header, hint, accent, muted, type Style } from './brand.js';
 import { configPath, readSettings, writeSettings, removeSettingsFile, resolveKey, scrub, type Settings } from './config.js';
 
@@ -50,6 +50,8 @@ const usage = () => `Usage: routerhouse <command> [options]   (short name: rh)
   init    [--chain base] [--base-url <url>]    save a default chain (and API URL) for this computer
   keys    status | set | remove | check        your Gully RPC key (set reads it from stdin; never printed)
   doctor                                       check Node, the API, your key and your settings
+  stocks  list --chain robinhood                tokenised stocks with the issuer's rules (quotes only)
+  stocks  quote --chain robinhood --token NVDA [--side buy|sell] [--usd 100]
   venue check --chain elysium --address 0x...  venue checks (open with the venue registry)
 
   Chains: every chain the API serves (routerhouse chains), by short name, full name or id.
@@ -80,6 +82,22 @@ export function parseArgs(argv: string[]): { cmd: string; pos: string[]; f: Reco
 }
 
 class Usage extends Error {}
+
+/** The fair-price line and the pre-sign safety lines, plain words, as the API gives them. */
+export function fairSafetyLines(q: { fairPrice?: Quote['fairPrice']; safety?: Quote['safety']; tradable?: boolean; tradableReason?: string | null }): Array<{ text: string; strong?: boolean }> {
+  const l: Array<{ text: string; strong?: boolean }> = [];
+  if (q.fairPrice) {
+    const tags: Record<string, string> = { ok: 'fair price: ok', warn: 'fair price: WARNING', refuse: 'fair price: REFUSED', none: 'fair price: no reference' };
+    const tag = tags[q.fairPrice.verdict] ?? `fair price: ${q.fairPrice.verdict}`;
+    l.push({ text: `${tag}. ${q.fairPrice.text}`, strong: q.fairPrice.verdict === 'warn' || q.fairPrice.verdict === 'refuse' });
+  }
+  if (q.safety) {
+    l.push({ text: `checks: ${q.safety.summaryText}`, strong: q.safety.summary === 'risk' });
+    for (const r of q.safety.risks ?? []) l.push({ text: `  ${r.level === 'risk' ? 'RISK' : r.level === 'caution' ? 'caution' : 'note'}: ${r.text}`, strong: r.level === 'risk' });
+  }
+  if (q.tradable === false) l.push({ text: `not tradable: ${q.tradableReason ?? 'no transaction is built for this route'}`, strong: true });
+  return l;
+}
 const s = (v: string | true | undefined, name: string): string => { if (typeof v !== 'string' || !v) throw new Usage(`--${name} is required`); return v; };
 
 /** Resolves --chain against the chain list (the live list from the API; the built-in list when it cannot be reached). */
@@ -186,8 +204,9 @@ export async function run(argv: string[], outOrEnv?: ((s: string) => void) | Run
       out(`${formatUnits(q.inAmount, tin.decimals)} ${tin.symbol} -> about ${accent(st, `${formatUnits(q.outAmount, tout.decimals)} ${tout.symbol}`, true)} on ${chainName(chainId, chainsMemo ?? undefined)}`);
       out(`at least ${formatUnits(q.minOutAmount, tout.decimals)} ${tout.symbol} (price protection ${bps(q.slippageBps)}${q.slippageMode === 'auto' ? ', auto' : ''})`);
       out(`router fee ${q.routerFee.bps === 0 ? 'none (Gully Core pools)' : bps(q.routerFee.bps)}; price impact ${bps(q.priceImpactBps)}`);
+      for (const l of fairSafetyLines(q)) out(l.strong ? accent(st, l.text, true) : l.text);
       out('venues compared:');
-      for (const v of q.venues) out(`  ${v.chosen ? accent(st, '>') : ' '} ${v.name.padEnd(28)} ${formatUnits(v.outAmount, tout.decimals).padStart(18)}  ${v.chosen ? 'route' : v.vsChosenBps === null ? '' : (v.vsChosenBps / 100).toFixed(2) + '%'}`);
+      for (const v of q.venues) out(`  ${v.chosen ? accent(st, '>') : ' '} ${v.name.padEnd(36)} ${formatUnits(v.outAmount, tout.decimals).padStart(18)}  ${v.chosen ? 'route' : v.vsChosenBps === null ? '' : (v.vsChosenBps / 100).toFixed(2) + '%'}`);
       if ('transaction' in q) {
         const o = q as import('@routerhouse/sdk').Order;
         if (o.approvals.length) { out('approve first (send from the taker, then run order again):'); for (const x of o.approvals) out(`  to ${x.transaction.to} data ${x.transaction.data}`); }
@@ -278,6 +297,40 @@ export async function run(argv: string[], outOrEnv?: ((s: string) => void) | Run
       out(ok ? 'all good' : 'something needs a look (see NO above)');
       if (ok) next('routerhouse quote --chain base --in ETH --out USDC --amount 0.01');
       return ok ? 0 : 1;
+    }
+    if (cmd === 'stocks') {
+      const sub = pos[0] ?? 'list';
+      const id = await chainOfLive(f.chain);
+      const list = await rh.stocks(id);
+      if (sub === 'list') {
+        if (json) return out(JSON.stringify(list, null, 2)), 0;
+        head();
+        for (const x of list.stocks) out(`${x.symbol.padEnd(8)} ${x.issuer.padEnd(12)} ${x.address}${x.quoted ? '' : muted(st, `  (not quoted: ${x.excludedReason ?? 'n/a'})`)}`);
+        out(muted(st, list.tradableReason));
+        next(`routerhouse stocks quote --chain ${chainKey(id)} --token ${list.stocks[0]?.symbol ?? '<symbol>'} --usd 100`);
+        return 0;
+      }
+      if (sub === 'quote') {
+        const t = s(f.token, 'token');
+        const hit = list.stocks.find((x) => x.address.toLowerCase() === t.toLowerCase() || x.symbol.toLowerCase() === t.toLowerCase() || x.ticker.toLowerCase() === t.toLowerCase());
+        if (!hit) throw new Usage(`no stock "${t}" on ${chainName(id, chainsMemo ?? undefined)} (routerhouse stocks list --chain ${chainKey(id)})`);
+        const side = typeof f.side === 'string' ? f.side : 'buy';
+        if (side !== 'buy' && side !== 'sell') throw new Usage('--side is buy or sell');
+        const usd = typeof f.usd === 'string' ? Number(f.usd) : 100;
+        if (!(usd > 0)) throw new Usage('--usd must be a dollar amount above 0');
+        const q = await rh.stockQuote({ chainId: id, token: hit.address, side, amountUsd: usd });
+        if (json) return out(JSON.stringify(q, null, 2)), 0;
+        head();
+        out(`${side} $${usd} of ${hit.symbol} on ${chainName(id, chainsMemo ?? undefined)}: ${q.effectiveUsd === null ? 'no price' : accent(st, `$${q.effectiveUsd.toFixed(2)} per share-token`, true)} (router fee included)`);
+        out(`reference: ${(q.reference.label ?? q.reference.basis).replace(/\.$/, '')}${q.deviationBps === null ? '' : `; ${(Math.abs(q.deviationBps) / 100).toFixed(2)}% ${q.deviationBps > 0 ? 'worse' : 'better'} for you`}; market ${q.market.state}`);
+        out(`fair price: ${q.fairPrice.verdict}. ${q.fairPrice.text}`);
+        out('venues compared:');
+        for (const v of q.venues) out(`  ${v.best ? accent(st, '>') : ' '} ${v.name.padEnd(28)} ${v.effectiveUsd === null ? '-' : '$' + v.effectiveUsd.toFixed(2)}`);
+        for (const line of q.wrapper?.lines ?? []) out(muted(st, `issuer: ${line}`));
+        out(`quotes only: ${q.tradableReason}`);
+        return 0;
+      }
+      throw new Usage(`unknown stocks command "${sub}" (list, quote)`);
     }
     if (cmd === 'venue') {
       if (pos[0] !== 'check') throw new Usage('usage: routerhouse venue check --chain <name> --address 0x...');

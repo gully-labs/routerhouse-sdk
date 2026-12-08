@@ -190,3 +190,29 @@ test('Anubis and Elysium: names, native coins and default tokens resolve', () =>
   assert.ok(resolveToken(6714, 'DAI'));
   assert.equal(chainName(424242), 'Chain 424242');
 });
+
+test('stocks: list and dollar quote use the spec paths and params', async () => {
+  const f = fake((u) => ({ body: u.pathname === '/v1/stocks' ? { chainId: 4663, tradable: false, tradableReason: 'quotes only', stocks: [], notes: [] } : { tradable: false } }));
+  const rh = new RouterHouse({ fetch: f.fetch });
+  assert.equal((await rh.stocks(4663)).tradable, false);
+  await rh.stockQuote({ chainId: 4663, token: USDC, side: 'sell', amountUsd: 250 });
+  const u = new URL(f.calls[1].url);
+  assert.equal(u.pathname, '/v1/stocks/quote');
+  assert.equal(u.searchParams.get('token'), USDC);
+  assert.equal(u.searchParams.get('side'), 'sell');
+  assert.equal(u.searchParams.get('amountUsd'), '250');
+});
+
+test('private mode is sent as ?private=1', async () => {
+  const f = fake(() => ({ body: {} }));
+  await new RouterHouse({ fetch: f.fetch }).quote({ chainId: 8453, inputToken: NATIVE, outputToken: USDC, amount: '1', private: true });
+  assert.equal(new URL(f.calls[0].url).searchParams.get('private'), '1');
+});
+
+test('executeOrder sends nothing (not even an approval) for a refused route or a stock token', async () => {
+  const sender = { async sendTransaction() { throw new Error('must not be called'); }, async sendCalls() { throw new Error('must not be called'); } };
+  const refused = fake(() => ({ body: { ...BASE_ORDER, tradable: false, tradableReason: 'The route gives 9 % less than the independent price.', fairPrice: { verdict: 'refuse', text: '9 % under' }, safety: { outputToken: { stock: false }, inputToken: { stock: false } }, approvals: [erc20Step()], transaction: null } }));
+  await assert.rejects(executeOrder(new RouterHouse({ fetch: refused.fetch }), sender, { chainId: 8453, inputToken: USDC, outputToken: NATIVE, amount: '1000000', taker: TAKER }), (e) => e.code === 'FAIR_PRICE_REFUSED');
+  const stock = fake(() => ({ body: { ...BASE_ORDER, tradable: false, tradableReason: 'Stock trading opens after audit and counsel.', fairPrice: { verdict: 'ok', text: 'ok' }, safety: { outputToken: { stock: true }, inputToken: { stock: false } }, approvals: [], transaction: null } }));
+  await assert.rejects(executeOrder(new RouterHouse({ fetch: stock.fetch }), sender, { chainId: 4663, inputToken: USDC, outputToken: NATIVE, amount: '1000000', taker: TAKER }), (e) => e.code === 'STOCK_TRADING_CLOSED');
+});

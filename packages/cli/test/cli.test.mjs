@@ -37,3 +37,28 @@ test('json and usage errors', async () => {
   assert.deepEqual(parseArgs(['x', '--a', '1', '--b']).f, { a: '1', b: true });
   assert.equal(chainOf('elysium'), 99901);
 });
+
+test('quote prints the fair-price line and the safety lines; stocks list and quote are quote-only', async () => {
+  const fp = { verdict: 'warn', code: 'gap-warn', deviationBps: 140, text: '1.4 % under the independent price.' };
+  const safety = { summary: 'caution', summaryText: 'One thing to look at.', risks: [{ level: 'caution', code: 'thin', text: 'The pool holds under $500.' }] };
+  const seen = []; const lines = [];
+  const c = new RouterHouse({ fetch: async (url) => { seen.push(String(url)); const u = new URL(url);
+    const body = u.pathname === '/v1/chains' ? { chains: [{ name: 'Base', chainId: 8453, family: 'evm', nativeToken: 'ETH', status: 'live' }, { name: 'Robinhood Chain', chainId: 4663, family: 'evm', nativeToken: 'ETH', status: 'live' }] }
+      : u.pathname === '/v1/stocks' ? { chainId: 4663, tradable: false, tradableReason: 'Stock trading opens after audit and counsel.', stocks: [{ address: '0xd0601CE157Db5bdC3162BbaC2a2C8aF5320D9EEC', symbol: 'NVDA', ticker: 'NVDA', decimals: 18, issuer: 'Robinhood', quoted: true, excludedReason: null }], notes: [] }
+      : u.pathname === '/v1/stocks/quote' ? { effectiveUsd: 131.2, deviationBps: 9, reference: { basis: 'official', label: 'Official feed.' }, market: { state: 'open' }, fairPrice: { verdict: 'ok', text: 'Within 0.09 %.' }, venues: [{ name: 'Uniswap v3', effectiveUsd: 131.2, best: true }], wrapper: { lines: ['The issuer can pause all transfers.'] }, tradable: false, tradableReason: 'Stock trading opens after audit and counsel.' }
+      : { ...QUOTE, fairPrice: fp, safety, tradable: true, tradableReason: null };
+    return new Response(JSON.stringify(body), { status: 200 }); } });
+  assert.equal(await run(['quote', '--chain', 'base', '--in', 'ETH', '--out', 'USDC', '--amount', '0.01'], (l) => lines.push(l), c), 0);
+  const t = lines.join('\n');
+  assert.match(t, /fair price: WARNING\. 1\.4 % under/);
+  assert.match(t, /checks: One thing to look at\./);
+  assert.match(t, /caution: The pool holds under \$500\./);
+  const s1 = [];
+  assert.equal(await run(['stocks', 'list', '--chain', 'robinhood'], (l) => s1.push(l), c), 0);
+  assert.match(s1.join('\n'), /NVDA/);
+  const s2 = [];
+  assert.equal(await run(['stocks', 'quote', '--chain', 'robinhood', '--token', 'nvda', '--usd', '50'], (l) => s2.push(l), c), 0);
+  assert.match(s2.join('\n'), /\$131\.20 per share-token/);
+  assert.match(s2.join('\n'), /quotes only: Stock trading opens after audit and counsel\./);
+  assert.ok(seen.some((x) => x.includes('/v1/stocks/quote') && x.includes('amountUsd=50')));
+});

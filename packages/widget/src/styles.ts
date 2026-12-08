@@ -44,4 +44,10 @@ select { background: var(--rh-surface-2); border: 1px solid var(--rh-line); bord
 a { color: var(--rh-accent-text); }
 :focus-visible { outline: 2px solid var(--rh-accent-text); outline-offset: 2px; }
 @media (prefers-reduced-motion: no-preference) { .go { transition: filter 120ms; } .go:not([disabled]):hover { filter: brightness(1.08); } }
+
+.facts .check { display: block; font-size: 12px; line-height: 16px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--rh-line); color: var(--rh-ink-2); }
+.facts .check strong { font-weight: 600; margin-right: 4px; }
+.facts .check.ok { color: var(--rh-ink-2); }
+.facts .check.warn { border-color: var(--rh-warn); }
+.facts .check.bad { border-color: var(--rh-down); }
 `;

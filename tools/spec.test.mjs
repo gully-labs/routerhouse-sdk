@@ -25,11 +25,12 @@ function fields(name) {
 }
 const props = (schema) => new Set(Object.keys((schema.allOf ? schema.allOf.at(-1) : schema).properties ?? {}));
 
-const MAP = { Quote: 'Quote', Order: 'Order', Chain: 'Chain', Venue: 'Venue', VenueList: 'VenueList', Status: 'TxStatus', Transaction: 'Transaction', Approval: 'ApprovalStep', VenueQuote: 'VenueQuote' };
+const MAP = { Quote: 'Quote', Order: 'Order', Chain: 'Chain', Venue: 'Venue', VenueList: 'VenueList', Status: 'TxStatus', Transaction: 'Transaction', Approval: 'ApprovalStep', VenueQuote: 'VenueQuote', FairPrice: 'FairPrice', ReferenceSide: 'ReferenceSide', Safety: 'Safety', WrapperFacts: 'WrapperFacts', StockList: 'StockList', StockQuote: 'StockQuote' };
 
 test('every response field in the spec is typed in the SDK', () => {
   for (const [schema, iface] of Object.entries(MAP)) {
-    const s = spec.components.schemas[schema];
+    const s0 = spec.components.schemas[schema];
+    const s = Array.isArray(s0?.type) ? { properties: s0.properties } : s0;
     assert.ok(s, `spec has no schema ${schema}`);
     const have = new Set([...fields(iface), ...(iface === 'Order' ? fields('Quote') : [])]);
     for (const p of props(s)) assert.ok(have.has(p), `${schema}.${p} is in the spec but not in types.ts ${iface}`);
@@ -37,17 +38,17 @@ test('every response field in the spec is typed in the SDK', () => {
 });
 
 test('every path in the spec has a client method, and the client calls no path the spec lacks', () => {
-  const want = { '/v1/chains': 'chains(', '/v1/chains/{chainId}/venues': 'venues(', '/v1/quote': 'quote(', '/v1/order': 'order(', '/v1/status/{tx}': 'status(' };
+  const want = { '/v1/chains': 'chains(', '/v1/chains/{chainId}/venues': 'venues(', '/v1/quote': 'quote(', '/v1/order': 'order(', '/v1/stocks': 'stocks(', '/v1/stocks/quote': 'stockQuote(', '/v1/status/{tx}': 'status(' };
   assert.deepEqual(Object.keys(spec.paths).sort(), Object.keys(want).sort(), 'the spec paths changed: add a client method');
   for (const m of Object.values(want)) assert.ok(client.includes(m), `client.ts lacks ${m}`);
 });
 
 test('every query parameter in the spec is sent by the SDK', () => {
   const sent = [...client.matchAll(/q\.set\('(\w+)'/g)].map((m) => m[1]);
-  for (const p of ['/v1/quote', '/v1/order']) {
+  for (const p of ['/v1/quote', '/v1/order', '/v1/stocks/quote']) {
     for (const par of spec.paths[p].get.parameters) assert.ok(sent.includes(par.name), `${p} ?${par.name} is not sent by query() in client.ts`);
   }
-  for (const s of sent) assert.ok(spec.paths['/v1/order'].get.parameters.some((x) => x.name === s), `client.ts sends ?${s}, which the spec does not list`);
+  for (const s of sent) assert.ok([...spec.paths['/v1/order'].get.parameters, ...spec.paths['/v1/stocks/quote'].get.parameters].some((x) => x.name === s), `client.ts sends ?${s}, which the spec does not list`);
 });
 
 test('the API key header matches the spec', () => {
@@ -56,5 +57,9 @@ test('the API key header matches the spec', () => {
 });
 
 test('error codes the spec names are typed', () => {
-  for (const c of spec.components.schemas.Error.properties.error.properties.code.examples ?? []) assert.ok(errors.includes(`'${c}'`), `error code ${c} is not in RouterHouseErrorCode`);
+  const named = new Set(spec.components.schemas.Error.properties.error.properties.code.examples ?? []);
+  // codes the spec names in response descriptions (e.g. "422 FAIR_PRICE_REFUSED")
+  for (const path of Object.values(spec.paths)) for (const r of Object.values(path.get.responses)) for (const m of String(r.description ?? '').matchAll(/\b([A-Z][A-Z_]{4,})\b/g)) named.add(m[1]);
+  assert.ok(named.has('FAIR_PRICE_REFUSED'), 'the scan found the codes');
+  for (const c of named) if (!['CORS'].includes(c)) assert.ok(errors.includes(`'${c}'`), `error code ${c} (named by the spec) is not in RouterHouseErrorCode`);
 });
