@@ -23,125 +23,125 @@ const APIVersion = "1.0.0"
 
 // VenueQuote is the VenueQuote schema of the RouterHouse Order API.
 type VenueQuote struct {
-	Venue string `json:"venue,omitempty"`
-	Name string `json:"name,omitempty"`
-	Via string `json:"via,omitempty"`
-	OutAmount string `json:"outAmount,omitempty"`
+	Venue                string `json:"venue,omitempty"`
+	Name                 string `json:"name,omitempty"`
+	Via                  string `json:"via,omitempty"`
+	OutAmount            string `json:"outAmount,omitempty"`
 	GasCostInOutputToken string `json:"gasCostInOutputToken,omitempty"`
-	NetOutAmount string `json:"netOutAmount,omitempty"`
-	Chosen bool `json:"chosen,omitempty"`
-	VsChosenBps *int64 `json:"vsChosenBps,omitempty"`
+	NetOutAmount         string `json:"netOutAmount,omitempty"`
+	Chosen               bool   `json:"chosen,omitempty"`
+	VsChosenBps          *int64 `json:"vsChosenBps,omitempty"`
 }
 
 // Transaction is the Transaction schema of the RouterHouse Order API.
 type Transaction struct {
-	ChainID int64 `json:"chainId,omitempty"`
-	From string `json:"from,omitempty"`
-	To string `json:"to,omitempty"`
-	Data string `json:"data,omitempty"`
-	Value string `json:"value,omitempty"`
-	Gas *string `json:"gas,omitempty"`
+	ChainID int64   `json:"chainId,omitempty"`
+	From    string  `json:"from,omitempty"`
+	To      string  `json:"to,omitempty"`
+	Data    string  `json:"data,omitempty"`
+	Value   string  `json:"value,omitempty"`
+	Gas     *string `json:"gas,omitempty"`
 }
 
 // Quote is the Quote schema of the RouterHouse Order API.
 type Quote struct {
-	ChainID int64 `json:"chainId,omitempty"`
-	InputToken string `json:"inputToken,omitempty"`
-	OutputToken string `json:"outputToken,omitempty"`
-	InAmount string `json:"inAmount,omitempty"`
-	OutAmount string `json:"outAmount,omitempty"`
-	MinOutAmount string `json:"minOutAmount,omitempty"`
-	SlippageBps int64 `json:"slippageBps,omitempty"`
-	SlippageMode string `json:"slippageMode,omitempty"`
-	SlippageRule string `json:"slippageRule,omitempty"`
-	PriceImpactBps *int64 `json:"priceImpactBps,omitempty"`
-	Route map[string]json.RawMessage `json:"route,omitempty"`
-	Venues []VenueQuote `json:"venues,omitempty"`
-	RouterFee map[string]json.RawMessage `json:"routerFee,omitempty"`
-	PlatformFee map[string]json.RawMessage `json:"platformFee,omitempty"`
-	Gas map[string]json.RawMessage `json:"gas,omitempty"`
-	BlockNumber *string `json:"blockNumber,omitempty"`
-	QuotedAt *string `json:"quotedAt,omitempty"`
-	ExpiresAt *string `json:"expiresAt,omitempty"`
-	RequestID *string `json:"requestId,omitempty"`
-	Notes []string `json:"notes,omitempty"`
+	ChainID        int64                      `json:"chainId,omitempty"`
+	InputToken     string                     `json:"inputToken,omitempty"`
+	OutputToken    string                     `json:"outputToken,omitempty"`
+	InAmount       string                     `json:"inAmount,omitempty"`
+	OutAmount      string                     `json:"outAmount,omitempty"`
+	MinOutAmount   string                     `json:"minOutAmount,omitempty"`
+	SlippageBps    int64                      `json:"slippageBps,omitempty"`
+	SlippageMode   string                     `json:"slippageMode,omitempty"`
+	SlippageRule   string                     `json:"slippageRule,omitempty"`
+	PriceImpactBps *int64                     `json:"priceImpactBps,omitempty"`
+	Route          map[string]json.RawMessage `json:"route,omitempty"`
+	Venues         []VenueQuote               `json:"venues,omitempty"`
+	RouterFee      map[string]json.RawMessage `json:"routerFee,omitempty"`
+	PlatformFee    map[string]json.RawMessage `json:"platformFee,omitempty"`
+	Gas            map[string]json.RawMessage `json:"gas,omitempty"`
+	BlockNumber    *string                    `json:"blockNumber,omitempty"`
+	QuotedAt       *string                    `json:"quotedAt,omitempty"`
+	ExpiresAt      *string                    `json:"expiresAt,omitempty"`
+	RequestID      *string                    `json:"requestId,omitempty"`
+	Notes          []string                   `json:"notes,omitempty"`
 }
 
 // Order is the Order schema of the RouterHouse Order API.
 type Order struct {
 	Quote
-	Taker string `json:"taker,omitempty"`
-	Recipient string `json:"recipient,omitempty"`
-	Deadline *int64 `json:"deadline,omitempty"`
-	Approvals []Approval `json:"approvals,omitempty"`
+	Taker       string       `json:"taker,omitempty"`
+	Recipient   string       `json:"recipient,omitempty"`
+	Deadline    *int64       `json:"deadline,omitempty"`
+	Approvals   []Approval   `json:"approvals,omitempty"`
 	Transaction *Transaction `json:"transaction,omitempty"`
-	Simulated bool `json:"simulated,omitempty"`
-	Next string `json:"next,omitempty"`
+	Simulated   bool         `json:"simulated,omitempty"`
+	Next        string       `json:"next,omitempty"`
 }
 
 // Approval is the Approval schema of the RouterHouse Order API.
 type Approval struct {
-	Kind string `json:"kind,omitempty"`
-	Token string `json:"token,omitempty"`
-	Spender string `json:"spender,omitempty"`
-	Amount *string `json:"amount,omitempty"`
+	Kind        string      `json:"kind,omitempty"`
+	Token       string      `json:"token,omitempty"`
+	Spender     string      `json:"spender,omitempty"`
+	Amount      *string     `json:"amount,omitempty"`
 	Transaction Transaction `json:"transaction,omitempty"`
 }
 
 // Status is the Status schema of the RouterHouse Order API.
 type Status struct {
-	ChainID int64 `json:"chainId,omitempty"`
-	Tx string `json:"tx,omitempty"`
-	Status string `json:"status,omitempty"`
-	BlockNumber *int64 `json:"blockNumber,omitempty"`
-	Confirmations int64 `json:"confirmations,omitempty"`
-	From *string `json:"from,omitempty"`
-	To *string `json:"to,omitempty"`
-	Via *string `json:"via,omitempty"`
-	RoutedByRouterHouse bool `json:"routedByRouterHouse,omitempty"`
-	GasUsed string `json:"gasUsed,omitempty"`
+	ChainID              int64   `json:"chainId,omitempty"`
+	Tx                   string  `json:"tx,omitempty"`
+	Status               string  `json:"status,omitempty"`
+	BlockNumber          *int64  `json:"blockNumber,omitempty"`
+	Confirmations        int64   `json:"confirmations,omitempty"`
+	From                 *string `json:"from,omitempty"`
+	To                   *string `json:"to,omitempty"`
+	Via                  *string `json:"via,omitempty"`
+	RoutedByRouterHouse  bool    `json:"routedByRouterHouse,omitempty"`
+	GasUsed              string  `json:"gasUsed,omitempty"`
 	EffectiveGasPriceWei *string `json:"effectiveGasPriceWei,omitempty"`
-	ExplorerURL *string `json:"explorerUrl,omitempty"`
+	ExplorerURL          *string `json:"explorerUrl,omitempty"`
 }
 
 // Chain is the Chain schema of the RouterHouse Order API.
 type Chain struct {
-	ChainID int64 `json:"chainId,omitempty"`
-	Name string `json:"name,omitempty"`
-	Family string `json:"family,omitempty"`
-	NativeToken string `json:"nativeToken,omitempty"`
-	Status string `json:"status,omitempty"`
-	Venues *int64 `json:"venues,omitempty"`
-	OutsideVenues *int64 `json:"outsideVenues,omitempty"`
-	RouterFeeBps *int64 `json:"routerFeeBps,omitempty"`
-	GullyCorePoolFeeBps int64 `json:"gullyCorePoolFeeBps,omitempty"`
-	FillRouter map[string]json.RawMessage `json:"fillRouter,omitempty"`
+	ChainID             int64                      `json:"chainId,omitempty"`
+	Name                string                     `json:"name,omitempty"`
+	Family              string                     `json:"family,omitempty"`
+	NativeToken         string                     `json:"nativeToken,omitempty"`
+	Status              string                     `json:"status,omitempty"`
+	Venues              *int64                     `json:"venues,omitempty"`
+	OutsideVenues       *int64                     `json:"outsideVenues,omitempty"`
+	RouterFeeBps        *int64                     `json:"routerFeeBps,omitempty"`
+	GullyCorePoolFeeBps int64                      `json:"gullyCorePoolFeeBps,omitempty"`
+	FillRouter          map[string]json.RawMessage `json:"fillRouter,omitempty"`
 }
 
 // ChainList is the ChainList schema of the RouterHouse Order API.
 type ChainList struct {
-	Chains []Chain `json:"chains,omitempty"`
-	Notes []string `json:"notes,omitempty"`
+	Chains []Chain  `json:"chains,omitempty"`
+	Notes  []string `json:"notes,omitempty"`
 }
 
 // Venue is the Venue schema of the RouterHouse Order API.
 type Venue struct {
-	ID string `json:"id,omitempty"`
-	Name string `json:"name,omitempty"`
-	Kind string `json:"kind,omitempty"`
-	Via string `json:"via,omitempty"`
-	Contract string `json:"contract,omitempty"`
-	Enabled bool `json:"enabled,omitempty"`
+	ID           string `json:"id,omitempty"`
+	Name         string `json:"name,omitempty"`
+	Kind         string `json:"kind,omitempty"`
+	Via          string `json:"via,omitempty"`
+	Contract     string `json:"contract,omitempty"`
+	Enabled      bool   `json:"enabled,omitempty"`
 	RouterFeeBps *int64 `json:"routerFeeBps,omitempty"`
 }
 
 // VenueList is the VenueList schema of the RouterHouse Order API.
 type VenueList struct {
-	ChainID int64 `json:"chainId,omitempty"`
-	Routers map[string]json.RawMessage `json:"routers,omitempty"`
-	RouterFeeBps *int64 `json:"routerFeeBps,omitempty"`
-	Venues []Venue `json:"venues,omitempty"`
-	Notes []string `json:"notes,omitempty"`
+	ChainID      int64                      `json:"chainId,omitempty"`
+	Routers      map[string]json.RawMessage `json:"routers,omitempty"`
+	RouterFeeBps *int64                     `json:"routerFeeBps,omitempty"`
+	Venues       []Venue                    `json:"venues,omitempty"`
+	Notes        []string                   `json:"notes,omitempty"`
 }
 
 // Error is any non-2xx answer. Code is the API's error code.
@@ -153,7 +153,9 @@ type Error struct {
 	RetryAfter time.Duration
 }
 
-func (e *Error) Error() string { return fmt.Sprintf("routerhouse: %s (%d): %s", e.Code, e.Status, e.Message) }
+func (e *Error) Error() string {
+	return fmt.Sprintf("routerhouse: %s (%d): %s", e.Code, e.Status, e.Message)
+}
 
 // Retryable is true for rate limits, busy answers and network failures.
 func (e *Error) Retryable() bool { return e.Status == 429 || e.Status == 503 || e.Code == "NETWORK" }
@@ -227,7 +229,7 @@ func (c *Client) GetChains(ctx context.Context) (*ChainList, error) {
 // GetVenues: Venues on one chain.
 func (c *Client) GetVenues(ctx context.Context, chainId string) (*VenueList, error) {
 	var out VenueList
-	if err := c.get(ctx, "/v1/chains/" + url.PathEscape(chainId) + "/venues", nil, &out); err != nil {
+	if err := c.get(ctx, "/v1/chains/"+url.PathEscape(chainId)+"/venues", nil, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
@@ -386,7 +388,7 @@ func (p StatusParams) values() url.Values {
 // GetStatus: Status of a sent transaction.
 func (c *Client) GetStatus(ctx context.Context, tx string, p StatusParams) (*Status, error) {
 	var out Status
-	if err := c.get(ctx, "/v1/status/" + url.PathEscape(tx), p.values(), &out); err != nil {
+	if err := c.get(ctx, "/v1/status/"+url.PathEscape(tx), p.values(), &out); err != nil {
 		return nil, err
 	}
 	return &out, nil

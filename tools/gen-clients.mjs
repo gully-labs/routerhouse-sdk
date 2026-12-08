@@ -112,8 +112,13 @@ function goStruct(name, s) {
   } else {
     for (const [k, v] of Object.entries(s.properties ?? {})) L.push(`\t${goField(k)} ${goType(v)} \`json:"${k},omitempty"\``);
   }
-  L.push('}', '');
-  return L.join('\n');
+  // gofmt alignment: name, type and tag columns within the run of field lines
+  const rows = L.map((l) => l.match(/^\t(\S+) (\S+) (`.*`)$/));
+  const nw = Math.max(...rows.filter(Boolean).map((m) => m[1].length));
+  const tw = Math.max(...rows.filter(Boolean).map((m) => m[2].length));
+  const out = L.map((l, i) => (rows[i] ? `\t${rows[i][1].padEnd(nw)} ${rows[i][2].padEnd(tw)} ${rows[i][3]}` : l));
+  out.push('}', '');
+  return out.join('\n');
 }
 
 function go() {
@@ -122,7 +127,7 @@ function go() {
     `// DefaultBaseURL is the public RouterHouse Order API.`, `const DefaultBaseURL = "${spec.servers[0].url}"`, '', `// APIVersion is the spec version this client was generated from.`, `const APIVersion = "${spec.info.version}"`, ''];
   for (const [name, s] of Object.entries(spec.components.schemas)) if (name !== 'Error' && (s.properties || s.allOf)) L.push(goStruct(name, s));
   L.push('// Error is any non-2xx answer. Code is the API\'s error code.', 'type Error struct {', '\tStatus     int', '\tCode       string', '\tMessage    string', '\tDetails    map[string]json.RawMessage', '\tRetryAfter time.Duration', '}', '',
-    'func (e *Error) Error() string { return fmt.Sprintf("routerhouse: %s (%d): %s", e.Code, e.Status, e.Message) }', '',
+    'func (e *Error) Error() string {', '	return fmt.Sprintf("routerhouse: %s (%d): %s", e.Code, e.Status, e.Message)', '}', '',
     '// Retryable is true for rate limits, busy answers and network failures.', 'func (e *Error) Retryable() bool { return e.Status == 429 || e.Status == 503 || e.Code == "NETWORK" }', '',
     '// Client calls the RouterHouse Order API. APIKey is a Gully RPC key (optional). It never signs anything.', 'type Client struct {', '\tBaseURL    string', '\tAPIKey     string', '\tHTTPClient *http.Client', '}', '',
     '// New returns a client for the public API.', 'func New(apiKey string) *Client {', '\treturn &Client{BaseURL: DefaultBaseURL, APIKey: apiKey, HTTPClient: &http.Client{Timeout: 20 * time.Second}}', '}', '',
@@ -152,8 +157,8 @@ function go() {
     }
     const args = ['ctx context.Context', ...path.map((p) => `${p.name} string`), ...(query.length ? [`p ${pstruct}`] : [])];
     let pathExpr = JSON.stringify(o.path);
-    for (const x of path) pathExpr = pathExpr.replace(`{${x.name}}`, `" + url.PathEscape(${x.name}) + "`);
-    pathExpr = pathExpr.replace(/ \+ ""$/, '');
+    for (const x of path) pathExpr = pathExpr.replace(`{${x.name}}`, `"+url.PathEscape(${x.name})+"`);
+    pathExpr = pathExpr.replace(/\+""$/, '');
     L.push(`// ${name}: ${o.summary}.${o.description ? ' ' + o.description : ''}`, `func (c *Client) ${name}(${args.join(', ')}) (*${o.result}, error) {`, `\tvar out ${o.result}`,
       `\tif err := c.get(ctx, ${pathExpr}, ${query.length ? 'p.values()' : 'nil'}, &out); err != nil {`, '\t\treturn nil, err', '\t}', '\treturn &out, nil', '}', '');
   }
