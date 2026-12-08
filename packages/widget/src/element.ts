@@ -12,6 +12,17 @@ interface WalletEntry { name: string; icon: string | null; rdns: string; provide
 
 const GULLY_RDNS = 'xyz.gullyid.wallet';
 
+let shared: CSSStyleSheet | null | undefined;
+function sheet(): CSSStyleSheet | null {
+  if (shared !== undefined) return shared;
+  try {
+    const s = new CSSStyleSheet();
+    s.replaceSync(CSS);
+    shared = 'adoptedStyleSheets' in Document.prototype ? s : null;
+  } catch { shared = null; }
+  return shared;
+}
+
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, unknown> = {}, ...kids: Array<Node | string | null>): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(props)) {
@@ -135,9 +146,16 @@ export class RouterHouseSwapElement extends Base {
       facts, venues, wallets, go, msg,
       el('div', { class: 'note' }, 'Routed by RouterHouse by Gully Core. Outside venues go through a fill router that is not audited. Your wallet signs every step. ',
         el('a', { href: 'https://docs.routerhouse.xyz/', target: '_blank', rel: 'noopener noreferrer' }, 'Docs')));
-    const style = document.createElement('style');
-    style.textContent = CSS;
-    this.root.replaceChildren(style, card);
+    // A constructed stylesheet works under a strict Content-Security-Policy (no 'unsafe-inline' for styles); a <style>
+    // element is the fallback for browsers without adoptedStyleSheets.
+    if (sheet()) {
+      this.root.adoptedStyleSheets = [sheet()!];
+      this.root.replaceChildren(card);
+    } else {
+      const style = document.createElement('style');
+      style.textContent = CSS;
+      this.root.replaceChildren(style, card);
+    }
     this.updateButton();
   }
 
