@@ -3,7 +3,10 @@
 export type Address = `0x${string}`;
 export type Hex = `0x${string}`;
 
-/** Chains RouterHouse serves today. Kinetiq Elysium routes through Gully Core pools only. */
+/**
+ * Chain ids RouterHouse served when this SDK was built, for autocomplete only. The live list is `client.getChains()`:
+ * any chain the API serves works by its id, with or without an entry here.
+ */
 export const CHAIN_IDS = { base: 8453, bnb: 56, robinhood: 4663, elysium: 99901, anubis: 6714 } as const;
 export type ChainId = (typeof CHAIN_IDS)[keyof typeof CHAIN_IDS] | number;
 
@@ -26,6 +29,8 @@ export interface QuoteParams {
   platformFeeBps?: number;
   /** Integrator fee recipient. NOT SUPPORTED YET (see platformFeeBps). */
   feeRecipient?: Address;
+  /** Private mode: the call is counted with no chain and no dollar figure, and the answer is never cached. */
+  private?: boolean;
 }
 
 export interface OrderParams extends QuoteParams {
@@ -38,6 +43,8 @@ export interface OrderParams extends QuoteParams {
 export interface VenueQuote {
   venue: string;
   name: string;
+  /** Display only (e.g. "Official DEX of Gully Chain"). Never used to pick a route. */
+  label?: string;
   via: 'gully-core-pools' | 'fill-router' | string;
   outAmount: string;
   gasCostInOutputToken: string;
@@ -69,6 +76,131 @@ export interface Quote {
   requestId: string | null;
   filtered?: string;
   notes: string[];
+  /** The route judged against an independent price. A `refuse` verdict means /v1/order builds no transaction. */
+  fairPrice: FairPrice;
+  /** Pre-sign checks in plain words. A clean result is "no red flags found", never "safe". */
+  safety: Safety;
+  /** false when the fair-price rule refuses the route or a token is a tokenised stock: no transaction is built. */
+  tradable: boolean;
+  tradableReason: string | null;
+}
+
+export interface ReferenceSide {
+  token: Address;
+  symbol: string;
+  source: 'cairn' | 'chainlink' | 'reference-chainlink' | 'coingecko' | 'stable' | (string & {});
+  label: string;
+  /** null when read from a Chainlink feed (used in the check, not republished). */
+  usd: number | null;
+  uncertaintyBps: number;
+  updatedAt: number | null;
+}
+
+export interface FairPrice {
+  verdict: 'ok' | 'warn' | 'refuse' | 'none';
+  code: 'within-band' | 'gap-warn' | 'gap-refuse' | 'reference-mismatch' | 'no-reference' | 'no-effective-price' | (string & {});
+  /** > 0: the route gives you less than the reference (fees and price impact included); < 0: more. */
+  deviationBps: number | null;
+  thresholds?: { warnBps: number; refuseBps: number; sanityBps: number };
+  reference?: { price: string | null; priceUnit: string; priceWithheld?: string; uncertaintyBps: number; input: ReferenceSide; output: ReferenceSide } | null;
+  text: string;
+}
+
+export interface SafetyRisk {
+  level: 'info' | 'caution' | 'risk';
+  code: 'test-token' | 'stock-token' | 'thin' | 'transfer-tax' | 'sell-blocked' | 'transfer-tax-input' | 'sell-blocked-input' | 'no-sell-route' | 'round-trip-loss' | (string & {});
+  text: string;
+}
+
+export interface SafetyTokenFacts {
+  address: Address;
+  testToken: string | null;
+  stock: boolean;
+  transfer: { status: 'ok' | 'tax' | 'sell-blocked' | 'not-simulated' | 'not-checked' | 'skipped' | (string & {}); buyTaxBps?: number | null; sellTaxBps?: number | null; text: string; [k: string]: unknown } | null;
+}
+
+export interface Safety {
+  summary: 'risk' | 'caution' | 'no-red-flags' | 'reference-token' | 'not-checked';
+  summaryText: string;
+  risks: SafetyRisk[];
+  outputToken: SafetyTokenFacts & {
+    sellBack: { status: 'ok' | 'high-loss' | 'no-route' | 'not-checked' | 'skipped' | (string & {}); roundTripLossBps: number | null; text: string; [k: string]: unknown } | null;
+    liquidity: { pool: Address; usd: number | null; thin: boolean | null; text: string; [k: string]: unknown } | null;
+  };
+  inputToken: SafetyTokenFacts;
+}
+
+/** The issuer's rules for a tokenised stock (from the Gully Core SDK's verified stock record). */
+export interface WrapperFacts {
+  issuer: string;
+  ticker: string;
+  proxy: string;
+  verifiedAt: string;
+  rebasing: boolean;
+  holderRestrictions: { allowlist: boolean; blocklist: boolean; pause: boolean; issuerBurn: boolean };
+  upgradeable: boolean;
+  uiMultiplier: boolean;
+  wrapper: Record<string, unknown> | null;
+  lines: string[];
+  source: string;
+}
+
+export interface StockListItem {
+  address: Address;
+  symbol: string;
+  ticker: string;
+  decimals: number;
+  issuer: string;
+  rebasing: boolean;
+  quoted: boolean;
+  excludedReason: string | null;
+  wrapper: WrapperFacts | null;
+}
+
+/** Tokenised stocks on a chain. Quotes only: stock trading through RouterHouse opens after audit and counsel. */
+export interface StockList {
+  chainId: number;
+  tradable: false;
+  tradableReason: string;
+  stocks: StockListItem[];
+  notes: string[];
+}
+
+export interface StockQuoteParams {
+  chainId: ChainId;
+  /** The stock token (see stocks()). */
+  token: Address;
+  side?: 'buy' | 'sell';
+  /** Trade size in dollars (default 100). */
+  amountUsd?: number;
+}
+
+export interface StockQuote {
+  chainId: number;
+  token: { address: Address; symbol?: string; decimals?: number; [k: string]: unknown };
+  wrapper: WrapperFacts | null;
+  side: 'buy' | 'sell';
+  amountUsd: number;
+  inputToken: Address;
+  outputToken: Address;
+  inAmount: string;
+  outAmount: string;
+  quotedWith: Record<string, unknown> | null;
+  route: Record<string, unknown> | null;
+  venues: Array<{ venue: string; name: string; gullyCore: boolean; routerFeeBps: number | null; outAmount: string; effectiveUsd: number | null; deviationBps: number | null; best: boolean }>;
+  routerFee: Record<string, unknown> | null;
+  /** Dollars per share-token the route trades at, router fee included. */
+  effectiveUsd: number | null;
+  reference: { basis: 'official' | 'last-close' | 'perp-implied' | 'none'; usd: number | null; usdWithheld?: string; uncertaintyBps: number | null; updatedAt: number | null; feed?: string; label?: string };
+  deviationBps: number | null;
+  fairPrice: { verdict: 'ok' | 'warn' | 'refuse' | 'none'; code: string; text: string; thresholds?: Record<string, number> };
+  market: { state: 'open' | 'closed' | 'unknown'; session: string | null };
+  priceImpactBps: number | null;
+  blockNumber: string | null;
+  tradable: false;
+  tradableReason: string;
+  notes: string[];
+  readAt: number;
 }
 
 export interface Transaction {
@@ -81,7 +213,7 @@ export interface Transaction {
 }
 
 export interface ApprovalStep {
-  kind: string;
+  kind: 'erc20-approve' | 'permit2-approve' | (string & {});
   token: Address;
   spender: Address;
   amount: string | null;
@@ -110,11 +242,15 @@ export interface Chain {
   routerFeeBps: number | null;
   gullyCorePoolFeeBps: number;
   fillRouter: { address: Address | null; audited: false } | null;
+  /** Set when the entry comes from the list built into the SDK because the API could not be reached. */
+  fallback?: true;
 }
 
 export interface Venue {
   id: string;
   name: string;
+  /** Display only. Never used to pick a route. */
+  label?: string;
   kind: string;
   via: string;
   contract: Address;

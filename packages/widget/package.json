@@ -2,26 +2,82 @@
   "name": "@routerhouse/widget",
   "version": "0.1.0",
   "description": "RouterHouse by Gully Core swap widget: one script tag (<routerhouse-swap>) or a React component. Never signs for the user.",
+  "keywords": [
+    "routerhouse",
+    "gully-core",
+    "swap",
+    "widget",
+    "web-component",
+    "dex"
+  ],
+  "homepage": "https://docs.routerhouse.xyz/",
+  "bugs": {
+    "url": "https://github.com/gully-labs/routerhouse-sdk/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gully-labs/routerhouse-sdk.git",
+    "directory": "packages/widget"
+  },
   "license": "MIT",
+  "author": "Gully Labs <team@gullylabs.xyz> (https://gullylabs.xyz)",
   "type": "module",
-  "main": "./dist/index.js",
-  "types": "./dist/index.d.ts",
+  "sideEffects": [
+    "./dist/index.js",
+    "./dist/index.cjs",
+    "./dist/routerhouse-widget.js"
+  ],
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.cts",
   "exports": {
-    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
-    "./react": { "types": "./dist/react.d.ts", "import": "./dist/react.js" },
-    "./script": "./dist/routerhouse-widget.js"
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./react": {
+      "import": {
+        "types": "./dist/react.d.ts",
+        "default": "./dist/react.js"
+      },
+      "require": {
+        "types": "./dist/react.d.cts",
+        "default": "./dist/react.cjs"
+      }
+    },
+    "./script": "./dist/routerhouse-widget.js",
+    "./package.json": "./package.json"
   },
   "unpkg": "./dist/routerhouse-widget.js",
   "jsdelivr": "./dist/routerhouse-widget.js",
-  "files": ["dist", "README.md"],
-  "sideEffects": ["./dist/index.js", "./dist/routerhouse-widget.js"],
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
   "scripts": {
-    "build": "tsc -p tsconfig.json && esbuild src/index.ts --bundle --format=iife --minify --target=es2020 --legal-comments=inline --outfile=dist/routerhouse-widget.js",
+    "build": "tsup --format esm,cjs --dts --clean --target es2020 --no-splitting src/index.ts src/react.ts && esbuild src/index.ts --bundle --format=iife --minify --target=es2020 --legal-comments=inline --outfile=dist/routerhouse-widget.js",
     "test": "node --test test/*.test.mjs"
   },
-  "dependencies": { "@routerhouse/sdk": "0.1.0" },
-  "peerDependencies": { "react": ">=18" },
-  "peerDependenciesMeta": { "react": { "optional": true } },
-  "repository": { "type": "git", "url": "https://github.com/gully-labs/routerhouse-sdk", "directory": "packages/widget" },
-  "homepage": "https://docs.routerhouse.xyz/"
+  "dependencies": {
+    "@routerhouse/sdk": "0.1.0"
+  },
+  "peerDependencies": {
+    "react": ">=18"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": ">=18"
+  }
 }

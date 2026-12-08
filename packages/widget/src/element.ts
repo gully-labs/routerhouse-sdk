@@ -2,8 +2,8 @@
 // It never signs: every transaction goes to the wallet the visitor picks (EIP-6963 wallets such as the Gully Wallet,
 // MetaMask, Rabby, or window.ethereum), and the wallet asks the visitor. No innerHTML with data from the network.
 import {
-  RouterHouse, RouterHouseError, DEFAULT_TOKENS, CHAIN_NAMES, executeOrder, eip1193Sender, formatUnits, parseUnits, bps,
-  type Quote, type TokenInfo, type Address,
+  RouterHouse, RouterHouseError, FALLBACK_CHAINS, tokensFor, chainName, executeOrder, eip1193Sender, formatUnits, parseUnits, bps,
+  type Quote, type TokenInfo, type Address, type ChainIdentity,
 } from '@routerhouse/sdk';
 import { CSS } from './styles.js';
 
@@ -11,6 +11,17 @@ interface Eip1193 { request(a: { method: string; params?: unknown[] }): Promise<
 interface WalletEntry { name: string; icon: string | null; rdns: string; provider: Eip1193 }
 
 const GULLY_RDNS = 'xyz.gullyid.wallet';
+
+let shared: CSSStyleSheet | null | undefined;
+function sheet(): CSSStyleSheet | null {
+  if (shared !== undefined) return shared;
+  try {
+    const s = new CSSStyleSheet();
+    s.replaceSync(CSS);
+    shared = 'adoptedStyleSheets' in Document.prototype ? s : null;
+  } catch { shared = null; }
+  return shared;
+}
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, unknown> = {}, ...kids: Array<Node | string | null>): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -47,7 +58,10 @@ export function discoverWallets(win: Window = window, waitMs = 300): Promise<Wal
   });
 }
 
-export class RouterHouseSwapElement extends HTMLElement {
+// On a server (Next.js, Remix SSR) there is no HTMLElement: importing this module must still work there.
+const Base: typeof HTMLElement = typeof HTMLElement !== 'undefined' ? HTMLElement : (class {} as unknown as typeof HTMLElement);
+
+export class RouterHouseSwapElement extends Base {
   static observedAttributes = ['chain', 'sell', 'buy', 'amount', 'api-key', 'base-url', 'theme', 'accent'];
   /** Extra tokens per chain id, merged with the defaults. */
   tokens: Record<number, TokenInfo[]> = {};
@@ -60,6 +74,8 @@ export class RouterHouseSwapElement extends HTMLElement {
   private wallet: WalletEntry | null = null;
   private busy = false;
   private ui!: Record<string, HTMLElement>;
+  /** The chains to offer: the API's /v1/chains answer once it arrives, the built-in list until then. */
+  private chains: readonly ChainIdentity[] = FALLBACK_CHAINS;
 
   constructor() {
     super();
@@ -70,11 +86,21 @@ export class RouterHouseSwapElement extends HTMLElement {
     this.client = new RouterHouse({ apiKey: this.getAttribute('api-key') ?? undefined, baseUrl: this.getAttribute('base-url') ?? undefined });
     this.render();
     this.ask();
+    this.loadChains();
+  }
+  private loadChains() {
+    this.client.getChains().then((c) => {
+      const next = c.filter((x) => x.family === 'evm' && x.status !== 'unavailable');
+      const key = (l: readonly ChainIdentity[]) => l.map((x) => `${x.chainId}:${x.name}`).join(',');
+      if (!next.length || key(next) === key(this.chains)) return;
+      this.chains = next;
+      if (this.ui) { this.render(); this.ask(); }
+    }).catch(() => { /* keep the built-in list */ });
   }
   disconnectedCallback() { this.ac?.abort(); clearTimeout(this.timer); }
   attributeChangedCallback(name: string) {
     if (!this.ui) return;
-    if (name === 'api-key' || name === 'base-url') this.client = new RouterHouse({ apiKey: this.getAttribute('api-key') ?? undefined, baseUrl: this.getAttribute('base-url') ?? undefined });
+    if (name === 'api-key' || name === 'base-url') { this.client = new RouterHouse({ apiKey: this.getAttribute('api-key') ?? undefined, baseUrl: this.getAttribute('base-url') ?? undefined }); this.loadChains(); }
     if (name === 'theme' || name === 'accent') return;
     if (name === 'amount') {
       const i = this.ui.amount as HTMLInputElement;
@@ -84,8 +110,11 @@ export class RouterHouseSwapElement extends HTMLElement {
     this.ask();
   }
 
-  get chainId(): number { const n = Number(this.getAttribute('chain') ?? 8453); return CHAIN_NAMES[n] ? n : 8453; }
-  private list(): TokenInfo[] { return [...(DEFAULT_TOKENS[this.chainId] ?? []), ...(this.tokens[this.chainId] ?? [])]; }
+  get chainId(): number {
+    const n = Number(this.getAttribute('chain') ?? 8453);
+    return this.chains.some((c) => c.chainId === n) ? n : (this.chains.find((c) => c.chainId === 8453) ?? this.chains[0])?.chainId ?? 8453;
+  }
+  private list(): TokenInfo[] { return [...tokensFor(this.chainId, this.chains), ...(this.tokens[this.chainId] ?? [])]; }
   private pick(attr: 'sell' | 'buy', fallbackIndex: number): TokenInfo {
     const v = this.getAttribute(attr);
     const l = this.list();
@@ -96,7 +125,7 @@ export class RouterHouseSwapElement extends HTMLElement {
     const sell = this.pick('sell', 0);
     const buy = this.pick('buy', 1);
     const chainSel = el('select', { 'aria-label': 'Chain', onchange: (e: Event) => { this.setAttribute('chain', (e.target as HTMLSelectElement).value); this.removeAttribute('sell'); this.removeAttribute('buy'); } },
-      ...Object.entries(CHAIN_NAMES).map(([id, n]) => el('option', { value: id, selected: Number(id) === this.chainId }, n)));
+      ...this.chains.map((c) => el('option', { value: String(c.chainId), selected: c.chainId === this.chainId }, c.name)));
     const tokSel = (which: 'sell' | 'buy', cur: TokenInfo) => el('select', { 'aria-label': which === 'sell' ? 'Token you sell' : 'Token you buy', onchange: (e: Event) => this.setAttribute(which, (e.target as HTMLSelectElement).value) },
       ...this.list().map((t) => el('option', { value: t.address, selected: t.address === cur.address }, t.symbol)));
     const amount = el('input', { type: 'text', inputMode: 'decimal', autocomplete: 'off', placeholder: '0.0', 'aria-label': 'Amount you sell', value: this.getAttribute('amount') ?? '',
@@ -115,11 +144,18 @@ export class RouterHouseSwapElement extends HTMLElement {
       flip,
       el('div', { class: 'side' }, el('label', {}, 'You get (about)'), el('div', { class: 'row' }, out, tokSel('buy', buy))),
       facts, venues, wallets, go, msg,
-      el('div', { class: 'note' }, 'Routed by RouterHouse by Gully Core. Outside venues go through a fill router that is not audited. Your wallet signs every step. ',
+      el('div', { class: 'note' }, 'Routed by RouterHouse by Gully Core. Your wallet signs every step. ',
         el('a', { href: 'https://docs.routerhouse.xyz/', target: '_blank', rel: 'noopener noreferrer' }, 'Docs')));
-    const style = document.createElement('style');
-    style.textContent = CSS;
-    this.root.replaceChildren(style, card);
+    // A constructed stylesheet works under a strict Content-Security-Policy (no 'unsafe-inline' for styles); a <style>
+    // element is the fallback for browsers without adoptedStyleSheets.
+    if (sheet()) {
+      this.root.adoptedStyleSheets = [sheet()!];
+      this.root.replaceChildren(card);
+    } else {
+      const style = document.createElement('style');
+      style.textContent = CSS;
+      this.root.replaceChildren(style, card);
+    }
     this.updateButton();
   }
 
@@ -168,6 +204,16 @@ export class RouterHouseSwapElement extends HTMLElement {
         row('Route', q.venues.find((v) => v.chosen)?.name ?? q.route.venue),
         row('Router fee', q.routerFee.bps === 0 ? 'none (Gully Core pools)' : bps(q.routerFee.bps)),
       );
+      // Shown before anything is signed: the fair-price verdict and the safety checks, in the API's own words.
+      const fp = q.fairPrice;
+      if (fp) facts.append(el('div', { class: 'check ' + (fp.verdict === 'refuse' ? 'bad' : fp.verdict === 'warn' ? 'warn' : 'ok'), 'data-check': 'fair-price' },
+        el('strong', {}, fp.verdict === 'ok' ? 'Fair price' : fp.verdict === 'warn' ? 'Price warning' : fp.verdict === 'refuse' ? 'Price refused' : 'No reference price'), ' ', fp.text));
+      const sf = q.safety;
+      if (sf) {
+        facts.append(el('div', { class: 'check ' + (sf.summary === 'risk' ? 'bad' : sf.summary === 'caution' ? 'warn' : 'ok'), 'data-check': 'safety' }, el('strong', {}, 'Checks'), ' ', sf.summaryText));
+        for (const r of (sf.risks ?? []).slice(0, 3)) facts.append(el('div', { class: 'check ' + (r.level === 'risk' ? 'bad' : r.level === 'caution' ? 'warn' : 'ok'), 'data-check': 'risk' }, r.text));
+      }
+      if (q.tradable === false) facts.append(el('div', { class: 'check bad', 'data-check': 'not-tradable' }, el('strong', {}, 'Not tradable'), ' ', q.tradableReason ?? 'No transaction is built for this route.'));
       for (const v of q.venues.slice(0, 4)) {
         venues.append(el('div', { class: 'v' + (v.chosen ? ' on' : '') }, el('span', {}, v.name), el('span', {}, formatUnits(v.outAmount, buy.decimals, 4)), el('span', { class: 'muted' }, v.chosen ? 'route' : v.vsChosenBps === null ? '' : `${(v.vsChosenBps / 100).toFixed(2)}%`)));
       }
@@ -177,8 +223,9 @@ export class RouterHouseSwapElement extends HTMLElement {
 
   private updateButton() {
     const go = this.ui.go as HTMLButtonElement;
-    go.textContent = this.busy ? 'Waiting for your wallet…' : !this.account ? 'Connect wallet' : !this.quote ? 'Enter an amount' : `Swap on ${CHAIN_NAMES[this.chainId]}`;
-    go.disabled = this.busy || (!!this.account && !this.quote);
+    const blocked = !!this.quote && (this.quote.tradable === false || this.quote.fairPrice?.verdict === 'refuse');
+    go.textContent = this.busy ? 'Waiting for your wallet…' : !this.account ? 'Connect wallet' : !this.quote ? 'Enter an amount' : blocked ? 'Not tradable' : `Swap on ${chainName(this.chainId, this.chains)}`;
+    go.disabled = this.busy || (!!this.account && (!this.quote || blocked));
   }
 
   private say(text: string, cls: string) { this.ui.msg.className = cls; this.ui.msg.textContent = text; }
@@ -186,6 +233,7 @@ export class RouterHouseSwapElement extends HTMLElement {
   private async onGo() {
     if (!this.account) return this.chooseWallet();
     if (!this.quote || !this.wallet) return;
+    if (this.quote.tradable === false || this.quote.fairPrice?.verdict === 'refuse') return;
     const sell = this.pick('sell', 0); const buy = this.pick('buy', 1);
     const raw = this.amountRaw(); if (!raw) return;
     this.busy = true; this.updateButton();

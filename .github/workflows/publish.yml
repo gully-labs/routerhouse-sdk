@@ -1,0 +1,48 @@
+# Publishes the six npm packages with provenance from GitHub Actions. OFF by default: it runs only when started by hand
+# (Actions > publish > Run workflow) AND the repository variable PUBLISH_ENABLED is "true".
+#
+# Two ways to authenticate (pick one, see PUBLISH.md):
+#  - npm trusted publishing (no token): on npmjs.com, for each package, Settings > Trusted publishing > GitHub Actions,
+#    repository <org>/routerhouse-sdk, workflow publish.yml, environment npm. A package must exist on npm before a
+#    trusted publisher can be added, so the very first 0.1.0 is published by hand (PUBLISH.md, step 1).
+#  - an npm automation token in the environment secret NPM_TOKEN (environment "npm", with required reviewers).
+name: publish
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Only pack and check, publish nothing'
+        type: boolean
+        default: true
+permissions:
+  contents: read
+jobs:
+  publish:
+    if: vars.PUBLISH_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write   # provenance + trusted publishing
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, registry-url: 'https://registry.npmjs.org', cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - run: npm test
+      - run: npm run check:meta
+      - run: npm run check:pkg
+      - run: npm run check:live
+      - name: publish (SDK first; the others depend on it)
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          DRY: ${{ inputs.dry_run && '--dry-run' || '' }}
+        run: |
+          for w in @routerhouse/sdk @routerhouse/react @routerhouse/widget @routerhouse/react-native routerhouse create-routerhouse; do
+            v=$(npm pkg get version -w "$w" | node -pe 'Object.values(JSON.parse(require("fs").readFileSync(0, "utf8")))[0]')
+            if npm view "$w@$v" version >/dev/null 2>&1; then
+              echo "$w: this version is already on npm, skipped"; continue
+            fi
+            npm publish -w "$w" --access public --provenance $DRY
+          done

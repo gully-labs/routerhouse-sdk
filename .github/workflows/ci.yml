@@ -6,7 +6,7 @@ permissions: { contents: read }
 jobs:
   test:
     runs-on: ubuntu-latest
-    strategy: { matrix: { node: [20, 22] } }
+    strategy: { matrix: { node: [18, 20, 22, 24] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -14,13 +14,21 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run build
       - run: npm test
-      - name: pack check (what npm would publish)
-        run: |
-          for w in @routerhouse/sdk @routerhouse/react @routerhouse/widget @routerhouse/react-native routerhouse create-routerhouse; do
-            npm pack --dry-run -w "$w" > /dev/null
-          done
+      - name: shared package metadata in sync (tools/package-meta.json)
+        run: npm run check:meta
+      - name: package checks (file list, deps, publint, attw)
+        if: matrix.node == 22
+        run: npm run check:pkg
       - name: CLI smoke (no network)
         run: |
           node packages/cli/dist/cli.js --help | grep -q 'RouterHouse'
           NO_COLOR=1 node packages/cli/dist/cli.js --version
           cd "$RUNNER_TEMP" && node "$GITHUB_WORKSPACE/packages/create-routerhouse/bin/create.mjs" smoke-app && test -f smoke-app/quote.mjs
+  live:
+    # The repo against the live API: openapi.json and the generated chain list must match what the API serves.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node tools/live-check.mjs

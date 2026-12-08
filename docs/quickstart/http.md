@@ -24,4 +24,5 @@ curl -s "https://api.routerhouse.xyz/v1/order?chainId=8453&inputToken=0x833589fC
 3. Follow it: `GET /v1/status/<tx hash>?chainId=8453` answers `pending`, `success`, `reverted` or `not_found`.
 
 Chains: Base 8453, BNB Chain 56, Robinhood Chain 4663, Kinetiq Elysium 99901 (Gully Core pools only), Anubis 6714.
-Routes at outside venues pass through GullyCoreFillRouter, which is not audited. Integrator fees are not supported yet.
+Routes at outside venues pass through the GullyCoreFillRouter contract (see [Fees](https://docs.routerhouse.xyz/fees/)).
+Integrator fees are not supported yet.

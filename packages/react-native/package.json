@@ -2,15 +2,62 @@
   "name": "@routerhouse/react-native",
   "version": "0.1.0",
   "description": "RouterHouse by Gully Core for React Native: the SDK plus a native swap sheet. Never signs for the user.",
+  "keywords": [
+    "routerhouse",
+    "gully-core",
+    "swap",
+    "react-native",
+    "dex"
+  ],
+  "homepage": "https://docs.routerhouse.xyz/",
+  "bugs": {
+    "url": "https://github.com/gully-labs/routerhouse-sdk/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gully-labs/routerhouse-sdk.git",
+    "directory": "packages/react-native"
+  },
   "license": "MIT",
+  "author": "Gully Labs <team@gullylabs.xyz> (https://gullylabs.xyz)",
   "type": "module",
-  "main": "./dist/index.js",
-  "types": "./dist/index.d.ts",
+  "sideEffects": false,
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.cts",
   "react-native": "./dist/index.js",
-  "files": ["dist", "README.md"],
-  "scripts": { "build": "tsc -p tsconfig.json", "test": "node --test test/*.test.mjs" },
-  "dependencies": { "@routerhouse/sdk": "0.1.0" },
-  "peerDependencies": { "react": ">=18", "react-native": ">=0.72" },
-  "repository": { "type": "git", "url": "https://github.com/gully-labs/routerhouse-sdk", "directory": "packages/react-native" },
-  "homepage": "https://docs.routerhouse.xyz/"
+  "exports": {
+    ".": {
+      "react-native": "./dist/index.js",
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsup --format esm,cjs --dts --clean --target es2020 src/index.ts src/model.ts --no-splitting --external react-native",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@routerhouse/sdk": "0.1.0"
+  },
+  "peerDependencies": {
+    "react": ">=18",
+    "react-native": ">=0.72"
+  },
+  "engines": {
+    "node": ">=18"
+  }
 }

@@ -5,5 +5,5 @@ npm create routerhouse@latest my-app                     # Node script that quot
 npm create routerhouse@latest my-app -- --template web   # a page with the <routerhouse-swap> widget
 ```
 
-Options: `--template node|web`, `--chain base|bnb|robinhood|elysium|anubis`. No dependencies. It never asks for a key:
+Options: `--template node|web`, `--chain <short name or id>` (any chain RouterHouse serves, read from the API). No dependencies. It never asks for a key:
 put a Gully RPC key in `ROUTERHOUSE_API_KEY` if you have one. RouterHouse never signs. MIT.

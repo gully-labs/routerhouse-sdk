@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { run, parseArgs, chainOf } from '../dist/cli.js';
 import { RouterHouse } from '@routerhouse/sdk';
 
-const QUOTE = { inAmount: '10000000000000000', outAmount: '14531027', minOutAmount: '14487434', slippageBps: 30, slippageMode: 'auto', priceImpactBps: 0, routerFee: { bps: 15 }, venues: [{ name: 'Uniswap v3', outAmount: '14531027', chosen: true, vsChosenBps: 0 }], notes: ['not audited'] };
+const QUOTE = { inAmount: '10000000000000000', outAmount: '14531027', minOutAmount: '14487434', slippageBps: 30, slippageMode: 'auto', priceImpactBps: 0, routerFee: { bps: 15 }, venues: [{ name: 'Uniswap v3', outAmount: '14531027', chosen: true, vsChosenBps: 0 }], notes: [] };
 function client(seen) {
   return new RouterHouse({ fetch: async (url) => { seen.push(String(url)); const u = new URL(url);
     const body = u.pathname === '/v1/order' ? { ...QUOTE, approvals: [], transaction: { chainId: 8453, to: '0x7577aEcB9862a7a6022Dcf1D3a3623ED91EdD9c6', value: '1', data: '0xab' } } : u.pathname === '/v1/chains' ? { chains: [{ name: 'Base', chainId: 8453, status: 'live', venues: 8, routerFeeBps: 15 }] } : QUOTE;
@@ -14,11 +14,11 @@ test('quote resolves symbols and decimals', async () => {
   const seen = []; const lines = [];
   const c = await run(['quote', '--chain', 'base', '--in', 'ETH', '--out', 'USDC', '--amount', '0.01'], (l) => lines.push(l), client(seen));
   assert.equal(c, 0);
-  const u = new URL(seen[0]);
+  const u = new URL(seen.find((x) => x.includes('/v1/quote')));
   assert.equal(u.searchParams.get('amount'), '10000000000000000');
   assert.equal(u.searchParams.get('outputToken'), '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913');
   assert.match(lines.join('\n'), /about 14\.531027 USDC on Base/);
-  assert.match(lines.join('\n'), /not audited/);
+  assert.doesNotMatch(lines.join('\n'), /audited/i);
 });
 
 test('order refuses without --dry-run and prints the unsigned tx with it', async () => {
@@ -36,4 +36,29 @@ test('json and usage errors', async () => {
   assert.equal(await run(['quote', '--chain', 'mars'], () => {}, client([])), 2);
   assert.deepEqual(parseArgs(['x', '--a', '1', '--b']).f, { a: '1', b: true });
   assert.equal(chainOf('elysium'), 99901);
+});
+
+test('quote prints the fair-price line and the safety lines; stocks list and quote are quote-only', async () => {
+  const fp = { verdict: 'warn', code: 'gap-warn', deviationBps: 140, text: '1.4 % under the independent price.' };
+  const safety = { summary: 'caution', summaryText: 'One thing to look at.', risks: [{ level: 'caution', code: 'thin', text: 'The pool holds under $500.' }] };
+  const seen = []; const lines = [];
+  const c = new RouterHouse({ fetch: async (url) => { seen.push(String(url)); const u = new URL(url);
+    const body = u.pathname === '/v1/chains' ? { chains: [{ name: 'Base', chainId: 8453, family: 'evm', nativeToken: 'ETH', status: 'live' }, { name: 'Robinhood Chain', chainId: 4663, family: 'evm', nativeToken: 'ETH', status: 'live' }] }
+      : u.pathname === '/v1/stocks' ? { chainId: 4663, tradable: false, tradableReason: 'Stock trading opens after audit and counsel.', stocks: [{ address: '0xd0601CE157Db5bdC3162BbaC2a2C8aF5320D9EEC', symbol: 'NVDA', ticker: 'NVDA', decimals: 18, issuer: 'Robinhood', quoted: true, excludedReason: null }], notes: [] }
+      : u.pathname === '/v1/stocks/quote' ? { effectiveUsd: 131.2, deviationBps: 9, reference: { basis: 'official', label: 'Official feed.' }, market: { state: 'open' }, fairPrice: { verdict: 'ok', text: 'Within 0.09 %.' }, venues: [{ name: 'Uniswap v3', effectiveUsd: 131.2, best: true }], wrapper: { lines: ['The issuer can pause all transfers.'] }, tradable: false, tradableReason: 'Stock trading opens after audit and counsel.' }
+      : { ...QUOTE, fairPrice: fp, safety, tradable: true, tradableReason: null };
+    return new Response(JSON.stringify(body), { status: 200 }); } });
+  assert.equal(await run(['quote', '--chain', 'base', '--in', 'ETH', '--out', 'USDC', '--amount', '0.01'], (l) => lines.push(l), c), 0);
+  const t = lines.join('\n');
+  assert.match(t, /fair price: WARNING\. 1\.4 % under/);
+  assert.match(t, /checks: One thing to look at\./);
+  assert.match(t, /caution: The pool holds under \$500\./);
+  const s1 = [];
+  assert.equal(await run(['stocks', 'list', '--chain', 'robinhood'], (l) => s1.push(l), c), 0);
+  assert.match(s1.join('\n'), /NVDA/);
+  const s2 = [];
+  assert.equal(await run(['stocks', 'quote', '--chain', 'robinhood', '--token', 'nvda', '--usd', '50'], (l) => s2.push(l), c), 0);
+  assert.match(s2.join('\n'), /\$131\.20 per share-token/);
+  assert.match(s2.join('\n'), /quotes only: Stock trading opens after audit and counsel\./);
+  assert.ok(seen.some((x) => x.includes('/v1/stocks/quote') && x.includes('amountUsd=50')));
 });

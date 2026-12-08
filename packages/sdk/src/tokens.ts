@@ -1,9 +1,15 @@
 import type { Address } from './types.js';
+import { FALLBACK_CHAINS, type ChainIdentity } from './chains.generated.js';
 
 export interface TokenInfo { address: Address; symbol: string; decimals: number }
 
-/** A few tokens per chain so a widget or CLI can start without a token list. Read from the Gully Core price service's
- * quote-token table (2026-12-08); Robinhood USDG from Gully Pay's mainnet record. Pass your own list for anything else. */
+const NATIVE_ADDR: Address = '0x0000000000000000000000000000000000000000';
+
+/**
+ * A few tokens per chain so a widget or CLI can start without a token list. Read from the Gully Core price service's
+ * quote-token table (2026-12-08); Robinhood USDG from Gully Pay's mainnet record. A chain the API serves but this table
+ * does not list still works: its native coin resolves from the chain list, and any token works by address.
+ */
 export const DEFAULT_TOKENS: Record<number, TokenInfo[]> = {
   8453: [
     { address: '0x0000000000000000000000000000000000000000', symbol: 'ETH', decimals: 18 },
@@ -31,11 +37,46 @@ export const DEFAULT_TOKENS: Record<number, TokenInfo[]> = {
   ],
 };
 
-export const CHAIN_NAMES: Record<number, string> = { 8453: 'Base', 56: 'BNB Chain', 4663: 'Robinhood Chain', 99901: 'Kinetiq Elysium', 6714: 'Anubis' };
+/**
+ * Chain names from the generated fallback list. Prefer the live list (`client.getChains()` with `chainName(id, chains)`):
+ * a chain the API adds shows up there without an SDK update.
+ */
+export const CHAIN_NAMES: Readonly<Record<number, string>> = Object.fromEntries(FALLBACK_CHAINS.map((c) => [c.chainId, c.name]));
 
-/** Resolve "ETH", "usdc" or an address on a chain. */
-export function resolveToken(chainId: number, s: string): TokenInfo | null {
+function find(chainId: number, chains?: readonly ChainIdentity[]): ChainIdentity | undefined {
+  return (chains ?? FALLBACK_CHAINS).find((c) => c.chainId === chainId) ?? FALLBACK_CHAINS.find((c) => c.chainId === chainId);
+}
+
+/** The chain's name from `chains` (the live list) or the fallback, or "Chain <id>" when neither knows it. */
+export function chainName(chainId: number, chains?: readonly ChainIdentity[]): string {
+  return find(chainId, chains)?.name ?? `Chain ${chainId}`;
+}
+
+/** Tokens to offer on a chain: the default list, or the native coin alone for a chain only the chain list knows. */
+export function tokensFor(chainId: number, chains?: readonly ChainIdentity[]): TokenInfo[] {
+  const list = DEFAULT_TOKENS[chainId];
+  if (list?.length) return list;
+  const c = find(chainId, chains);
+  return c && c.family === 'evm' ? [{ address: NATIVE_ADDR, symbol: c.nativeToken, decimals: 18 }] : [];
+}
+
+/**
+ * Resolve "ETH", "usdc", "native" or an address on a chain. The native coin also resolves by the symbol the chain list
+ * gives; pass the live list (`await client.getChains()`) to cover chains added after this SDK was built.
+ */
+export function resolveToken(chainId: number, s: string, chains?: readonly ChainIdentity[]): TokenInfo | null {
   const list = DEFAULT_TOKENS[chainId] ?? [];
-  if (/^0x[0-9a-fA-F]{40}$/.test(s)) return list.find((t) => t.address.toLowerCase() === s.toLowerCase()) ?? null;
-  return list.find((t) => t.symbol.toLowerCase() === s.toLowerCase()) ?? null;
+  const lower = s.toLowerCase();
+  if (/^0x[0-9a-fA-F]{40}$/.test(s)) {
+    const hit = list.find((t) => t.address.toLowerCase() === lower);
+    if (hit) return hit;
+    return lower === NATIVE_ADDR ? tokensFor(chainId, chains).find((t) => t.address === NATIVE_ADDR) ?? null : null;
+  }
+  const hit = list.find((t) => t.symbol.toLowerCase() === lower);
+  if (hit) return hit;
+  const c = find(chainId, chains);
+  if (c && c.family === 'evm' && (lower === 'native' || lower === c.nativeToken.toLowerCase())) {
+    return { address: NATIVE_ADDR, symbol: c.nativeToken, decimals: 18 };
+  }
+  return null;
 }

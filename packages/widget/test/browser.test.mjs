@@ -12,7 +12,8 @@ for (const id of ['playwright', 'playwright-core']) {
   try { chromium = createRequire(join(process.env.PW_FROM || process.cwd(), 'x.js'))(id).chromium; break; } catch { /* next */ }
 }
 const USDC = '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913';
-const QUOTE = { chainId: 8453, inputToken: '0x0000000000000000000000000000000000000000', outputToken: USDC, inAmount: '10000000000000000', outAmount: '14531027', minOutAmount: '14487434', slippageBps: 30, slippageMode: 'auto', priceImpactBps: 0, route: { venue: 'UNISWAP_V3', via: 'fill-router', contract: '0x7577aEcB9862a7a6022Dcf1D3a3623ED91EdD9c6', legs: [] }, venues: [{ venue: 'UNISWAP_V3', name: 'Uniswap v3', via: 'fill-router', outAmount: '14531027', netOutAmount: '14528434', gasCostInOutputToken: '2593', chosen: true, vsChosenBps: 0 }, { venue: 'AERODROME_SLIPSTREAM', name: 'Aerodrome Slipstream', via: 'fill-router', outAmount: '14530236', netOutAmount: '14526758', gasCostInOutputToken: '3478', chosen: false, vsChosenBps: -1 }], routerFee: { bps: 15, amount: '1', token: '0x0000000000000000000000000000000000000000', readFrom: null, note: '' }, platformFee: { supported: false, note: '' }, gas: {}, notes: ['not audited'] };
+const QUOTE = { chainId: 8453, inputToken: '0x0000000000000000000000000000000000000000', outputToken: USDC, inAmount: '10000000000000000', outAmount: '14531027', minOutAmount: '14487434', slippageBps: 30, slippageMode: 'auto', priceImpactBps: 0, route: { venue: 'UNISWAP_V3', via: 'fill-router', contract: '0x7577aEcB9862a7a6022Dcf1D3a3623ED91EdD9c6', legs: [] }, venues: [{ venue: 'UNISWAP_V3', name: 'Uniswap v3', via: 'fill-router', outAmount: '14531027', netOutAmount: '14528434', gasCostInOutputToken: '2593', chosen: true, vsChosenBps: 0 }, { venue: 'AERODROME_SLIPSTREAM', name: 'Aerodrome Slipstream', via: 'fill-router', outAmount: '14530236', netOutAmount: '14526758', gasCostInOutputToken: '3478', chosen: false, vsChosenBps: -1 }], routerFee: { bps: 15, amount: '1', token: '0x0000000000000000000000000000000000000000', readFrom: null, note: '' }, platformFee: { supported: false, note: '' }, gas: {}, notes: [], fairPrice: { verdict: 'ok', code: 'within-band', deviationBps: 14, text: 'Within 0.14 % of the independent price.' }, safety: { summary: 'reference-token', summaryText: 'A widely priced token: the transfer and sell-back checks are not needed.', risks: [], outputToken: { stock: false }, inputToken: { stock: false } }, tradable: true, tradableReason: null };
+const REFUSED = { ...QUOTE, fairPrice: { verdict: 'refuse', code: 'gap-refuse', deviationBps: 900, text: 'The route gives 9 % less than the independent price.' }, tradable: false, tradableReason: 'Refused by the fair-price rule.' };
 
 test('widget: quote, venue list, Gully Wallet first, swap signed by the wallet', { skip: !chromium && 'playwright not found' }, async () => {
   const js = readFileSync(new URL('../dist/routerhouse-widget.js', import.meta.url), 'utf8');
@@ -20,7 +21,7 @@ test('widget: quote, venue list, Gully Wallet first, swap signed by the wallet',
     const u = new URL(req.url, 'http://x');
     const j = (b) => { res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*' }); res.end(JSON.stringify(b)); };
     if (u.pathname === '/w.js') { res.writeHead(200, { 'content-type': 'text/javascript' }); return res.end(js); }
-    if (u.pathname === '/v1/quote') return j(QUOTE);
+    if (u.pathname === '/v1/quote') return j(String(req.headers.referer || '').includes('refused=1') ? REFUSED : QUOTE);
     if (u.pathname === '/v1/order') return j({ ...QUOTE, taker: u.searchParams.get('taker'), approvals: [], transaction: { chainId: 8453, to: '0x7577aEcB9862a7a6022Dcf1D3a3623ED91EdD9c6', data: '0xabcdef01', value: '10000000000000000' }, simulated: true, next: '' });
     if (u.pathname.startsWith('/v1/status/')) return j({ status: 'success' });
     res.writeHead(200, { 'content-type': 'text/html' });
@@ -48,6 +49,8 @@ window.addEventListener('eip6963:requestProvider', () => {
     await w.locator('.venues .v').first().waitFor();
     assert.equal(await w.locator('.out').textContent(), '14.531027');
     assert.match(await w.locator('.facts').textContent(), /At least14\.487434 USDC/);
+    assert.match(await w.locator('[data-check="fair-price"]').textContent(), /Fair price Within 0\.14 %/);
+    assert.match(await w.locator('[data-check="safety"]').textContent(), /widely priced token/);
     await w.locator('.go').click();
     const first = w.locator('.wallets button').first();
     await first.waitFor();
@@ -60,6 +63,18 @@ window.addEventListener('eip6963:requestProvider', () => {
     assert.equal(sent.length, 1);
     assert.equal(sent[0].data, '0xabcdef01');
     assert.equal(sent[0].value, '0x2386f26fc10000');
+    // A refused route: the reason shows and the swap button stays off, even with a wallet connected.
+    const p2 = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await p2.goto(base + '?refused=1');
+    const w2 = p2.locator('routerhouse-swap');
+    await w2.locator('input').fill('0.01');
+    await w2.locator('[data-check="not-tradable"]').waitFor();
+    await w2.locator('.go').click();
+    await w2.locator('.wallets button').first().click();
+    await w2.locator('.go', { hasText: 'Not tradable' }).waitFor();
+    assert.equal(await w2.locator('.go').isDisabled(), true);
+    assert.deepEqual(await p2.evaluate(() => window.sent), []);
+    await p2.close();
     const sw = await page.evaluate(() => document.documentElement.scrollWidth); 
     assert.ok(sw <= 390, 'no sideways scroll at 390');
     assert.deepEqual(errors, []);

@@ -15,13 +15,21 @@
     "build": "npm run build -w @routerhouse/sdk && npm run build -w @routerhouse/react -w @routerhouse/widget -w routerhouse -w @routerhouse/react-native",
     "test": "npm test --workspaces --if-present && node --test tools/*.test.mjs",
     "gen:clients": "node tools/gen-clients.mjs",
-    "live": "node examples/live.mjs"
+    "live": "node examples/live.mjs",
+    "check:meta": "node tools/sync-meta.mjs --check",
+    "check:live": "node tools/live-check.mjs",
+    "check:pkg": "node tools/check-packages.mjs",
+    "gen:chains": "node tools/gen-chains.mjs"
   },
   "devDependencies": {
+    "@arethetypeswrong/cli": "^0.18.5",
     "@types/node": "^22.20.7",
     "@types/react": "19.2.7",
     "esbuild": "0.25.12",
+    "publint": "^0.3.25",
     "react": "19.2.1",
+    "react-test-renderer": "^19.2.1",
+    "tsup": "^8.5.1",
     "typescript": "5.9.3"
   }
 }

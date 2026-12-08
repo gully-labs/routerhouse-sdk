@@ -4,7 +4,7 @@
     "title": "RouterHouse Order API",
     "version": "1.0.0",
     "summary": "One swap API for the chains RouterHouse by Gully Core serves.",
-    "description": "Quotes, ready-to-sign swap transactions (with their approval steps) and transaction status. Free to integrate. Keys are Gully RPC keys (one key, one plan); without a key a small per-IP limit applies. Every quote lists the venues it compared. Routes at outside venues pass through GullyCoreFillRouter, which is not audited. Integrator fees are not supported yet.",
+    "description": "Quotes, ready-to-sign swap transactions (with their approval steps) and transaction status. Every quote is judged against an independent price (fairPrice) and carries pre-sign checks (safety); tokenised stocks are quoted with the issuer rules (trading opens after audit and counsel). Free to integrate. Keys are Gully RPC keys (one key, one plan); without a key a small per-IP limit applies. Every quote lists the venues it compared. A key may carry an allowed-origins list (Gully RPC dashboard): browser calls from other sites get 403 ORIGIN_NOT_ALLOWED. Routes at outside venues pass through GullyCoreFillRouter. Integrator fees are not supported yet.",
     "license": {
       "name": "MIT",
       "identifier": "MIT"
@@ -37,6 +37,9 @@
     },
     {
       "name": "status"
+    },
+    {
+      "name": "stocks"
     }
   ],
   "paths": {
@@ -67,12 +70,31 @@
                   "type": "string"
                 },
                 "description": "keyless, or the Gully RPC plan tier of your key"
+              },
+              "X-RouterHouse-Private": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "on"
+                  ]
+                },
+                "description": "Present and \"on\" when the request was made in Private mode"
               }
             },
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ChainList"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ORIGIN_NOT_ALLOWED: the key has an allowed-origins list in the Gully RPC dashboard and the browser Origin is not on it. Calls without an Origin header (servers) are not affected.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -146,6 +168,15 @@
                   "type": "string"
                 },
                 "description": "keyless, or the Gully RPC plan tier of your key"
+              },
+              "X-RouterHouse-Private": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "on"
+                  ]
+                },
+                "description": "Present and \"on\" when the request was made in Private mode"
               }
             },
             "content": {
@@ -168,6 +199,16 @@
           },
           "401": {
             "description": "Invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ORIGIN_NOT_ALLOWED: the key has an allowed-origins list in the Gully RPC dashboard and the browser Origin is not on it. Calls without an Origin header (servers) are not affected.",
             "content": {
               "application/json": {
                 "schema": {
@@ -324,6 +365,20 @@
               "pattern": "^0x[0-9a-fA-F]{40}$"
             },
             "description": "Integrator fee recipient. NOT SUPPORTED YET (see platformFeeBps)."
+          },
+          {
+            "name": "private",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1",
+                "true",
+                "on"
+              ]
+            },
+            "description": "Private mode (same as the X-RouterHouse-Private: 1 header): the call is counted with no chain and no dollar figure and the answer is never cached. No request in any mode stores an IP address or user agent."
           }
         ],
         "responses": {
@@ -346,6 +401,15 @@
                   "type": "string"
                 },
                 "description": "keyless, or the Gully RPC plan tier of your key"
+              },
+              "X-RouterHouse-Private": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "on"
+                  ]
+                },
+                "description": "Present and \"on\" when the request was made in Private mode"
               }
             },
             "content": {
@@ -368,6 +432,16 @@
           },
           "401": {
             "description": "Invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ORIGIN_NOT_ALLOWED: the key has an allowed-origins list in the Gully RPC dashboard and the browser Origin is not on it. Calls without an Origin header (servers) are not affected.",
             "content": {
               "application/json": {
                 "schema": {
@@ -536,6 +610,20 @@
             "description": "Integrator fee recipient. NOT SUPPORTED YET (see platformFeeBps)."
           },
           {
+            "name": "private",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1",
+                "true",
+                "on"
+              ]
+            },
+            "description": "Private mode (same as the X-RouterHouse-Private: 1 header): the call is counted with no chain and no dollar figure and the answer is never cached. No request in any mode stores an IP address or user agent."
+          },
+          {
             "name": "taker",
             "in": "query",
             "required": true,
@@ -576,6 +664,15 @@
                   "type": "string"
                 },
                 "description": "keyless, or the Gully RPC plan tier of your key"
+              },
+              "X-RouterHouse-Private": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "on"
+                  ]
+                },
+                "description": "Present and \"on\" when the request was made in Private mode"
               }
             },
             "content": {
@@ -606,6 +703,16 @@
               }
             }
           },
+          "403": {
+            "description": "ORIGIN_NOT_ALLOWED: the key has an allowed-origins list in the Gully RPC dashboard and the browser Origin is not on it. Calls without an Origin header (servers) are not affected.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Unknown chain or no route",
             "content": {
@@ -627,7 +734,7 @@
             }
           },
           "422": {
-            "description": "Simulation failed, venue filter not buildable, or not supported yet",
+            "description": "FAIR_PRICE_REFUSED (the route gives much less than the independent price), STOCK_TRADING_CLOSED (tokenised stocks: quotes only until audit and counsel), simulation failed, venue filter not buildable, or not supported yet",
             "content": {
               "application/json": {
                 "schema": {
@@ -658,6 +765,296 @@
           }
         },
         "x-try-it": false
+      }
+    },
+    "/v1/stocks": {
+      "get": {
+        "operationId": "getStocks",
+        "tags": [
+          "stocks"
+        ],
+        "summary": "Tokenised stocks on one chain, with the issuer's rules",
+        "description": "Quotes only: stock trading through RouterHouse opens after audit and counsel.",
+        "parameters": [
+          {
+            "name": "chainId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "enum": [
+                4663,
+                56,
+                8453
+              ]
+            },
+            "description": "Robinhood Chain 4663, BNB Chain 56, Base 8453"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Stocks",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Requests per second on your plan (or per IP without a key)"
+              },
+              "X-RateLimit-Remaining": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Tier": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "keyless, or the Gully RPC plan tier of your key"
+              },
+              "X-RouterHouse-Private": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "on"
+                  ]
+                },
+                "description": "Present and \"on\" when the request was made in Private mode"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ORIGIN_NOT_ALLOWED: the key has an allowed-origins list in the Gully RPC dashboard and the browser Origin is not on it. Calls without an Origin header (servers) are not affected.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown chain or no route",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit reached (see Retry-After)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The router or the chain could not be read; retry",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-try-it": true
+      }
+    },
+    "/v1/stocks/quote": {
+      "get": {
+        "operationId": "getStockQuote",
+        "tags": [
+          "stocks"
+        ],
+        "summary": "Quote a tokenised stock against its reference price",
+        "description": "The Gully stock router's route and venue comparison, judged against the official price feed while the US market is open and, while it is closed, against Cairn's perp-implied price for the ticker (labelled perp-implied) where Cairn has it, else the last close. tradable is always false.",
+        "parameters": [
+          {
+            "name": "chainId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "enum": [
+                4663,
+                56,
+                8453
+              ]
+            },
+            "description": "Base 8453, BNB Chain 56, Robinhood Chain 4663, Kinetiq Elysium 99901 (Gully Core pools only), Anubis 6714"
+          },
+          {
+            "name": "token",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^0x[0-9a-fA-F]{40}$"
+            },
+            "description": "The stock token (see /v1/stocks)."
+          },
+          {
+            "name": "side",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "buy",
+                "sell"
+              ],
+              "default": "buy"
+            },
+            "description": "buy or sell"
+          },
+          {
+            "name": "amountUsd",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 1000000,
+              "default": 100
+            },
+            "description": "Trade size in dollars"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Stock quote",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Requests per second on your plan (or per IP without a key)"
+              },
+              "X-RateLimit-Remaining": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Tier": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "keyless, or the Gully RPC plan tier of your key"
+              },
+              "X-RouterHouse-Private": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "on"
+                  ]
+                },
+                "description": "Present and \"on\" when the request was made in Private mode"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockQuote"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ORIGIN_NOT_ALLOWED: the key has an allowed-origins list in the Gully RPC dashboard and the browser Origin is not on it. Calls without an Origin header (servers) are not affected.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown chain or no route",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit reached (see Retry-After)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The router or the chain could not be read; retry",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-try-it": true
       }
     },
     "/v1/status/{tx}": {
@@ -714,6 +1111,15 @@
                   "type": "string"
                 },
                 "description": "keyless, or the Gully RPC plan tier of your key"
+              },
+              "X-RouterHouse-Private": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "on"
+                  ]
+                },
+                "description": "Present and \"on\" when the request was made in Private mode"
               }
             },
             "content": {
@@ -736,6 +1142,16 @@
           },
           "401": {
             "description": "Invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ORIGIN_NOT_ALLOWED: the key has an allowed-origins list in the Gully RPC dashboard and the browser Origin is not on it. Calls without an Origin header (servers) are not affected.",
             "content": {
               "application/json": {
                 "schema": {
@@ -813,7 +1229,8 @@
                   "BAD_REQUEST",
                   "NO_ROUTE",
                   "RATE_LIMITED",
-                  "NOT_SUPPORTED_YET"
+                  "NOT_SUPPORTED_YET",
+                  "ORIGIN_NOT_ALLOWED"
                 ]
               },
               "message": {
@@ -1076,6 +1493,22 @@
             "items": {
               "type": "string"
             }
+          },
+          "fairPrice": {
+            "$ref": "#/components/schemas/FairPrice"
+          },
+          "safety": {
+            "$ref": "#/components/schemas/Safety"
+          },
+          "tradable": {
+            "type": "boolean",
+            "description": "false when the fair-price rule refuses the route, or when a token is a tokenised stock (stock trading opens after audit and counsel). /v1/order builds no transaction then."
+          },
+          "tradableReason": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
@@ -1221,6 +1654,678 @@
               "string",
               "null"
             ]
+          }
+        }
+      },
+      "FairPrice": {
+        "type": "object",
+        "required": [
+          "verdict",
+          "code",
+          "deviationBps",
+          "text"
+        ],
+        "description": "The route judged against an independent price: Cairn on Kinetiq Elysium, else the Gully Core price service (the chain's Chainlink native feed or CoinGecko, wrapped native 1:1, stablecoins at $1). warn > 100 bps, refuse > 300 bps against you, each widened by the reference's own uncertainty. No reference = verdict none, never refused for that. A refused quote gets no transaction from /v1/order (422 FAIR_PRICE_REFUSED).",
+        "properties": {
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "warn",
+              "refuse",
+              "none"
+            ]
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "within-band",
+              "gap-warn",
+              "gap-refuse",
+              "reference-mismatch",
+              "no-reference",
+              "no-effective-price"
+            ]
+          },
+          "deviationBps": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "> 0: the route gives you less than the reference (fees and price impact included); < 0: more"
+          },
+          "thresholds": {
+            "type": "object",
+            "properties": {
+              "warnBps": {
+                "type": "integer"
+              },
+              "refuseBps": {
+                "type": "integer"
+              },
+              "sanityBps": {
+                "type": "integer"
+              }
+            }
+          },
+          "reference": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "price": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Output per input token at the reference price; null when a side is Chainlink-read"
+              },
+              "priceUnit": {
+                "type": "string"
+              },
+              "priceWithheld": {
+                "type": "string"
+              },
+              "uncertaintyBps": {
+                "type": "integer"
+              },
+              "input": {
+                "$ref": "#/components/schemas/ReferenceSide"
+              },
+              "output": {
+                "$ref": "#/components/schemas/ReferenceSide"
+              }
+            }
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      },
+      "ReferenceSide": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "pattern": "^0x[0-9a-fA-F]{40}$"
+          },
+          "symbol": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "cairn",
+              "chainlink",
+              "reference-chainlink",
+              "coingecko",
+              "stable"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "usd": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "null when read from a Chainlink feed (used in the check, not republished)"
+          },
+          "uncertaintyBps": {
+            "type": "integer"
+          },
+          "updatedAt": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        }
+      },
+      "Safety": {
+        "type": "object",
+        "description": "Pre-sign checks, plain words. Transfer: an eth_call with state overrides makes the pool send the token to a fresh address and back (buy and sell transfer cut, or a blocked sell). Sell-back: a quote of selling the output straight back (route exists, round-trip loss). Thin: the delivering pool holds under $500. Gully test tokens are flagged. Findings never block routing; only the fair-price rule refuses. A clean result is \"no red flags found\", never \"safe\".",
+        "properties": {
+          "summary": {
+            "type": "string",
+            "enum": [
+              "risk",
+              "caution",
+              "no-red-flags",
+              "reference-token",
+              "not-checked"
+            ]
+          },
+          "summaryText": {
+            "type": "string"
+          },
+          "risks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "level": {
+                  "type": "string",
+                  "enum": [
+                    "info",
+                    "caution",
+                    "risk"
+                  ]
+                },
+                "code": {
+                  "type": "string",
+                  "enum": [
+                    "test-token",
+                    "stock-token",
+                    "thin",
+                    "transfer-tax",
+                    "sell-blocked",
+                    "transfer-tax-input",
+                    "sell-blocked-input",
+                    "no-sell-route",
+                    "round-trip-loss"
+                  ]
+                },
+                "text": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "outputToken": {
+            "type": "object",
+            "properties": {
+              "address": {
+                "type": "string",
+                "pattern": "^0x[0-9a-fA-F]{40}$"
+              },
+              "testToken": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "stock": {
+                "type": "boolean"
+              },
+              "transfer": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "ok",
+                      "tax",
+                      "sell-blocked",
+                      "not-simulated",
+                      "not-checked",
+                      "skipped"
+                    ]
+                  },
+                  "buyTaxBps": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "sellTaxBps": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "text": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": true
+              },
+              "sellBack": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "ok",
+                      "high-loss",
+                      "no-route",
+                      "not-checked",
+                      "skipped"
+                    ]
+                  },
+                  "roundTripLossBps": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "text": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": true
+              },
+              "liquidity": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "pool": {
+                    "type": "string",
+                    "pattern": "^0x[0-9a-fA-F]{40}$"
+                  },
+                  "usd": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "thin": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "text": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          },
+          "inputToken": {
+            "type": "object",
+            "properties": {
+              "address": {
+                "type": "string",
+                "pattern": "^0x[0-9a-fA-F]{40}$"
+              },
+              "testToken": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "stock": {
+                "type": "boolean"
+              },
+              "transfer": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "status": {
+                    "type": "string"
+                  },
+                  "text": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      },
+      "WrapperFacts": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "description": "The issuer's rules, from the Gully Core SDK's verified stock record only (verified source and simulated transfers).",
+        "properties": {
+          "issuer": {
+            "type": "string"
+          },
+          "ticker": {
+            "type": "string"
+          },
+          "proxy": {
+            "type": "string"
+          },
+          "verifiedAt": {
+            "type": "string"
+          },
+          "rebasing": {
+            "type": "boolean"
+          },
+          "holderRestrictions": {
+            "type": "object",
+            "properties": {
+              "allowlist": {
+                "type": "boolean"
+              },
+              "blocklist": {
+                "type": "boolean"
+              },
+              "pause": {
+                "type": "boolean"
+              },
+              "issuerBurn": {
+                "type": "boolean"
+              }
+            }
+          },
+          "upgradeable": {
+            "type": "boolean"
+          },
+          "uiMultiplier": {
+            "type": "boolean"
+          },
+          "wrapper": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "source": {
+            "type": "string"
+          }
+        }
+      },
+      "StockList": {
+        "type": "object",
+        "properties": {
+          "chainId": {
+            "type": "integer"
+          },
+          "tradable": {
+            "type": "boolean",
+            "const": false
+          },
+          "tradableReason": {
+            "type": "string"
+          },
+          "stocks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "address": {
+                  "type": "string",
+                  "pattern": "^0x[0-9a-fA-F]{40}$"
+                },
+                "symbol": {
+                  "type": "string"
+                },
+                "ticker": {
+                  "type": "string"
+                },
+                "decimals": {
+                  "type": "integer"
+                },
+                "issuer": {
+                  "type": "string"
+                },
+                "rebasing": {
+                  "type": "boolean"
+                },
+                "quoted": {
+                  "type": "boolean"
+                },
+                "excludedReason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "wrapper": {
+                  "$ref": "#/components/schemas/WrapperFacts"
+                }
+              }
+            }
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "StockQuote": {
+        "type": "object",
+        "properties": {
+          "chainId": {
+            "type": "integer"
+          },
+          "token": {
+            "type": "object"
+          },
+          "wrapper": {
+            "$ref": "#/components/schemas/WrapperFacts"
+          },
+          "side": {
+            "type": "string",
+            "enum": [
+              "buy",
+              "sell"
+            ]
+          },
+          "amountUsd": {
+            "type": "number"
+          },
+          "inputToken": {
+            "type": "string",
+            "pattern": "^0x[0-9a-fA-F]{40}$"
+          },
+          "outputToken": {
+            "type": "string",
+            "pattern": "^0x[0-9a-fA-F]{40}$"
+          },
+          "inAmount": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "Integer in the token's smallest unit, as a decimal string"
+          },
+          "outAmount": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "Integer in the token's smallest unit, as a decimal string"
+          },
+          "quotedWith": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "route": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "venues": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "venue": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "gullyCore": {
+                  "type": "boolean"
+                },
+                "routerFeeBps": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "outAmount": {
+                  "type": "string",
+                  "pattern": "^[0-9]+$",
+                  "description": "Integer in the token's smallest unit, as a decimal string"
+                },
+                "effectiveUsd": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "deviationBps": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "best": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "routerFee": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "effectiveUsd": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Dollars per share-token the route trades at, router fee included"
+          },
+          "reference": {
+            "type": "object",
+            "properties": {
+              "basis": {
+                "type": "string",
+                "enum": [
+                  "official",
+                  "last-close",
+                  "perp-implied",
+                  "none"
+                ]
+              },
+              "usd": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Cairn perp-implied price, or null for an official (Chainlink) price: used in the check, not republished"
+              },
+              "usdWithheld": {
+                "type": "string"
+              },
+              "uncertaintyBps": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "updatedAt": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "feed": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              }
+            }
+          },
+          "deviationBps": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "> 0: trades worse for you than the reference"
+          },
+          "fairPrice": {
+            "type": "object",
+            "properties": {
+              "verdict": {
+                "type": "string",
+                "enum": [
+                  "ok",
+                  "warn",
+                  "refuse",
+                  "none"
+                ]
+              },
+              "code": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              },
+              "thresholds": {
+                "type": "object"
+              }
+            }
+          },
+          "market": {
+            "type": "object",
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "open",
+                  "closed",
+                  "unknown"
+                ]
+              },
+              "session": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "priceImpactBps": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "blockNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tradable": {
+            "type": "boolean",
+            "const": false
+          },
+          "tradableReason": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "readAt": {
+            "type": "integer"
           }
         }
       },
