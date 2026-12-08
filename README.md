@@ -9,7 +9,8 @@ user's own wallet.
 | [`@routerhouse/sdk`](packages/sdk) | TypeScript client (browser, Node 18+, Bun, Deno, React Native): `quote`, `order`, `venues`, `chains`, `status`, `executeOrder`, typed errors |
 | [`@routerhouse/react`](packages/react) | `useQuote`, `useOrder`, `RouterHouseProvider` |
 | [`@routerhouse/widget`](packages/widget) | `<routerhouse-swap>` for any page (one script tag) and a React component |
-| [`routerhouse`](packages/cli) | `rh quote | order --dry-run | venues | status | chains`, `--json` |
+| [`routerhouse`](packages/cli) | CLI, commands `routerhouse` and `rh`: `quote`, `order --dry-run`, `venues`, `status`, `chains`, `init`, `keys`, `doctor`, `--json` |
+| [`create-routerhouse`](packages/create-routerhouse) | `npm create routerhouse@latest my-app` (node or web starter) |
 | [`@routerhouse/react-native`](packages/react-native) | the SDK plus a native swap sheet |
 | [`clients/python`](clients/python) | Python client generated from the OpenAPI spec (standard library only) |
 | [`clients/go`](clients/go) | Go client generated from the OpenAPI spec (standard library only) |
@@ -36,7 +37,9 @@ Plain facts:
   rather than ignoring it.
 - Kinetiq Elysium routes through Gully Core pools only today.
 
-Develop: `npm install && npm run build && npm test`. Regenerate the Python and Go clients after a spec change:
+npm organization: [`routerhouse`](https://www.npmjs.com/org/routerhouse). Nothing is published yet.
+
+Develop: `npm ci && npm run build && npm test`. Regenerate the Python and Go clients after a spec change:
 `npm run gen:clients`. Live example (quotes only): `node examples/live.mjs`.
 
 MIT licence.

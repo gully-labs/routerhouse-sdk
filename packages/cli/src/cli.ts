@@ -1,7 +1,16 @@
 #!/usr/bin/env node
-// rh: the RouterHouse command line. Reads only: it never signs or sends. `rh order --dry-run` prints the transaction for
-// you to sign elsewhere (to sign from a terminal, use `gullycore router swap` from @gullylabs/core-cli).
-import { RouterHouse, RouterHouseError, resolveToken, parseUnits, formatUnits, bps, CHAIN_NAMES, DEFAULT_TOKENS, type Address, type Hex } from '@routerhouse/sdk';
+// routerhouse (alias rh): the RouterHouse command line. Reads only: it never signs or sends and never holds a private
+// key. `order --dry-run` prints the transaction for you to sign in your wallet (to sign from a terminal, use
+// `gullycore router swap` from @gullylabs/core-cli).
+import { readFileSync, realpathSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { RouterHouse, RouterHouseError, resolveToken, parseUnits, formatUnits, bps, CHAIN_NAMES, DEFAULT_TOKENS, DEFAULT_BASE_URL, type Address, type Hex } from '@routerhouse/sdk';
+import { styleFor, banner, header, hint, accent, muted, type Style } from './brand.js';
+import { configPath, readSettings, writeSettings, removeSettingsFile, resolveKey, scrub, type Settings } from './config.js';
+
+export const VERSION: string = (() => {
+  try { return JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version as string; } catch { return '0.0.0'; }
+})();
 
 /** The venue-kind words, as `gullycore router venues` writes them (@gullylabs/core-cli, commands/router.ts). */
 export const KIND_WORDS: Readonly<Record<string, string>> = {
@@ -14,30 +23,43 @@ export const KIND_WORDS: Readonly<Record<string, string>> = {
 };
 
 const CHAIN_ALIASES: Record<string, number> = { base: 8453, bnb: 56, bsc: 56, robinhood: 4663, elysium: 99901, anubis: 6714 };
-const HELP = `rh: RouterHouse by Gully Core (https://docs.routerhouse.xyz)
 
-  rh chains                                   chains served, venues, router fee
-  rh venues  --chain base                     venues on a chain and how each is reached
-  rh quote   --chain base --in ETH --out USDC --amount 0.01 [--slippage auto|<bps>] [--venues A,B] [--exclude A,B]
-  rh order   --chain base --in ETH --out USDC --amount 0.01 --taker 0x... --dry-run [--recipient 0x...]
-  rh status  --chain base --tx 0x...
+const usage = () => `Usage: routerhouse <command> [options]   (short name: rh)
+
+  chains                                       chains served, venues, router fee
+  venues  --chain base                         venues on a chain and how each is reached
+  quote   --chain base --in ETH --out USDC --amount 0.01 [--slippage auto|<bps>] [--venues A,B] [--exclude A,B]
+  order   --chain base --in ETH --out USDC --amount 0.01 --taker 0x... --dry-run [--recipient 0x...]
+  status  --chain base --tx 0x...
+  init    [--chain base] [--base-url <url>]    save a default chain (and API URL) for this computer
+  keys    status | set | remove | check        your Gully RPC key (set reads it from stdin; never printed)
+  doctor                                       check Node, the API, your key and your settings
+  venue check --chain elysium --address 0x...  venue checks (open with the venue registry)
 
   Tokens: a symbol (${Object.entries(DEFAULT_TOKENS).map(([c, l]) => `${CHAIN_NAMES[Number(c)]}: ${l.map((t) => t.symbol).join('/')}`).join('; ')})
           or an address with --in-decimals / --out-decimals. --raw takes --amount in the smallest unit.
-  Options: --json, --api-key <key> (or ROUTERHOUSE_API_KEY), --base-url <url>
-  rh never signs or sends. Outside venues pass through a fill router that is not audited.`;
+  Options: --json, --no-color, --api-key <key> (or ROUTERHOUSE_API_KEY / GULLY_RPC_KEY), --base-url <url>
+  Exit codes: 0 ok, 1 error, 2 usage, 75 try again later (or not open yet).
+  Docs: https://docs.routerhouse.xyz
+  routerhouse never signs or sends. Outside venues pass through a fill router that is not audited.`;
 
-export function parseArgs(argv: string[]): { cmd: string; f: Record<string, string | true> } {
-  const [cmd = 'help', ...rest] = argv;
+const BOOL_FLAGS = new Set(['json', 'help', 'version', 'dry-run', 'raw', 'no-color']);
+
+export function parseArgs(argv: string[]): { cmd: string; pos: string[]; f: Record<string, string | true> } {
   const f: Record<string, string | true> = {};
-  for (let i = 0; i < rest.length; i++) {
-    const a = rest[i];
-    if (!a.startsWith('--')) throw new Usage(`unexpected argument "${a}"`);
+  const pos: string[] = [];
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '-h') { f.help = true; continue; }
+    if (a === '-v') { f.version = true; continue; }
+    if (!a.startsWith('--')) { pos.push(a); continue; }
     const k = a.slice(2);
-    const n = rest[i + 1];
-    if (n === undefined || n.startsWith('--')) f[k] = true; else { f[k] = n; i++; }
+    const n = argv[i + 1];
+    if (BOOL_FLAGS.has(k) || n === undefined || n.startsWith('--')) f[k] = true;
+    else { f[k] = n; i++; }
   }
-  return { cmd, f };
+  const [cmd = 'help', ...rest] = pos;
+  return { cmd, pos: rest, f };
 }
 
 class Usage extends Error {}
@@ -49,6 +71,7 @@ export function chainOf(v: string | true | undefined): number {
   if (!CHAIN_NAMES[id]) throw new Usage(`unknown chain "${x}" (served: ${Object.entries(CHAIN_NAMES).map(([i, n]) => `${n} ${i}`).join(', ')})`);
   return id;
 }
+const chainKey = (id: number) => Object.entries(CHAIN_ALIASES).find(([, v]) => v === id)?.[0] ?? String(id);
 
 function token(chainId: number, v: string | true | undefined, dec: string | true | undefined, name: string): { address: Address; symbol: string; decimals: number } {
   const x = s(v, name);
@@ -61,25 +84,67 @@ function token(chainId: number, v: string | true | undefined, dec: string | true
   throw new Usage(`unknown token "${x}" on ${CHAIN_NAMES[chainId]}`);
 }
 
-export async function run(argv: string[], out: (s: string) => void = (x) => process.stdout.write(x + '\n'), client?: RouterHouse): Promise<number> {
-  let a: ReturnType<typeof parseArgs>;
-  try { a = parseArgs(argv); } catch (e) { out(`error: ${(e as Error).message}\n\n${HELP}`); return 2; }
-  const { cmd, f } = a;
-  if (cmd === 'help' || f.help) { out(HELP); return 0; }
+export interface RunEnv {
+  out?: (s: string) => void;
+  client?: RouterHouse;
+  env?: Record<string, string | undefined>;
+  isTTY?: boolean;
+  /** Reads the key for `keys set` (defaults to stdin). */
+  readSecret?: () => Promise<string>;
+  /** fetch for the client when none is given (tests). */
+  fetch?: typeof fetch;
+  nodeVersion?: string;
+}
+
+async function readStdin(): Promise<string> {
+  const chunks: Buffer[] = [];
+  for await (const c of process.stdin) chunks.push(c as Buffer);
+  return Buffer.concat(chunks).toString('utf8');
+}
+
+/** Runs one command and returns the exit code. run(argv, out, client) (0.1 form) still works. */
+export async function run(argv: string[], outOrEnv?: ((s: string) => void) | RunEnv, legacyClient?: RouterHouse): Promise<number> {
+  const re: RunEnv = typeof outOrEnv === 'function' ? { out: outOrEnv, client: legacyClient } : (outOrEnv ?? {});
+  const out = re.out ?? ((x: string) => process.stdout.write(x + '\n'));
+  const env = re.env ?? process.env;
+  const { cmd, pos, f } = parseArgs(argv);
   const json = f.json === true;
-  const rh = client ?? new RouterHouse({ apiKey: typeof f['api-key'] === 'string' ? f['api-key'] : process.env.ROUTERHOUSE_API_KEY, baseUrl: typeof f['base-url'] === 'string' ? f['base-url'] : process.env.ROUTERHOUSE_BASE_URL });
+  const st: Style = styleFor({ json, noColor: f['no-color'] === true, isTTY: re.isTTY ?? (typeof process !== 'undefined' && !!process.stdout.isTTY), env });
+  const next = (x: string) => { if (!json) out(hint(st, x)); };
+
+  if (f.version || cmd === 'version') { out(json ? JSON.stringify({ version: VERSION }) : VERSION); return 0; }
+  if (cmd === 'help' || f.help) {
+    if (json) { out(JSON.stringify({ version: VERSION, docs: 'https://docs.routerhouse.xyz' })); return 0; }
+    out(`${banner(st, VERSION)}\n\n${usage()}`);
+    return 0;
+  }
+
+  const cfgPath = configPath(env);
+  let settings: Settings;
+  try { settings = readSettings(cfgPath); } catch (e) { out(`error: ${(e as Error).message}`); return 1; }
+  const { key, source } = resolveKey(typeof f['api-key'] === 'string' ? f['api-key'] : undefined, env, settings);
+  const baseUrl = typeof f['base-url'] === 'string' ? f['base-url'] : env.ROUTERHOUSE_BASE_URL ?? settings.baseUrl;
+  if (f.chain === undefined && settings.chain && cmd !== 'init') f.chain = settings.chain;
+  const rh = re.client ?? new RouterHouse({ apiKey: key, baseUrl, fetch: re.fetch });
+  const head = () => { if (!json && st.color) out(header(st)); };
+
   try {
     if (cmd === 'chains') {
       const c = await rh.chains();
       if (json) return out(JSON.stringify(c, null, 2)), 0;
+      head();
       for (const x of c) out(`${x.name.padEnd(16)} ${String(x.chainId).padEnd(6)} ${x.status.padEnd(11)} venues ${String(x.venues ?? '-').padEnd(3)} router fee ${bps(x.routerFeeBps)} (0 on Gully Core pools)`);
-      out('The fill router is not audited.');
+      out(muted(st, 'The fill router is not audited.'));
+      next('routerhouse venues --chain <name>');
       return 0;
     }
     if (cmd === 'venues') {
-      const v = await rh.venues(chainOf(f.chain));
+      const id = chainOf(f.chain);
+      const v = await rh.venues(id);
       if (json) return out(JSON.stringify(v, null, 2)), 0;
-      for (const x of v.venues) out(`${x.name.padEnd(24)} ${(KIND_WORDS[x.kind] ?? x.kind).padEnd(32)} ${x.via === 'gully-core-pools' ? 'no router fee' : 'router fee ' + bps(x.routerFeeBps)}${x.enabled ? '' : '  (off)'}`);
+      head();
+      for (const x of v.venues) out(`${x.name.padEnd(24)} ${(KIND_WORDS[x.kind] ?? x.kind).padEnd(32)} ${x.via === 'gully-core-pools' ? 'no router fee' : 'router fee ' + bps(x.routerFeeBps)}${x.enabled ? '' : muted(st, '  (off)')}`);
+      next(`routerhouse quote --chain ${chainKey(id)} --in <token> --out <token> --amount <n>`);
       return 0;
     }
     if (cmd === 'quote' || cmd === 'order') {
@@ -90,37 +155,129 @@ export async function run(argv: string[], out: (s: string) => void = (x) => proc
       const slip = typeof f.slippage === 'string' ? (f.slippage === 'auto' ? 'auto' : Number(f.slippage)) : undefined;
       const base = { chainId, inputToken: tin.address, outputToken: tout.address, amount, slippageBps: slip as number | 'auto' | undefined,
         venues: typeof f.venues === 'string' ? f.venues.split(',') : undefined, excludeVenues: typeof f.exclude === 'string' ? f.exclude.split(',') : undefined };
-      if (cmd === 'order' && f['dry-run'] !== true) { out('error: rh never signs. Use --dry-run to print the transaction, then sign it in your wallet (or use `gullycore router swap`).'); return 2; }
+      if (cmd === 'order' && f['dry-run'] !== true) { out('error: routerhouse never signs. Use --dry-run to print the transaction, then sign it in your wallet (or use `gullycore router swap`).'); return 2; }
       const q = cmd === 'quote' ? await rh.quote(base) : await rh.order({ ...base, taker: s(f.taker, 'taker') as Address, recipient: typeof f.recipient === 'string' ? (f.recipient as Address) : undefined });
       if (json) return out(JSON.stringify(q, null, 2)), 0;
-      out(`${formatUnits(q.inAmount, tin.decimals)} ${tin.symbol} -> about ${formatUnits(q.outAmount, tout.decimals)} ${tout.symbol} on ${CHAIN_NAMES[chainId]}`);
+      head();
+      out(`${formatUnits(q.inAmount, tin.decimals)} ${tin.symbol} -> about ${accent(st, `${formatUnits(q.outAmount, tout.decimals)} ${tout.symbol}`, true)} on ${CHAIN_NAMES[chainId]}`);
       out(`at least ${formatUnits(q.minOutAmount, tout.decimals)} ${tout.symbol} (price protection ${bps(q.slippageBps)}${q.slippageMode === 'auto' ? ', auto' : ''})`);
       out(`router fee ${q.routerFee.bps === 0 ? 'none (Gully Core pools)' : bps(q.routerFee.bps)}; price impact ${bps(q.priceImpactBps)}`);
       out('venues compared:');
-      for (const v of q.venues) out(`  ${v.chosen ? '>' : ' '} ${v.name.padEnd(28)} ${formatUnits(v.outAmount, tout.decimals).padStart(18)}  ${v.chosen ? 'route' : v.vsChosenBps === null ? '' : (v.vsChosenBps / 100).toFixed(2) + '%'}`);
+      for (const v of q.venues) out(`  ${v.chosen ? accent(st, '>') : ' '} ${v.name.padEnd(28)} ${formatUnits(v.outAmount, tout.decimals).padStart(18)}  ${v.chosen ? 'route' : v.vsChosenBps === null ? '' : (v.vsChosenBps / 100).toFixed(2) + '%'}`);
       if ('transaction' in q) {
         const o = q as import('@routerhouse/sdk').Order;
-        if (o.approvals.length) { out('approve first (send from the taker, then run rh order again):'); for (const x of o.approvals) out(`  to ${x.transaction.to} data ${x.transaction.data}`); }
+        if (o.approvals.length) { out('approve first (send from the taker, then run order again):'); for (const x of o.approvals) out(`  to ${x.transaction.to} data ${x.transaction.data}`); }
         if (o.transaction) out(`transaction (unsigned, sign in your wallet):\n  chain ${o.transaction.chainId}\n  to    ${o.transaction.to}\n  value ${o.transaction.value}\n  data  ${o.transaction.data}`);
       }
-      for (const n of q.notes) out(n);
+      for (const n of q.notes) out(muted(st, n));
+      if (cmd === 'quote') next(`routerhouse order --chain ${chainKey(chainId)} --in ${f.in} --out ${f.out} --amount ${f.amount} --taker 0xYou --dry-run`);
+      else next(`sign it in your wallet, then: routerhouse status --chain ${chainKey(chainId)} --tx 0x...`);
       return 0;
     }
     if (cmd === 'status') {
-      const st = await rh.status(s(f.tx, 'tx') as Hex, chainOf(f.chain));
-      if (json) return out(JSON.stringify(st, null, 2)), 0;
-      out(`${st.status}${st.blockNumber ? ` in block ${st.blockNumber} (${st.confirmations} confirmations)` : ''}${st.via ? `, via ${st.via}` : ''}${st.explorerUrl ? `\n${st.explorerUrl}` : ''}`);
+      const t = await rh.status(s(f.tx, 'tx') as Hex, chainOf(f.chain));
+      if (json) return out(JSON.stringify(t, null, 2)), 0;
+      out(`${t.status}${t.blockNumber ? ` in block ${t.blockNumber} (${t.confirmations} confirmations)` : ''}${t.via ? `, via ${t.via}` : ''}${t.explorerUrl ? `\n${t.explorerUrl}` : ''}`);
       return 0;
     }
-    out(`error: unknown command "${cmd}"\n\n${HELP}`);
+    if (cmd === 'init') {
+      const n: Settings = { ...settings };
+      if (typeof f.chain === 'string') n.chain = chainKey(chainOf(f.chain));
+      if (typeof f['base-url'] === 'string') {
+        if (!/^https:\/\//.test(f['base-url']) && !/^http:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/.test(f['base-url'])) throw new Usage('--base-url must be https (or http on localhost)');
+        n.baseUrl = f['base-url'];
+      }
+      writeSettings(cfgPath, n);
+      if (json) return out(JSON.stringify({ settingsFile: cfgPath, chain: n.chain ?? null, baseUrl: n.baseUrl ?? DEFAULT_BASE_URL, key: n.apiKey ? 'saved' : source ? source : 'not set' })), 0;
+      if (st.color) out(banner(st, VERSION) + '\n');
+      out(`settings saved: ${cfgPath}`);
+      out(`default chain ${n.chain ?? 'none (pass --chain)'}; API ${n.baseUrl ?? DEFAULT_BASE_URL}; key ${n.apiKey ? 'saved' : source ? `from ${source}` : 'not set (a small per-IP limit applies)'}`);
+      next(n.apiKey || source ? 'routerhouse doctor' : 'routerhouse keys set < key.txt   (a Gully RPC key from https://app.gullyrpc.xyz/dashboard/keys)');
+      return 0;
+    }
+    if (cmd === 'keys') {
+      const sub = pos[0] ?? 'status';
+      if (sub === 'status') {
+        if (json) return out(JSON.stringify({ set: !!key, source, settingsFile: cfgPath })), 0;
+        out(key ? `key set (from ${source === 'flag' ? '--api-key' : source === 'settings' ? cfgPath : source})` : 'no key: a small per-IP limit applies');
+        if (!key) next('routerhouse keys set < key.txt   (reads the key from stdin, never printed)');
+        return 0;
+      }
+      if (sub === 'set') {
+        if (typeof f['api-key'] === 'string') throw new Usage('do not pass the key on the command line (it stays in shell history); pipe it: routerhouse keys set < key.txt');
+        const raw = (await (re.readSecret ?? readStdin)()).trim();
+        if (!raw) throw new Usage('no key on stdin');
+        if (!/^[A-Za-z0-9_.-]{16,200}$/.test(raw)) throw new Usage('that does not look like a Gully RPC key (letters, digits, _ . - only)');
+        writeSettings(cfgPath, { ...settings, apiKey: raw });
+        if (json) return out(JSON.stringify({ saved: true, settingsFile: cfgPath })), 0;
+        out(`key saved to ${cfgPath} (owner-only file)`);
+        next('routerhouse keys check');
+        return 0;
+      }
+      if (sub === 'remove') {
+        const { apiKey: had, ...rest } = settings;
+        if (Object.keys(rest).length) writeSettings(cfgPath, rest); else removeSettingsFile(cfgPath);
+        if (json) return out(JSON.stringify({ removed: !!had })), 0;
+        out(had ? 'key removed from the settings file' : 'no key in the settings file');
+        if (env.ROUTERHOUSE_API_KEY || env.GULLY_RPC_KEY) out(muted(st, 'a key is still set in your environment'));
+        return 0;
+      }
+      if (sub === 'check') {
+        await rh.chains();
+        const rl = rh.lastRateLimit;
+        if (json) return out(JSON.stringify({ key: key ? 'accepted' : 'none', source, tier: rl.tier, limit: rl.limit, remaining: rl.remaining })), 0;
+        out(`${key ? 'key accepted' : 'no key'}; tier ${rl.tier ?? 'unknown'}; limit ${rl.limit ?? 'unknown'}, remaining ${rl.remaining ?? 'unknown'}`);
+        return 0;
+      }
+      throw new Usage(`unknown keys command "${sub}" (status, set, remove, check)`);
+    }
+    if (cmd === 'doctor') {
+      const checks: { name: string; ok: boolean; detail: string }[] = [];
+      const nv = re.nodeVersion ?? process.versions.node;
+      checks.push({ name: 'node', ok: Number(nv.split('.')[0]) >= 18, detail: `v${nv} (needs 18 or newer)` });
+      checks.push({ name: 'settings', ok: true, detail: Object.keys(settings).length ? cfgPath : 'none (optional: routerhouse init)' });
+      checks.push({ name: 'key', ok: true, detail: key ? `set (from ${source === 'settings' ? 'settings file' : source})` : 'not set: a small per-IP limit applies' });
+      const t0 = Date.now();
+      try {
+        const c = await rh.chains();
+        checks.push({ name: 'api', ok: true, detail: `${rh.baseUrl} answered in ${Date.now() - t0} ms, ${c.length} chains` });
+        if (key) checks.push({ name: 'key accepted', ok: true, detail: `tier ${rh.lastRateLimit.tier ?? 'unknown'}` });
+      } catch (e) {
+        const msg = scrub(e instanceof RouterHouseError ? `${e.code}: ${e.message}` : (e as Error).message, key);
+        const keyRefused = e instanceof RouterHouseError && (e.code === 'INVALID_KEY' || e.status === 401 || e.status === 403);
+        checks.push({ name: keyRefused ? 'key accepted' : 'api', ok: false, detail: `${rh.baseUrl}: ${msg}` });
+      }
+      const ok = checks.every((c) => c.ok);
+      if (json) return out(JSON.stringify({ ok, version: VERSION, checks })), ok ? 0 : 1;
+      head();
+      for (const c of checks) out(`${c.ok ? accent(st, 'ok ') : 'NO '} ${c.name.padEnd(13)} ${c.detail}`);
+      out(ok ? 'all good' : 'something needs a look (see NO above)');
+      if (ok) next('routerhouse quote --chain base --in ETH --out USDC --amount 0.01');
+      return ok ? 0 : 1;
+    }
+    if (cmd === 'venue') {
+      if (pos[0] !== 'check') throw new Usage('usage: routerhouse venue check --chain <name> --address 0x...');
+      const id = chainOf(f.chain);
+      const addr = s(f.address, 'address');
+      if (!/^0x[0-9a-fA-F]{40}$/.test(addr)) throw new Usage('--address must be a 0x address');
+      const body = { status: 'not_open', chainId: id, address: addr, message: 'Venue checks open with the RouterHouse venue registry. Until then the listing rules are at https://docs.routerhouse.xyz.' };
+      out(json ? JSON.stringify(body) : body.message);
+      return 75;
+    }
+    out(`error: unknown command "${cmd}"\n\n${usage()}`);
     return 2;
   } catch (e) {
     if (e instanceof Usage) { out(`error: ${e.message}`); return 2; }
-    if (e instanceof RouterHouseError) { out(json ? JSON.stringify({ error: { code: e.code, message: e.message, details: e.details } }) : `error ${e.code}: ${e.message}`); return e.retryable ? 75 : 1; }
-    out(`error: ${(e as Error).message}`);
+    if (e instanceof RouterHouseError) { const m = scrub(e.message, key); out(json ? JSON.stringify({ error: { code: e.code, message: m, details: e.details } }) : `error ${e.code}: ${m}`); return e.retryable ? 75 : 1; }
+    out(`error: ${scrub((e as Error).message, key)}`);
     return 1;
   }
 }
 
-const isMain = typeof process !== 'undefined' && process.argv[1] && /(?:^|[\\/])(rh|routerhouse|cli\.js)$/.test(process.argv[1]);
-if (isMain) run(process.argv.slice(2)).then((c) => process.exit(c));
+/** True when this file is the program being run (directly, through a bin symlink, or an npm/npx shim). */
+export function isMainModule(argv1: string | undefined, selfUrl: string): boolean {
+  if (!argv1) return false;
+  try { if (realpathSync(argv1) === realpathSync(fileURLToPath(selfUrl))) return true; } catch { /* fall through */ }
+  return /(?:^|[\\/])(rh|routerhouse|cli\.js)$/.test(argv1);
+}
+if (typeof process !== 'undefined' && isMainModule(process.argv[1], import.meta.url)) run(process.argv.slice(2)).then((c) => process.exit(c));

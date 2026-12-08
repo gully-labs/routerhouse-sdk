@@ -5,12 +5,18 @@ Markdown pages for the docs site. Sites lane: render each page as-is; the code b
 comparison; the fill router is not audited; integrator fees are not supported yet; no test network; no "best price",
 "cheapest" or "only router".
 
+Install lines: show a `npm install` / `npx` / `npm create` line only for a version that is on the npm registry; until
+then the page says "Arrives with the first npm release" (same rule as the Gully Core docs). Packages: `routerhouse`
+(commands `routerhouse`, `rh`), `create-routerhouse`, `@routerhouse/sdk`, `@routerhouse/react`, `@routerhouse/widget`,
+`@routerhouse/react-native` (npm organization `routerhouse`).
+
 | Page | File |
 |---|---|
 | Quickstart: TypeScript SDK | `quickstart/sdk.md` |
 | Quickstart: React hooks | `quickstart/react.md` |
 | Quickstart: swap widget (+ configurator) | `quickstart/widget.md`, `widget-configurator.html` |
 | Quickstart: CLI | `quickstart/cli.md` |
+| Quickstart: new project (`npm create routerhouse`) | `quickstart/create.md` |
 | Quickstart: React Native | `quickstart/react-native.md` |
 | Quickstart: Python | `quickstart/python.md` |
 | Quickstart: Go | `quickstart/go.md` |

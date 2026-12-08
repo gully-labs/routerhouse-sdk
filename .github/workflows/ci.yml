@@ -1,0 +1,26 @@
+name: ci
+on:
+  push: { branches: [main] }
+  pull_request:
+permissions: { contents: read }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy: { matrix: { node: [20, 22] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '${{ matrix.node }}', cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - run: npm test
+      - name: pack check (what npm would publish)
+        run: |
+          for w in @routerhouse/sdk @routerhouse/react @routerhouse/widget @routerhouse/react-native routerhouse create-routerhouse; do
+            npm pack --dry-run -w "$w" > /dev/null
+          done
+      - name: CLI smoke (no network)
+        run: |
+          node packages/cli/dist/cli.js --help | grep -q 'RouterHouse'
+          NO_COLOR=1 node packages/cli/dist/cli.js --version
+          cd "$RUNNER_TEMP" && node "$GITHUB_WORKSPACE/packages/create-routerhouse/bin/create.mjs" smoke-app && test -f smoke-app/quote.mjs

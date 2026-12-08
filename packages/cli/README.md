@@ -1,13 +1,18 @@
-# routerhouse (CLI: `rh`)
+# routerhouse (commands `routerhouse` and `rh`)
 
 ```sh
+npx routerhouse                 # mark, commands, docs link
+npx routerhouse doctor
 npx routerhouse chains
 npx routerhouse venues --chain elysium
 npx routerhouse quote --chain base --in ETH --out USDC --amount 0.01
 npx routerhouse order --chain base --in USDC --out ETH --amount 5 --taker 0xYou --dry-run
 npx routerhouse status --chain base --tx 0x...
+npx routerhouse init --chain elysium
+npx routerhouse keys set < key.txt   # Gully RPC key from stdin, never printed
 ```
 
-`--json` on every command; `--api-key` or `ROUTERHOUSE_API_KEY` (a Gully RPC key). `rh` never signs or sends: `order`
-needs `--dry-run` and prints the unsigned transaction. To sign from a terminal, use `gullycore router swap`
-(@gullylabs/core-cli). Exit codes: 0 ok, 1 error, 2 usage, 75 retry later. MIT.
+`--json` on every command (plain, no colour, no hints). Key: `--api-key`, `ROUTERHOUSE_API_KEY`, `GULLY_RPC_KEY` or the
+settings file. The CLI never signs, sends or holds a private key: `order` needs `--dry-run` and prints the unsigned
+transaction. To sign from a terminal, use `gullycore router swap` (@gullylabs/core-cli). Outside venues pass through a
+fill router that is not audited. Exit codes: 0 ok, 1 error, 2 usage, 75 try again later. MIT.

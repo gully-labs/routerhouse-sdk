@@ -1,0 +1,14 @@
+{
+  "name": "create-routerhouse",
+  "version": "0.1.0",
+  "description": "Start a RouterHouse by Gully Core project: npm create routerhouse@latest my-app. Templates: node (SDK script) and web (swap widget page).",
+  "license": "MIT",
+  "type": "module",
+  "bin": { "create-routerhouse": "bin/create.mjs" },
+  "main": "./bin/create.mjs",
+  "files": ["bin", "README.md"],
+  "scripts": { "test": "node --test test/*.test.mjs" },
+  "engines": { "node": ">=18" },
+  "repository": { "type": "git", "url": "https://github.com/gully-labs/routerhouse-sdk", "directory": "packages/create-routerhouse" },
+  "homepage": "https://docs.routerhouse.xyz/"
+}
