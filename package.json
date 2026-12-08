@@ -8,7 +8,8 @@
     "packages/react",
     "packages/widget",
     "packages/cli",
-    "packages/react-native"
+    "packages/react-native",
+    "packages/create-routerhouse"
   ],
   "scripts": {
     "build": "npm run build -w @routerhouse/sdk && npm run build -w @routerhouse/react -w @routerhouse/widget -w routerhouse -w @routerhouse/react-native",
