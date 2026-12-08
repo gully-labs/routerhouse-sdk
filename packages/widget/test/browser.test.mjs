@@ -71,7 +71,7 @@ window.addEventListener('eip6963:requestProvider', () => {
     await w2.locator('[data-check="not-tradable"]').waitFor();
     await w2.locator('.go').click();
     await w2.locator('.wallets button').first().click();
-    await w2.getByText('Not tradable', { exact: true }).waitFor();
+    await w2.locator('.go', { hasText: 'Not tradable' }).waitFor();
     assert.equal(await w2.locator('.go').isDisabled(), true);
     assert.deepEqual(await p2.evaluate(() => window.sent), []);
     await p2.close();
