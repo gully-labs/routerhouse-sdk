@@ -161,7 +161,8 @@ export async function run(argv: string[], outOrEnv?: ((s: string) => void) | Run
   const { key, source } = resolveKey(typeof f['api-key'] === 'string' ? f['api-key'] : undefined, env, settings);
   const baseUrl = typeof f['base-url'] === 'string' ? f['base-url'] : env.ROUTERHOUSE_BASE_URL ?? settings.baseUrl;
   if (f.chain === undefined && settings.chain && cmd !== 'init') f.chain = settings.chain;
-  const rh = re.client ?? new RouterHouse({ apiKey: key, baseUrl, fetch: re.fetch });
+  let rh: RouterHouse;
+  try { rh = re.client ?? new RouterHouse({ apiKey: key, baseUrl, fetch: re.fetch }); } catch (e) { out(`error: ${scrub((e as Error).message, key)}`); return 1; }
   const head = () => { if (!json && st.color) out(header(st)); };
   let chainsMemo: readonly ChainIdentity[] | null = null;
   const chainList = async (): Promise<readonly ChainIdentity[]> => (chainsMemo ??= await rh.getChains());

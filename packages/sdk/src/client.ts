@@ -61,6 +61,10 @@ export class RouterHouse {
   constructor(opts: RouterHouseOptions = {}) {
     this.baseUrl = (opts.baseUrl ?? DEFAULT_BASE_URL).replace(/\/$/, '');
     this.apiKey = opts.apiKey;
+    // A key is only ever sent over https (plain http is allowed for a local mock on this machine).
+    if (this.apiKey && !/^https:\/\//i.test(this.baseUrl) && !/^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/i.test(this.baseUrl)) {
+      throw new Error('RouterHouse: an API key is only sent over https; fix baseUrl or drop the key');
+    }
     this.timeoutMs = opts.timeoutMs ?? 20000;
     this.retries = Math.max(0, Math.floor(opts.retries ?? 2));
     this.maxRetryDelayMs = opts.maxRetryDelayMs ?? 10000;

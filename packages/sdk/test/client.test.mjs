@@ -263,3 +263,9 @@ test('an approval already sent is not asked for again when the API has not seen 
   await assert.rejects(executeOrder(new RouterHouse({ fetch: f.fetch }), { async sendTransaction(tx) { sent.push(tx); return '0x' + '1'.repeat(64); } }, { chainId: 8453, inputToken: USDC, outputToken: NATIVE, amount: '1000000', taker: TAKER }), (e) => e.code === 'APPROVAL_PENDING');
   assert.equal(sent.length, 1, 'one approval prompt, not two');
 });
+
+test('an API key is never sent over plain http (a local mock is fine)', () => {
+  assert.throws(() => new RouterHouse({ apiKey: 'k_test_123456', baseUrl: 'http://api.example.com', fetch: async () => new Response('{}') }), /https/);
+  assert.ok(new RouterHouse({ apiKey: 'k_test_123456', baseUrl: 'http://127.0.0.1:8787', fetch: async () => new Response('{}') }));
+  assert.ok(new RouterHouse({ baseUrl: 'http://api.example.com', fetch: async () => new Response('{}') }), 'no key: nothing to protect');
+});
