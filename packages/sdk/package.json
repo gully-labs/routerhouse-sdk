@@ -1,0 +1,17 @@
+{
+  "name": "@routerhouse/sdk",
+  "version": "0.1.0",
+  "description": "RouterHouse by Gully Core: one swap API for Base, BNB Chain, Robinhood Chain, Kinetiq Elysium and Anubis. Quotes with the venue comparison, ready-to-sign orders, status.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": { ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" } },
+  "files": ["dist", "README.md", "LICENSE"],
+  "sideEffects": false,
+  "scripts": { "build": "tsc -p tsconfig.json", "test": "node --test test/*.test.mjs" },
+  "engines": { "node": ">=18" },
+  "repository": { "type": "git", "url": "https://github.com/gully-labs/routerhouse-sdk", "directory": "packages/sdk" },
+  "homepage": "https://docs.routerhouse.xyz/",
+  "keywords": ["routerhouse", "swap", "dex", "aggregator", "evm", "base", "bnb", "robinhood", "elysium"]
+}

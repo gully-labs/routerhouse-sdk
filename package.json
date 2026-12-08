@@ -1,0 +1,26 @@
+{
+  "name": "routerhouse-sdk-monorepo",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "workspaces": [
+    "packages/sdk",
+    "packages/react",
+    "packages/widget",
+    "packages/cli",
+    "packages/react-native"
+  ],
+  "scripts": {
+    "build": "npm run build -w @routerhouse/sdk && npm run build -w @routerhouse/react -w @routerhouse/widget -w routerhouse -w @routerhouse/react-native",
+    "test": "npm test --workspaces --if-present && node --test tools/*.test.mjs",
+    "gen:clients": "node tools/gen-clients.mjs",
+    "live": "node examples/live.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "@types/react": "19.2.7",
+    "esbuild": "0.25.12",
+    "react": "19.2.1",
+    "typescript": "5.9.3"
+  }
+}

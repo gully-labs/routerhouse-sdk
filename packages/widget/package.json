@@ -1,0 +1,27 @@
+{
+  "name": "@routerhouse/widget",
+  "version": "0.1.0",
+  "description": "RouterHouse by Gully Core swap widget: one script tag (<routerhouse-swap>) or a React component. Never signs for the user.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
+    "./react": { "types": "./dist/react.d.ts", "import": "./dist/react.js" },
+    "./script": "./dist/routerhouse-widget.js"
+  },
+  "unpkg": "./dist/routerhouse-widget.js",
+  "jsdelivr": "./dist/routerhouse-widget.js",
+  "files": ["dist", "README.md"],
+  "sideEffects": ["./dist/index.js", "./dist/routerhouse-widget.js"],
+  "scripts": {
+    "build": "tsc -p tsconfig.json && esbuild src/index.ts --bundle --format=iife --minify --target=es2020 --legal-comments=inline --outfile=dist/routerhouse-widget.js",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": { "@routerhouse/sdk": "0.1.0" },
+  "peerDependencies": { "react": ">=18" },
+  "peerDependenciesMeta": { "react": { "optional": true } },
+  "repository": { "type": "git", "url": "https://github.com/gully-labs/routerhouse-sdk", "directory": "packages/widget" },
+  "homepage": "https://docs.routerhouse.xyz/"
+}

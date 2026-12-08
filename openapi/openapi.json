@@ -1,0 +1,1366 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "RouterHouse Order API",
+    "version": "1.0.0",
+    "summary": "One swap API for the chains RouterHouse by Gully Core serves.",
+    "description": "Quotes, ready-to-sign swap transactions (with their approval steps) and transaction status. Free to integrate. Keys are Gully RPC keys (one key, one plan); without a key a small per-IP limit applies. Every quote lists the venues it compared. Routes at outside venues pass through GullyCoreFillRouter, which is not audited. Integrator fees are not supported yet.",
+    "license": {
+      "name": "MIT",
+      "identifier": "MIT"
+    },
+    "contact": {
+      "name": "RouterHouse by Gully Core",
+      "url": "https://docs.routerhouse.xyz/"
+    }
+  },
+  "servers": [
+    {
+      "url": "https://api.routerhouse.xyz"
+    }
+  ],
+  "security": [
+    {},
+    {
+      "apiKey": []
+    },
+    {
+      "bearer": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "chains"
+    },
+    {
+      "name": "swap"
+    },
+    {
+      "name": "status"
+    }
+  ],
+  "paths": {
+    "/v1/chains": {
+      "get": {
+        "operationId": "getChains",
+        "tags": [
+          "chains"
+        ],
+        "summary": "Chains RouterHouse serves",
+        "responses": {
+          "200": {
+            "description": "Chains",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Requests per second on your plan (or per IP without a key)"
+              },
+              "X-RateLimit-Remaining": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Tier": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "keyless, or the Gully RPC plan tier of your key"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChainList"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit reached (see Retry-After)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The router or the chain could not be read; retry",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-try-it": true
+      }
+    },
+    "/v1/chains/{chainId}/venues": {
+      "get": {
+        "operationId": "getVenues",
+        "tags": [
+          "chains"
+        ],
+        "summary": "Venues on one chain",
+        "parameters": [
+          {
+            "name": "chainId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "enum": [
+                8453,
+                56,
+                4663,
+                99901,
+                6714
+              ]
+            },
+            "description": "Base 8453, BNB Chain 56, Robinhood Chain 4663, Kinetiq Elysium 99901 (Gully Core pools only), Anubis 6714"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Venues",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Requests per second on your plan (or per IP without a key)"
+              },
+              "X-RateLimit-Remaining": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Tier": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "keyless, or the Gully RPC plan tier of your key"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VenueList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown chain or no route",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit reached (see Retry-After)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The router or the chain could not be read; retry",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-try-it": true
+      }
+    },
+    "/v1/quote": {
+      "get": {
+        "operationId": "getQuote",
+        "tags": [
+          "swap"
+        ],
+        "summary": "Quote an exact-input swap",
+        "description": "The router's pick and every route it compared. No transaction.",
+        "parameters": [
+          {
+            "name": "chainId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "enum": [
+                8453,
+                56,
+                4663,
+                99901,
+                6714
+              ]
+            },
+            "description": "Base 8453, BNB Chain 56, Robinhood Chain 4663, Kinetiq Elysium 99901 (Gully Core pools only), Anubis 6714"
+          },
+          {
+            "name": "inputToken",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^0x[0-9a-fA-F]{40}$"
+            },
+            "description": "Token you sell. 0x0000000000000000000000000000000000000000 (or 0xEeee...EEeE) = the native coin. Aliases: inputMint, tokenIn, sellToken."
+          },
+          {
+            "name": "outputToken",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^0x[0-9a-fA-F]{40}$"
+            },
+            "description": "Token you buy. Aliases: outputMint, tokenOut, buyToken."
+          },
+          {
+            "name": "amount",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]+$",
+              "description": "Integer in the token's smallest unit, as a decimal string"
+            },
+            "description": "Exact input amount, in the input token's smallest unit."
+          },
+          {
+            "name": "slippageBps",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 5000
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "auto"
+                  ]
+                }
+              ]
+            },
+            "description": "\"auto\" (default: 2 x price impact + 30 bps, 30..300 bps) or a fixed number of basis points."
+          },
+          {
+            "name": "venues",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Comma-separated venue ids to allow (from /v1/chains/{chainId}/venues)."
+          },
+          {
+            "name": "excludeVenues",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Comma-separated venue ids to leave out."
+          },
+          {
+            "name": "platformFeeBps",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "description": "Integrator fee. NOT SUPPORTED YET: any value above 0 is refused with 422 NOT_SUPPORTED_YET (it needs FillRouter v2)."
+          },
+          {
+            "name": "feeRecipient",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^0x[0-9a-fA-F]{40}$"
+            },
+            "description": "Integrator fee recipient. NOT SUPPORTED YET (see platformFeeBps)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Quote",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Requests per second on your plan (or per IP without a key)"
+              },
+              "X-RateLimit-Remaining": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Tier": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "keyless, or the Gully RPC plan tier of your key"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Quote"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown chain or no route",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Not supported yet (integrator fee)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit reached (see Retry-After)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The router or the chain could not be read; retry",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-try-it": true
+      }
+    },
+    "/v1/order": {
+      "get": {
+        "operationId": "getOrder",
+        "tags": [
+          "swap"
+        ],
+        "summary": "Quote + ready-to-sign transaction",
+        "description": "Builds the swap transaction for the taker and simulates it from the taker. When the taker must approve first, approvals[] holds the approval transactions and transaction is null: send them, then ask again. RouterHouse never signs.",
+        "parameters": [
+          {
+            "name": "chainId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "enum": [
+                8453,
+                56,
+                4663,
+                99901,
+                6714
+              ]
+            },
+            "description": "Base 8453, BNB Chain 56, Robinhood Chain 4663, Kinetiq Elysium 99901 (Gully Core pools only), Anubis 6714"
+          },
+          {
+            "name": "inputToken",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^0x[0-9a-fA-F]{40}$"
+            },
+            "description": "Token you sell. 0x0000000000000000000000000000000000000000 (or 0xEeee...EEeE) = the native coin. Aliases: inputMint, tokenIn, sellToken."
+          },
+          {
+            "name": "outputToken",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^0x[0-9a-fA-F]{40}$"
+            },
+            "description": "Token you buy. Aliases: outputMint, tokenOut, buyToken."
+          },
+          {
+            "name": "amount",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]+$",
+              "description": "Integer in the token's smallest unit, as a decimal string"
+            },
+            "description": "Exact input amount, in the input token's smallest unit."
+          },
+          {
+            "name": "slippageBps",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 5000
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "auto"
+                  ]
+                }
+              ]
+            },
+            "description": "\"auto\" (default: 2 x price impact + 30 bps, 30..300 bps) or a fixed number of basis points."
+          },
+          {
+            "name": "venues",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Comma-separated venue ids to allow (from /v1/chains/{chainId}/venues)."
+          },
+          {
+            "name": "excludeVenues",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Comma-separated venue ids to leave out."
+          },
+          {
+            "name": "platformFeeBps",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "description": "Integrator fee. NOT SUPPORTED YET: any value above 0 is refused with 422 NOT_SUPPORTED_YET (it needs FillRouter v2)."
+          },
+          {
+            "name": "feeRecipient",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^0x[0-9a-fA-F]{40}$"
+            },
+            "description": "Integrator fee recipient. NOT SUPPORTED YET (see platformFeeBps)."
+          },
+          {
+            "name": "taker",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^0x[0-9a-fA-F]{40}$"
+            },
+            "description": "The wallet that signs and sends. The transaction is simulated from it. Aliases: userPublicKey, sender."
+          },
+          {
+            "name": "recipient",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^0x[0-9a-fA-F]{40}$"
+            },
+            "description": "Who receives the output (default: the taker)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Order",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Requests per second on your plan (or per IP without a key)"
+              },
+              "X-RateLimit-Remaining": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Tier": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "keyless, or the Gully RPC plan tier of your key"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown chain or no route",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Insufficient balance for the taker",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Simulation failed, venue filter not buildable, or not supported yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit reached (see Retry-After)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The router or the chain could not be read; retry",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-try-it": false
+      }
+    },
+    "/v1/status/{tx}": {
+      "get": {
+        "operationId": "getStatus",
+        "tags": [
+          "status"
+        ],
+        "summary": "Status of a sent transaction",
+        "parameters": [
+          {
+            "name": "tx",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^0x[0-9a-fA-F]{64}$"
+            }
+          },
+          {
+            "name": "chainId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "enum": [
+                8453,
+                56,
+                4663,
+                99901,
+                6714
+              ]
+            },
+            "description": "Base 8453, BNB Chain 56, Robinhood Chain 4663, Kinetiq Elysium 99901 (Gully Core pools only), Anubis 6714"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Status",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Requests per second on your plan (or per IP without a key)"
+              },
+              "X-RateLimit-Remaining": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Tier": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "keyless, or the Gully RPC plan tier of your key"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown chain or no route",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit reached (see Retry-After)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The router or the chain could not be read; retry",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-try-it": true
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "apiKey": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-API-Key",
+        "description": "A Gully RPC key (https://app.gullyrpc.xyz/dashboard/keys)"
+      },
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "The same Gully RPC key as a bearer token"
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": [
+              "code",
+              "message"
+            ],
+            "properties": {
+              "code": {
+                "type": "string",
+                "examples": [
+                  "BAD_REQUEST",
+                  "NO_ROUTE",
+                  "RATE_LIMITED",
+                  "NOT_SUPPORTED_YET"
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "details": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      },
+      "VenueQuote": {
+        "type": "object",
+        "properties": {
+          "venue": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "via": {
+            "type": "string",
+            "enum": [
+              "gully-core-pools",
+              "fill-router"
+            ]
+          },
+          "outAmount": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "Integer in the token's smallest unit, as a decimal string"
+          },
+          "gasCostInOutputToken": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "Integer in the token's smallest unit, as a decimal string"
+          },
+          "netOutAmount": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "Integer in the token's smallest unit, as a decimal string"
+          },
+          "chosen": {
+            "type": "boolean"
+          },
+          "vsChosenBps": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        }
+      },
+      "Transaction": {
+        "type": "object",
+        "required": [
+          "chainId",
+          "to",
+          "data",
+          "value"
+        ],
+        "properties": {
+          "chainId": {
+            "type": "integer"
+          },
+          "from": {
+            "type": "string",
+            "pattern": "^0x[0-9a-fA-F]{40}$"
+          },
+          "to": {
+            "type": "string",
+            "pattern": "^0x[0-9a-fA-F]{40}$"
+          },
+          "data": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "Integer in the token's smallest unit, as a decimal string"
+          },
+          "gas": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Quote": {
+        "type": "object",
+        "required": [
+          "chainId",
+          "inputToken",
+          "outputToken",
+          "inAmount",
+          "outAmount",
+          "minOutAmount",
+          "slippageBps",
+          "route",
+          "venues",
+          "routerFee"
+        ],
+        "properties": {
+          "chainId": {
+            "type": "integer"
+          },
+          "inputToken": {
+            "type": "string",
+            "pattern": "^0x[0-9a-fA-F]{40}$"
+          },
+          "outputToken": {
+            "type": "string",
+            "pattern": "^0x[0-9a-fA-F]{40}$"
+          },
+          "inAmount": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "Integer in the token's smallest unit, as a decimal string"
+          },
+          "outAmount": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "Integer in the token's smallest unit, as a decimal string"
+          },
+          "minOutAmount": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "Integer in the token's smallest unit, as a decimal string"
+          },
+          "slippageBps": {
+            "type": "integer"
+          },
+          "slippageMode": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "fixed"
+            ]
+          },
+          "slippageRule": {
+            "type": "string"
+          },
+          "priceImpactBps": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "route": {
+            "type": "object",
+            "properties": {
+              "venue": {
+                "type": "string"
+              },
+              "via": {
+                "type": "string"
+              },
+              "contract": {
+                "type": "string",
+                "pattern": "^0x[0-9a-fA-F]{40}$"
+              },
+              "legs": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "venues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VenueQuote"
+            },
+            "description": "Every route the router scored for this request, best net output first. Always present."
+          },
+          "routerFee": {
+            "type": "object",
+            "properties": {
+              "bps": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "amount": {
+                "type": "string",
+                "pattern": "^[0-9]+$",
+                "description": "Integer in the token's smallest unit, as a decimal string"
+              },
+              "token": {
+                "type": "string",
+                "pattern": "^0x[0-9a-fA-F]{40}$"
+              },
+              "readFrom": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "note": {
+                "type": "string"
+              }
+            }
+          },
+          "platformFee": {
+            "type": "object",
+            "properties": {
+              "supported": {
+                "type": "boolean",
+                "const": false
+              },
+              "note": {
+                "type": "string"
+              }
+            }
+          },
+          "gas": {
+            "type": "object",
+            "properties": {
+              "estimate": {
+                "type": "string"
+              },
+              "priceWei": {
+                "type": "string"
+              },
+              "costNative": {
+                "type": "string"
+              }
+            }
+          },
+          "blockNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "quotedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expiresAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "requestId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "Order": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Quote"
+          },
+          {
+            "type": "object",
+            "required": [
+              "taker",
+              "approvals",
+              "transaction",
+              "next"
+            ],
+            "properties": {
+              "taker": {
+                "type": "string",
+                "pattern": "^0x[0-9a-fA-F]{40}$"
+              },
+              "recipient": {
+                "type": "string",
+                "pattern": "^0x[0-9a-fA-F]{40}$"
+              },
+              "deadline": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "approvals": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Approval"
+                },
+                "description": "Send these first when present; then ask /v1/order again. transaction is null until then."
+              },
+              "transaction": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Transaction"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "simulated": {
+                "type": "boolean"
+              },
+              "next": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "Approval": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "token": {
+            "type": "string",
+            "pattern": "^0x[0-9a-fA-F]{40}$"
+          },
+          "spender": {
+            "type": "string",
+            "pattern": "^0x[0-9a-fA-F]{40}$"
+          },
+          "amount": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "transaction": {
+            "$ref": "#/components/schemas/Transaction"
+          }
+        }
+      },
+      "Status": {
+        "type": "object",
+        "properties": {
+          "chainId": {
+            "type": "integer"
+          },
+          "tx": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "success",
+              "reverted",
+              "not_found"
+            ]
+          },
+          "blockNumber": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "confirmations": {
+            "type": "integer"
+          },
+          "from": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "to": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "via": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "routedByRouterHouse": {
+            "type": "boolean"
+          },
+          "gasUsed": {
+            "type": "string"
+          },
+          "effectiveGasPriceWei": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "explorerUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Chain": {
+        "type": "object",
+        "properties": {
+          "chainId": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "family": {
+            "type": "string"
+          },
+          "nativeToken": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "live",
+              "unavailable"
+            ]
+          },
+          "venues": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "outsideVenues": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "routerFeeBps": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "gullyCorePoolFeeBps": {
+            "type": "integer"
+          },
+          "fillRouter": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "address": {
+                "type": "string",
+                "pattern": "^0x[0-9a-fA-F]{40}$"
+              },
+              "audited": {
+                "type": "boolean",
+                "const": false
+              }
+            }
+          }
+        }
+      },
+      "ChainList": {
+        "type": "object",
+        "properties": {
+          "chains": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Chain"
+            }
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "Venue": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "via": {
+            "type": "string"
+          },
+          "contract": {
+            "type": "string",
+            "pattern": "^0x[0-9a-fA-F]{40}$"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "routerFeeBps": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        }
+      },
+      "VenueList": {
+        "type": "object",
+        "properties": {
+          "chainId": {
+            "type": "integer"
+          },
+          "routers": {
+            "type": "object"
+          },
+          "routerFeeBps": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "venues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Venue"
+            }
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  }
+}

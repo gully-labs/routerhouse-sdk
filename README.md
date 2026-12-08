@@ -1,0 +1,42 @@
+# RouterHouse SDK
+
+Developer kit for **RouterHouse by Gully Core**: one swap API for Base, BNB Chain, Robinhood Chain, Kinetiq Elysium and
+Anubis. Free to integrate. Every quote lists the venues it compared. RouterHouse never signs: transactions go to your
+user's own wallet.
+
+| Package | What |
+|---|---|
+| [`@routerhouse/sdk`](packages/sdk) | TypeScript client (browser, Node 18+, Bun, Deno, React Native): `quote`, `order`, `venues`, `chains`, `status`, `executeOrder`, typed errors |
+| [`@routerhouse/react`](packages/react) | `useQuote`, `useOrder`, `RouterHouseProvider` |
+| [`@routerhouse/widget`](packages/widget) | `<routerhouse-swap>` for any page (one script tag) and a React component |
+| [`routerhouse`](packages/cli) | `rh quote | order --dry-run | venues | status | chains`, `--json` |
+| [`@routerhouse/react-native`](packages/react-native) | the SDK plus a native swap sheet |
+| [`clients/python`](clients/python) | Python client generated from the OpenAPI spec (standard library only) |
+| [`clients/go`](clients/go) | Go client generated from the OpenAPI spec (standard library only) |
+
+API: `https://api.routerhouse.xyz` ([OpenAPI 3.1](openapi/openapi.json)). Keys are Gully RPC keys
+(https://app.gullyrpc.xyz/dashboard/keys); without a key a small per-IP limit applies.
+
+```ts
+import { RouterHouse, NATIVE } from '@routerhouse/sdk';
+const rh = new RouterHouse();
+const q = await rh.quote({ chainId: 8453, inputToken: NATIVE, outputToken: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913', amount: 10n ** 16n });
+console.log(q.outAmount, q.venues.map((v) => v.name));
+```
+
+```html
+<script src="https://unpkg.com/@routerhouse/widget/dist/routerhouse-widget.js"></script>
+<routerhouse-swap chain="8453" sell="ETH" buy="USDC"></routerhouse-swap>
+```
+
+Plain facts:
+- Routes at outside venues pass through GullyCoreFillRouter, which is **not audited**. Gully Core pool routes do not use it
+  and pay no router fee.
+- Integrator fees are **not supported yet** (they need the next fill router contract). The API refuses a fee request
+  rather than ignoring it.
+- Kinetiq Elysium routes through Gully Core pools only today.
+
+Develop: `npm install && npm run build && npm test`. Regenerate the Python and Go clients after a spec change:
+`npm run gen:clients`. Live example (quotes only): `node examples/live.mjs`.
+
+MIT licence.

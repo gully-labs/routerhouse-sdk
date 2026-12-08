@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "routerhouse"
+version = "0.1.0"
+description = "RouterHouse by Gully Core: Order API client (quotes with the venue comparison, ready-to-sign orders, status). Standard library only."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.9"
+classifiers = ["Programming Language :: Python :: 3", "Operating System :: OS Independent"]
+
+[project.urls]
+Homepage = "https://docs.routerhouse.xyz/"
+Source = "https://github.com/gully-labs/routerhouse-sdk"
+
+[tool.setuptools]
+packages = ["routerhouse"]

@@ -1,0 +1,27 @@
+/** Every non-2xx answer becomes a RouterHouseError with the API's own code. */
+export type RouterHouseErrorCode =
+  | 'BAD_REQUEST' | 'INVALID_KEY' | 'UNSUPPORTED_CHAIN' | 'NOT_FOUND' | 'NO_ROUTE' | 'RATE_LIMITED' | 'BUSY'
+  | 'NOT_SUPPORTED_YET' | 'VENUE_FILTER_NOT_BUILDABLE' | 'INSUFFICIENT_BALANCE' | 'SIMULATION_FAILED' | 'STATE_UNREADABLE'
+  | 'UPSTREAM_UNAVAILABLE' | 'KEYCHECK_DOWN' | 'RPC_UNAVAILABLE' | 'NETWORK' | 'TIMEOUT' | 'INTERNAL' | (string & {});
+
+export class RouterHouseError extends Error {
+  readonly name = 'RouterHouseError';
+  constructor(
+    message: string,
+    readonly code: RouterHouseErrorCode,
+    readonly status: number,
+    readonly details?: Record<string, unknown>,
+    /** Seconds to wait before retrying, when the API said so (429 / 503). */
+    readonly retryAfter?: number,
+  ) {
+    super(message);
+  }
+  /** True for answers worth retrying later (rate limit, busy, upstream down, network). */
+  get retryable(): boolean {
+    return this.status === 429 || this.status === 503 || this.code === 'NETWORK' || this.code === 'TIMEOUT';
+  }
+}
+
+export function isRouterHouseError(e: unknown): e is RouterHouseError {
+  return e instanceof RouterHouseError || (typeof e === 'object' && e !== null && (e as { name?: string }).name === 'RouterHouseError');
+}

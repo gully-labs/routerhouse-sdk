@@ -1,0 +1,17 @@
+{
+  "name": "@routerhouse/react",
+  "version": "0.1.0",
+  "description": "React hooks for RouterHouse by Gully Core: useQuote, useOrder.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": { ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" } },
+  "files": ["dist", "README.md"],
+  "sideEffects": false,
+  "scripts": { "build": "tsc -p tsconfig.json", "test": "node --test test/*.test.mjs" },
+  "dependencies": { "@routerhouse/sdk": "0.1.0" },
+  "peerDependencies": { "react": ">=18" },
+  "repository": { "type": "git", "url": "https://github.com/gully-labs/routerhouse-sdk", "directory": "packages/react" },
+  "homepage": "https://docs.routerhouse.xyz/"
+}
