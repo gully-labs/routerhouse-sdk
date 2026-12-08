@@ -1,5 +1,5 @@
 import { createContext, createElement, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { RouterHouse, RouterHouseError, type Order, type OrderParams, type Quote, type QuoteParams, type RouterHouseOptions } from '@routerhouse/sdk';
+import { RouterHouse, RouterHouseError, type Order, type OrderParams, type Quote, type QuoteParams, type RouterHouseOptions, type Chain } from '@routerhouse/sdk';
 
 const Ctx = createContext<RouterHouse | null>(null);
 
@@ -74,5 +74,13 @@ export function useOrder(params: OrderParams | null | undefined, opts: QueryOpti
   return useAsk(params, (c, p, s) => c.order(p, s), opts, 0);
 }
 
+/**
+ * The chains RouterHouse serves, read from the API (cached 60 s); the list built into the SDK only while the API cannot
+ * be reached (entries marked `fallback: true`). Build chain pickers from this, never from a hard-coded list.
+ */
+export function useChains(opts: QueryOptions = {}): AsyncState<Chain[]> {
+  return useAsk({}, (c, _p, s) => c.getChains({ signal: s }), { debounceMs: 0, ...opts }, 0);
+}
+
 export { RouterHouse, RouterHouseError } from '@routerhouse/sdk';
-export type { Quote, Order, QuoteParams, OrderParams } from '@routerhouse/sdk';
+export type { Quote, Order, QuoteParams, OrderParams, Chain } from '@routerhouse/sdk';

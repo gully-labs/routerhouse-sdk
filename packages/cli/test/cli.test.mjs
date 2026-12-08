@@ -14,7 +14,7 @@ test('quote resolves symbols and decimals', async () => {
   const seen = []; const lines = [];
   const c = await run(['quote', '--chain', 'base', '--in', 'ETH', '--out', 'USDC', '--amount', '0.01'], (l) => lines.push(l), client(seen));
   assert.equal(c, 0);
-  const u = new URL(seen[0]);
+  const u = new URL(seen.find((x) => x.includes('/v1/quote')));
   assert.equal(u.searchParams.get('amount'), '10000000000000000');
   assert.equal(u.searchParams.get('outputToken'), '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913');
   assert.match(lines.join('\n'), /about 14\.531027 USDC on Base/);

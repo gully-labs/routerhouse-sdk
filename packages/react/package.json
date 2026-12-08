@@ -2,16 +2,60 @@
   "name": "@routerhouse/react",
   "version": "0.1.0",
   "description": "React hooks for RouterHouse by Gully Core: useQuote, useOrder.",
+  "keywords": [
+    "routerhouse",
+    "gully-core",
+    "swap",
+    "react",
+    "hooks",
+    "dex"
+  ],
+  "homepage": "https://docs.routerhouse.xyz/",
+  "bugs": {
+    "url": "https://github.com/gully-labs/routerhouse-sdk/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gully-labs/routerhouse-sdk.git",
+    "directory": "packages/react"
+  },
   "license": "MIT",
+  "author": "Gully Labs <team@gullylabs.xyz> (https://gullylabs.xyz)",
   "type": "module",
-  "main": "./dist/index.js",
-  "types": "./dist/index.d.ts",
-  "exports": { ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" } },
-  "files": ["dist", "README.md"],
   "sideEffects": false,
-  "scripts": { "build": "tsc -p tsconfig.json", "test": "node --test test/*.test.mjs" },
-  "dependencies": { "@routerhouse/sdk": "0.1.0" },
-  "peerDependencies": { "react": ">=18" },
-  "repository": { "type": "git", "url": "https://github.com/gully-labs/routerhouse-sdk", "directory": "packages/react" },
-  "homepage": "https://docs.routerhouse.xyz/"
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.cts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsup --format esm,cjs --dts --clean --target es2020 src/index.ts",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@routerhouse/sdk": "0.1.0"
+  },
+  "peerDependencies": {
+    "react": ">=18"
+  },
+  "engines": {
+    "node": ">=18"
+  }
 }

@@ -2,7 +2,9 @@
 export type RouterHouseErrorCode =
   | 'BAD_REQUEST' | 'INVALID_KEY' | 'UNSUPPORTED_CHAIN' | 'NOT_FOUND' | 'NO_ROUTE' | 'RATE_LIMITED' | 'BUSY'
   | 'NOT_SUPPORTED_YET' | 'VENUE_FILTER_NOT_BUILDABLE' | 'INSUFFICIENT_BALANCE' | 'SIMULATION_FAILED' | 'STATE_UNREADABLE'
-  | 'UPSTREAM_UNAVAILABLE' | 'KEYCHECK_DOWN' | 'RPC_UNAVAILABLE' | 'NETWORK' | 'TIMEOUT' | 'INTERNAL' | (string & {});
+  | 'UPSTREAM_UNAVAILABLE' | 'KEYCHECK_DOWN' | 'RPC_UNAVAILABLE' | 'METHOD_NOT_ALLOWED' | 'NETWORK' | 'TIMEOUT' | 'INTERNAL'
+  // raised by this SDK before anything is signed
+  | 'UNSAFE_APPROVAL' | 'UNSAFE_ORDER' | 'PRICE_MOVED' | 'APPROVAL_PENDING' | (string & {});
 
 export class RouterHouseError extends Error {
   readonly name = 'RouterHouseError';

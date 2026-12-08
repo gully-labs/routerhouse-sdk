@@ -98,7 +98,7 @@ test('init saves a default chain used by later commands', async () => {
   assert.equal(JSON.parse(readFileSync(path, 'utf8')).chain, 'elysium');
   const c = new RouterHouse({ fetch: async (u) => { seen.push(String(u)); return new Response(JSON.stringify({ chainId: 99901, venues: [] }), { status: 200 }); } });
   assert.equal(await run(['venues'], { out: () => {}, env: { ROUTERHOUSE_CONFIG: path }, client: c }), 0);
-  assert.match(seen[0], /\/v1\/chains\/99901\/venues/);
+  assert.ok(seen.some((u) => /\/v1\/chains\/99901\/venues/.test(u)), seen.join(' '));
   assert.equal(await run(['init', '--base-url', 'http://evil.example'], { out: () => {}, env: { ROUTERHOUSE_CONFIG: path } }), 2);
 });
 

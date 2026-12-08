@@ -2,15 +2,52 @@
   "name": "routerhouse",
   "version": "0.1.0",
   "description": "routerhouse (short name rh): the RouterHouse by Gully Core command line. Quote, order --dry-run, venues, status, chains, keys, doctor. Never signs.",
+  "keywords": [
+    "routerhouse",
+    "gully-core",
+    "swap",
+    "cli",
+    "dex"
+  ],
+  "homepage": "https://docs.routerhouse.xyz/",
+  "bugs": {
+    "url": "https://github.com/gully-labs/routerhouse-sdk/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gully-labs/routerhouse-sdk.git",
+    "directory": "packages/cli"
+  },
   "license": "MIT",
+  "author": "Gully Labs <team@gullylabs.xyz> (https://gullylabs.xyz)",
   "type": "module",
-  "bin": { "routerhouse": "dist/cli.js", "rh": "dist/cli.js" },
+  "bin": {
+    "routerhouse": "dist/cli.js",
+    "rh": "dist/cli.js"
+  },
   "main": "./dist/cli.js",
   "types": "./dist/cli.d.ts",
-  "files": ["dist", "README.md"],
-  "scripts": { "build": "tsc -p tsconfig.json", "test": "node --test test/*.test.mjs" },
-  "dependencies": { "@routerhouse/sdk": "0.1.0" },
-  "engines": { "node": ">=18" },
-  "repository": { "type": "git", "url": "https://github.com/gully-labs/routerhouse-sdk", "directory": "packages/cli" },
-  "homepage": "https://docs.routerhouse.xyz/"
+  "exports": {
+    ".": {
+      "types": "./dist/cli.d.ts",
+      "default": "./dist/cli.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@routerhouse/sdk": "0.1.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
 }

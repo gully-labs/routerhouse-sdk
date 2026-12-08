@@ -2,16 +2,60 @@
   "name": "@routerhouse/sdk",
   "version": "0.1.0",
   "description": "RouterHouse by Gully Core: one swap API for Base, BNB Chain, Robinhood Chain, Kinetiq Elysium and Anubis. Quotes with the venue comparison, ready-to-sign orders, status.",
-  "license": "MIT",
-  "type": "module",
-  "main": "./dist/index.js",
-  "types": "./dist/index.d.ts",
-  "exports": { ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" } },
-  "files": ["dist", "README.md", "LICENSE"],
-  "sideEffects": false,
-  "scripts": { "build": "tsc -p tsconfig.json", "test": "node --test test/*.test.mjs" },
-  "engines": { "node": ">=18" },
-  "repository": { "type": "git", "url": "https://github.com/gully-labs/routerhouse-sdk", "directory": "packages/sdk" },
+  "keywords": [
+    "routerhouse",
+    "gully-core",
+    "swap",
+    "dex",
+    "aggregator",
+    "router",
+    "evm",
+    "base",
+    "bnb",
+    "robinhood-chain",
+    "elysium",
+    "anubis"
+  ],
   "homepage": "https://docs.routerhouse.xyz/",
-  "keywords": ["routerhouse", "swap", "dex", "aggregator", "evm", "base", "bnb", "robinhood", "elysium"]
+  "bugs": {
+    "url": "https://github.com/gully-labs/routerhouse-sdk/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gully-labs/routerhouse-sdk.git",
+    "directory": "packages/sdk"
+  },
+  "license": "MIT",
+  "author": "Gully Labs <team@gullylabs.xyz> (https://gullylabs.xyz)",
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.cts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsup --format esm,cjs --dts --clean --target es2020 src/index.ts",
+    "test": "node --test test/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
 }

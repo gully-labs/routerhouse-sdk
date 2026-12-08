@@ -2,8 +2,8 @@
 // It never signs: every transaction goes to the wallet the visitor picks (EIP-6963 wallets such as the Gully Wallet,
 // MetaMask, Rabby, or window.ethereum), and the wallet asks the visitor. No innerHTML with data from the network.
 import {
-  RouterHouse, RouterHouseError, DEFAULT_TOKENS, CHAIN_NAMES, executeOrder, eip1193Sender, formatUnits, parseUnits, bps,
-  type Quote, type TokenInfo, type Address,
+  RouterHouse, RouterHouseError, FALLBACK_CHAINS, tokensFor, chainName, executeOrder, eip1193Sender, formatUnits, parseUnits, bps,
+  type Quote, type TokenInfo, type Address, type ChainIdentity,
 } from '@routerhouse/sdk';
 import { CSS } from './styles.js';
 
@@ -47,7 +47,10 @@ export function discoverWallets(win: Window = window, waitMs = 300): Promise<Wal
   });
 }
 
-export class RouterHouseSwapElement extends HTMLElement {
+// On a server (Next.js, Remix SSR) there is no HTMLElement: importing this module must still work there.
+const Base: typeof HTMLElement = typeof HTMLElement !== 'undefined' ? HTMLElement : (class {} as unknown as typeof HTMLElement);
+
+export class RouterHouseSwapElement extends Base {
   static observedAttributes = ['chain', 'sell', 'buy', 'amount', 'api-key', 'base-url', 'theme', 'accent'];
   /** Extra tokens per chain id, merged with the defaults. */
   tokens: Record<number, TokenInfo[]> = {};
@@ -60,6 +63,8 @@ export class RouterHouseSwapElement extends HTMLElement {
   private wallet: WalletEntry | null = null;
   private busy = false;
   private ui!: Record<string, HTMLElement>;
+  /** The chains to offer: the API's /v1/chains answer once it arrives, the built-in list until then. */
+  private chains: readonly ChainIdentity[] = FALLBACK_CHAINS;
 
   constructor() {
     super();
@@ -70,11 +75,21 @@ export class RouterHouseSwapElement extends HTMLElement {
     this.client = new RouterHouse({ apiKey: this.getAttribute('api-key') ?? undefined, baseUrl: this.getAttribute('base-url') ?? undefined });
     this.render();
     this.ask();
+    this.loadChains();
+  }
+  private loadChains() {
+    this.client.getChains().then((c) => {
+      const next = c.filter((x) => x.family === 'evm' && x.status !== 'unavailable');
+      const key = (l: readonly ChainIdentity[]) => l.map((x) => `${x.chainId}:${x.name}`).join(',');
+      if (!next.length || key(next) === key(this.chains)) return;
+      this.chains = next;
+      if (this.ui) { this.render(); this.ask(); }
+    }).catch(() => { /* keep the built-in list */ });
   }
   disconnectedCallback() { this.ac?.abort(); clearTimeout(this.timer); }
   attributeChangedCallback(name: string) {
     if (!this.ui) return;
-    if (name === 'api-key' || name === 'base-url') this.client = new RouterHouse({ apiKey: this.getAttribute('api-key') ?? undefined, baseUrl: this.getAttribute('base-url') ?? undefined });
+    if (name === 'api-key' || name === 'base-url') { this.client = new RouterHouse({ apiKey: this.getAttribute('api-key') ?? undefined, baseUrl: this.getAttribute('base-url') ?? undefined }); this.loadChains(); }
     if (name === 'theme' || name === 'accent') return;
     if (name === 'amount') {
       const i = this.ui.amount as HTMLInputElement;
@@ -84,8 +99,11 @@ export class RouterHouseSwapElement extends HTMLElement {
     this.ask();
   }
 
-  get chainId(): number { const n = Number(this.getAttribute('chain') ?? 8453); return CHAIN_NAMES[n] ? n : 8453; }
-  private list(): TokenInfo[] { return [...(DEFAULT_TOKENS[this.chainId] ?? []), ...(this.tokens[this.chainId] ?? [])]; }
+  get chainId(): number {
+    const n = Number(this.getAttribute('chain') ?? 8453);
+    return this.chains.some((c) => c.chainId === n) ? n : (this.chains.find((c) => c.chainId === 8453) ?? this.chains[0])?.chainId ?? 8453;
+  }
+  private list(): TokenInfo[] { return [...tokensFor(this.chainId, this.chains), ...(this.tokens[this.chainId] ?? [])]; }
   private pick(attr: 'sell' | 'buy', fallbackIndex: number): TokenInfo {
     const v = this.getAttribute(attr);
     const l = this.list();
@@ -96,7 +114,7 @@ export class RouterHouseSwapElement extends HTMLElement {
     const sell = this.pick('sell', 0);
     const buy = this.pick('buy', 1);
     const chainSel = el('select', { 'aria-label': 'Chain', onchange: (e: Event) => { this.setAttribute('chain', (e.target as HTMLSelectElement).value); this.removeAttribute('sell'); this.removeAttribute('buy'); } },
-      ...Object.entries(CHAIN_NAMES).map(([id, n]) => el('option', { value: id, selected: Number(id) === this.chainId }, n)));
+      ...this.chains.map((c) => el('option', { value: String(c.chainId), selected: c.chainId === this.chainId }, c.name)));
     const tokSel = (which: 'sell' | 'buy', cur: TokenInfo) => el('select', { 'aria-label': which === 'sell' ? 'Token you sell' : 'Token you buy', onchange: (e: Event) => this.setAttribute(which, (e.target as HTMLSelectElement).value) },
       ...this.list().map((t) => el('option', { value: t.address, selected: t.address === cur.address }, t.symbol)));
     const amount = el('input', { type: 'text', inputMode: 'decimal', autocomplete: 'off', placeholder: '0.0', 'aria-label': 'Amount you sell', value: this.getAttribute('amount') ?? '',
@@ -177,7 +195,7 @@ export class RouterHouseSwapElement extends HTMLElement {
 
   private updateButton() {
     const go = this.ui.go as HTMLButtonElement;
-    go.textContent = this.busy ? 'Waiting for your wallet…' : !this.account ? 'Connect wallet' : !this.quote ? 'Enter an amount' : `Swap on ${CHAIN_NAMES[this.chainId]}`;
+    go.textContent = this.busy ? 'Waiting for your wallet…' : !this.account ? 'Connect wallet' : !this.quote ? 'Enter an amount' : `Swap on ${chainName(this.chainId, this.chains)}`;
     go.disabled = this.busy || (!!this.account && !this.quote);
   }
 

@@ -3,7 +3,10 @@
 export type Address = `0x${string}`;
 export type Hex = `0x${string}`;
 
-/** Chains RouterHouse serves today. Kinetiq Elysium routes through Gully Core pools only. */
+/**
+ * Chain ids RouterHouse served when this SDK was built, for autocomplete only. The live list is `client.getChains()`:
+ * any chain the API serves works by its id, with or without an entry here.
+ */
 export const CHAIN_IDS = { base: 8453, bnb: 56, robinhood: 4663, elysium: 99901, anubis: 6714 } as const;
 export type ChainId = (typeof CHAIN_IDS)[keyof typeof CHAIN_IDS] | number;
 
@@ -81,7 +84,7 @@ export interface Transaction {
 }
 
 export interface ApprovalStep {
-  kind: string;
+  kind: 'erc20-approve' | 'permit2-approve' | (string & {});
   token: Address;
   spender: Address;
   amount: string | null;
@@ -110,6 +113,8 @@ export interface Chain {
   routerFeeBps: number | null;
   gullyCorePoolFeeBps: number;
   fillRouter: { address: Address | null; audited: false } | null;
+  /** Set when the entry comes from the list built into the SDK because the API could not be reached. */
+  fallback?: true;
 }
 
 export interface Venue {

@@ -2,7 +2,7 @@
 // transaction to the user's wallet (WalletConnect, a wallet SDK, the Gully Wallet), and the wallet asks the user.
 import { useEffect, useMemo, useState } from 'react';
 import { Modal, Pressable, Text, TextInput, View, ActivityIndicator } from 'react-native';
-import { RouterHouse, executeOrder, DEFAULT_TOKENS, CHAIN_NAMES, type Address, type Quote, type TokenInfo, type TransactionSender, type Hex } from '@routerhouse/sdk';
+import { RouterHouse, executeOrder, tokensFor, chainName, FALLBACK_CHAINS, type ChainIdentity, type Address, type Quote, type TokenInfo, type TransactionSender, type Hex } from '@routerhouse/sdk';
 import { amountRaw, factsOf, THEMES } from './model.js';
 
 export interface SwapSheetProps {
@@ -21,7 +21,10 @@ export interface SwapSheetProps {
 export function SwapSheet(p: SwapSheetProps) {
   const t = THEMES[p.theme ?? 'dark'];
   const client = useMemo(() => p.client ?? new RouterHouse(), [p.client]);
-  const list = DEFAULT_TOKENS[p.chainId] ?? [];
+  // The chain list comes from the API (/v1/chains), so a chain RouterHouse adds works without an app update.
+  const [chains, setChains] = useState<readonly ChainIdentity[]>(FALLBACK_CHAINS);
+  useEffect(() => { let on = true; client.getChains().then((c) => { if (on) setChains(c); }).catch(() => {}); return () => { on = false; }; }, [client]);
+  const list = tokensFor(p.chainId, chains);
   const sell = p.sell ?? list[0];
   const buy = p.buy ?? list[1];
   const [text, setText] = useState('');
@@ -62,7 +65,7 @@ export function SwapSheet(p: SwapSheetProps) {
       <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.5)' }}>
         <View style={{ backgroundColor: t.surface, borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 16, gap: 12 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44 }}>
-            <Text style={{ color: t.ink, fontSize: 16, fontWeight: '600' }}>Swap on {CHAIN_NAMES[p.chainId] ?? p.chainId}</Text>
+            <Text style={{ color: t.ink, fontSize: 16, fontWeight: '600' }}>Swap on {chainName(p.chainId, chains)}</Text>
             <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={p.onClose} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: t.muted, fontSize: 18 }}>×</Text></Pressable>
           </View>
           <View style={{ backgroundColor: t.surface2, borderRadius: 12, padding: 12 }}>

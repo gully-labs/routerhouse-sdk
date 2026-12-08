@@ -1,0 +1,23 @@
+{
+  "$comment": "One place for the metadata every published package carries. Edit here, then run `node tools/sync-meta.mjs`; tools/sync-meta.test.mjs fails when a package.json differs. repository is permanent per published version: set it to the RouterHouse GitHub organization before the first publish.",
+  "repository": "https://github.com/gully-labs/routerhouse-sdk",
+  "author": "Gully Labs <team@gullylabs.xyz> (https://gullylabs.xyz)",
+  "license": "MIT",
+  "engines": { "node": ">=18" },
+  "homepage": {
+    "packages/sdk": "https://docs.routerhouse.xyz/",
+    "packages/react": "https://docs.routerhouse.xyz/",
+    "packages/widget": "https://docs.routerhouse.xyz/",
+    "packages/react-native": "https://docs.routerhouse.xyz/",
+    "packages/cli": "https://docs.routerhouse.xyz/",
+    "packages/create-routerhouse": "https://docs.routerhouse.xyz/"
+  },
+  "keywords": {
+    "packages/sdk": ["routerhouse", "gully-core", "swap", "dex", "aggregator", "router", "evm", "base", "bnb", "robinhood-chain", "elysium", "anubis"],
+    "packages/react": ["routerhouse", "gully-core", "swap", "react", "hooks", "dex"],
+    "packages/widget": ["routerhouse", "gully-core", "swap", "widget", "web-component", "dex"],
+    "packages/react-native": ["routerhouse", "gully-core", "swap", "react-native", "dex"],
+    "packages/cli": ["routerhouse", "gully-core", "swap", "cli", "dex"],
+    "packages/create-routerhouse": ["routerhouse", "gully-core", "create", "starter", "template"]
+  }
+}

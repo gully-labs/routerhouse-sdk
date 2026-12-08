@@ -1,0 +1,10 @@
+# Changelog: @routerhouse/widget
+
+## 0.1.0 (unreleased)
+
+First release. See the package README and https://docs.routerhouse.xyz.
+
+- Talks to the RouterHouse Order API v1 (https://api.routerhouse.xyz/openapi.json).
+- The chain list comes from the API at runtime (`GET /v1/chains`); a built-in list is used only when the API cannot be reached.
+- Never signs: every transaction goes to the user's own wallet.
+- Integrator fees are not supported yet (the API answers NOT_SUPPORTED_YET).

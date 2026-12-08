@@ -17,7 +17,7 @@ import { RouterHouseSwap } from '@routerhouse/widget/react';
 
 | attribute | values |
 |---|---|
-| `chain` | 8453 Base, 56 BNB Chain, 4663 Robinhood Chain, 99901 Kinetiq Elysium, 6714 Anubis |
+| `chain` | a chain id; the menu lists every chain `GET /v1/chains` serves (today 8453 Base, 56 BNB Chain, 4663 Robinhood Chain, 99901 Kinetiq Elysium, 6714 Anubis) |
 | `sell`, `buy` | a symbol from the chain's list (ETH, USDC, …) or its address |
 | `amount` | a starting amount, in whole units |
 | `api-key` | your Gully RPC key (optional) |
@@ -31,4 +31,4 @@ Events: `routerhouse:quote`, `routerhouse:sent` (`detail.hash`), `routerhouse:er
 snippet). The sites lane hosts it at `docs.routerhouse.xyz/widget/`.
 
 Your page's Content-Security-Policy needs `connect-src https://api.routerhouse.xyz` (and `script-src` for wherever you
-load the script from). The Gully Wallet signs mainnet transactions only on sites Gully ID allows.
+load the script from). On a site Gully has not reviewed, the Gully Wallet signs only a RouterHouse swap to the user's own account plus its exact approval; see `../gully-wallet.md` (taker = recipient = the wallet account, approvals before the swap, Permit2 expiry at most 1 day).

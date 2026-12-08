@@ -4,7 +4,7 @@
 // `gullycore router swap` from @gullylabs/core-cli).
 import { readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { RouterHouse, RouterHouseError, resolveToken, parseUnits, formatUnits, bps, CHAIN_NAMES, DEFAULT_TOKENS, DEFAULT_BASE_URL, type Address, type Hex } from '@routerhouse/sdk';
+import { RouterHouse, RouterHouseError, resolveToken, tokensFor, chainName, parseUnits, formatUnits, bps, FALLBACK_CHAINS, DEFAULT_BASE_URL, type Address, type Hex, type ChainIdentity } from '@routerhouse/sdk';
 import { styleFor, banner, header, hint, accent, muted, type Style } from './brand.js';
 import { configPath, readSettings, writeSettings, removeSettingsFile, resolveKey, scrub, type Settings } from './config.js';
 
@@ -22,7 +22,23 @@ export const KIND_WORDS: Readonly<Record<string, string>> = {
   algebra: 'price-range pools',
 };
 
-const CHAIN_ALIASES: Record<string, number> = { base: 8453, bnb: 56, bsc: 56, robinhood: 4663, elysium: 99901, anubis: 6714 };
+/** Extra short names; every chain also answers to its id, its full name and the first word of its name (from /v1/chains). */
+const EXTRA_ALIASES: Record<string, number> = { bsc: 56, kinetiq: 99901 };
+
+const slug = (n: string) => n.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+/** Short names for a chain list: "base", "bnb", "robinhood", "elysium", "anubis", plus full names and ids. */
+export function aliasesFor(chains: readonly ChainIdentity[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const c of chains) {
+    const words = c.name.toLowerCase().split(/\s+/);
+    const short = words[0] === 'kinetiq' && words[1] ? words[1] : words[0];
+    out[short] ??= c.chainId;
+    out[slug(c.name)] ??= c.chainId;
+    out[String(c.chainId)] = c.chainId;
+  }
+  for (const [k, v] of Object.entries(EXTRA_ALIASES)) if (chains.some((c) => c.chainId === v)) out[k] ??= v;
+  return out;
+}
 
 const usage = () => `Usage: routerhouse <command> [options]   (short name: rh)
 
@@ -36,8 +52,9 @@ const usage = () => `Usage: routerhouse <command> [options]   (short name: rh)
   doctor                                       check Node, the API, your key and your settings
   venue check --chain elysium --address 0x...  venue checks (open with the venue registry)
 
-  Tokens: a symbol (${Object.entries(DEFAULT_TOKENS).map(([c, l]) => `${CHAIN_NAMES[Number(c)]}: ${l.map((t) => t.symbol).join('/')}`).join('; ')})
-          or an address with --in-decimals / --out-decimals. --raw takes --amount in the smallest unit.
+  Chains: every chain the API serves (routerhouse chains), by short name, full name or id.
+  Tokens: a symbol (${FALLBACK_CHAINS.map((c) => `${c.name}: ${tokensFor(c.chainId).map((t) => t.symbol).join('/')}`).join('; ')}),
+          the chain's native coin by its symbol or "native", or an address with --in-decimals / --out-decimals. --raw takes --amount in the smallest unit.
   Options: --json, --no-color, --api-key <key> (or ROUTERHOUSE_API_KEY / GULLY_RPC_KEY), --base-url <url>
   Exit codes: 0 ok, 1 error, 2 usage, 75 try again later (or not open yet).
   Docs: https://docs.routerhouse.xyz
@@ -65,23 +82,24 @@ export function parseArgs(argv: string[]): { cmd: string; pos: string[]; f: Reco
 class Usage extends Error {}
 const s = (v: string | true | undefined, name: string): string => { if (typeof v !== 'string' || !v) throw new Usage(`--${name} is required`); return v; };
 
-export function chainOf(v: string | true | undefined): number {
-  const x = s(v, 'chain').toLowerCase();
-  const id = CHAIN_ALIASES[x] ?? Number(x);
-  if (!CHAIN_NAMES[id]) throw new Usage(`unknown chain "${x}" (served: ${Object.entries(CHAIN_NAMES).map(([i, n]) => `${n} ${i}`).join(', ')})`);
+/** Resolves --chain against the chain list (the live list from the API; the built-in list when it cannot be reached). */
+export function chainOf(v: string | true | undefined, chains: readonly ChainIdentity[] = FALLBACK_CHAINS): number {
+  const x = s(v, 'chain').toLowerCase().trim();
+  const id = aliasesFor(chains)[x] ?? aliasesFor(chains)[slug(x)];
+  if (id === undefined) throw new Usage(`unknown chain "${x}" (served: ${chains.map((c) => `${c.name} ${c.chainId}`).join(', ')})`);
   return id;
 }
-const chainKey = (id: number) => Object.entries(CHAIN_ALIASES).find(([, v]) => v === id)?.[0] ?? String(id);
+const chainKeyIn = (chains: readonly ChainIdentity[]) => (id: number) => Object.entries(aliasesFor(chains)).find(([k, v]) => v === id && !/^\d+$/.test(k))?.[0] ?? String(id);
 
-function token(chainId: number, v: string | true | undefined, dec: string | true | undefined, name: string): { address: Address; symbol: string; decimals: number } {
+function token(chainId: number, v: string | true | undefined, dec: string | true | undefined, name: string, chains: readonly ChainIdentity[]): { address: Address; symbol: string; decimals: number } {
   const x = s(v, name);
-  const t = resolveToken(chainId, x);
+  const t = resolveToken(chainId, x, chains);
   if (t) return t;
   if (/^0x[0-9a-fA-F]{40}$/.test(x)) {
     if (typeof dec !== 'string') throw new Usage(`unknown token ${x}: add --${name}-decimals <n> (or use --raw)`);
     return { address: x as Address, symbol: x.slice(0, 8) + '…', decimals: Number(dec) };
   }
-  throw new Usage(`unknown token "${x}" on ${CHAIN_NAMES[chainId]}`);
+  throw new Usage(`unknown token "${x}" on ${chainName(chainId, chains)}: use its 0x address with --${name}-decimals <n>`);
 }
 
 export interface RunEnv {
@@ -127,10 +145,15 @@ export async function run(argv: string[], outOrEnv?: ((s: string) => void) | Run
   if (f.chain === undefined && settings.chain && cmd !== 'init') f.chain = settings.chain;
   const rh = re.client ?? new RouterHouse({ apiKey: key, baseUrl, fetch: re.fetch });
   const head = () => { if (!json && st.color) out(header(st)); };
+  let chainsMemo: readonly ChainIdentity[] | null = null;
+  const chainList = async (): Promise<readonly ChainIdentity[]> => (chainsMemo ??= await rh.getChains());
+  const chainOfLive = async (v: string | true | undefined) => { s(v, 'chain'); return chainOf(v, await chainList()); };
+  const chainKey = (id: number) => chainKeyIn(chainsMemo ?? FALLBACK_CHAINS)(id);
 
   try {
     if (cmd === 'chains') {
       const c = await rh.chains();
+      chainsMemo = c;
       if (json) return out(JSON.stringify(c, null, 2)), 0;
       head();
       for (const x of c) out(`${x.name.padEnd(16)} ${String(x.chainId).padEnd(6)} ${x.status.padEnd(11)} venues ${String(x.venues ?? '-').padEnd(3)} router fee ${bps(x.routerFeeBps)} (0 on Gully Core pools)`);
@@ -139,7 +162,7 @@ export async function run(argv: string[], outOrEnv?: ((s: string) => void) | Run
       return 0;
     }
     if (cmd === 'venues') {
-      const id = chainOf(f.chain);
+      const id = await chainOfLive(f.chain);
       const v = await rh.venues(id);
       if (json) return out(JSON.stringify(v, null, 2)), 0;
       head();
@@ -148,9 +171,10 @@ export async function run(argv: string[], outOrEnv?: ((s: string) => void) | Run
       return 0;
     }
     if (cmd === 'quote' || cmd === 'order') {
-      const chainId = chainOf(f.chain);
-      const tin = token(chainId, f.in, f['in-decimals'], 'in');
-      const tout = token(chainId, f.out, f['out-decimals'], 'out');
+      const chainId = await chainOfLive(f.chain);
+      const chains = await chainList();
+      const tin = token(chainId, f.in, f['in-decimals'], 'in', chains);
+      const tout = token(chainId, f.out, f['out-decimals'], 'out', chains);
       const amount = f.raw ? s(f.amount, 'amount') : parseUnits(s(f.amount, 'amount'), tin.decimals).toString();
       const slip = typeof f.slippage === 'string' ? (f.slippage === 'auto' ? 'auto' : Number(f.slippage)) : undefined;
       const base = { chainId, inputToken: tin.address, outputToken: tout.address, amount, slippageBps: slip as number | 'auto' | undefined,
@@ -159,7 +183,7 @@ export async function run(argv: string[], outOrEnv?: ((s: string) => void) | Run
       const q = cmd === 'quote' ? await rh.quote(base) : await rh.order({ ...base, taker: s(f.taker, 'taker') as Address, recipient: typeof f.recipient === 'string' ? (f.recipient as Address) : undefined });
       if (json) return out(JSON.stringify(q, null, 2)), 0;
       head();
-      out(`${formatUnits(q.inAmount, tin.decimals)} ${tin.symbol} -> about ${accent(st, `${formatUnits(q.outAmount, tout.decimals)} ${tout.symbol}`, true)} on ${CHAIN_NAMES[chainId]}`);
+      out(`${formatUnits(q.inAmount, tin.decimals)} ${tin.symbol} -> about ${accent(st, `${formatUnits(q.outAmount, tout.decimals)} ${tout.symbol}`, true)} on ${chainName(chainId, chainsMemo ?? undefined)}`);
       out(`at least ${formatUnits(q.minOutAmount, tout.decimals)} ${tout.symbol} (price protection ${bps(q.slippageBps)}${q.slippageMode === 'auto' ? ', auto' : ''})`);
       out(`router fee ${q.routerFee.bps === 0 ? 'none (Gully Core pools)' : bps(q.routerFee.bps)}; price impact ${bps(q.priceImpactBps)}`);
       out('venues compared:');
@@ -175,14 +199,14 @@ export async function run(argv: string[], outOrEnv?: ((s: string) => void) | Run
       return 0;
     }
     if (cmd === 'status') {
-      const t = await rh.status(s(f.tx, 'tx') as Hex, chainOf(f.chain));
+      const t = await rh.status(s(f.tx, 'tx') as Hex, await chainOfLive(f.chain));
       if (json) return out(JSON.stringify(t, null, 2)), 0;
       out(`${t.status}${t.blockNumber ? ` in block ${t.blockNumber} (${t.confirmations} confirmations)` : ''}${t.via ? `, via ${t.via}` : ''}${t.explorerUrl ? `\n${t.explorerUrl}` : ''}`);
       return 0;
     }
     if (cmd === 'init') {
       const n: Settings = { ...settings };
-      if (typeof f.chain === 'string') n.chain = chainKey(chainOf(f.chain));
+      if (typeof f.chain === 'string') n.chain = chainKey(await chainOfLive(f.chain));
       if (typeof f['base-url'] === 'string') {
         if (!/^https:\/\//.test(f['base-url']) && !/^http:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/.test(f['base-url'])) throw new Usage('--base-url must be https (or http on localhost)');
         n.baseUrl = f['base-url'];
@@ -257,7 +281,7 @@ export async function run(argv: string[], outOrEnv?: ((s: string) => void) | Run
     }
     if (cmd === 'venue') {
       if (pos[0] !== 'check') throw new Usage('usage: routerhouse venue check --chain <name> --address 0x...');
-      const id = chainOf(f.chain);
+      const id = await chainOfLive(f.chain);
       const addr = s(f.address, 'address');
       if (!/^0x[0-9a-fA-F]{40}$/.test(addr)) throw new Usage('--address must be a 0x address');
       const body = { status: 'not_open', chainId: id, address: addr, message: 'Venue checks open with the RouterHouse venue registry. Until then the listing rules are at https://docs.routerhouse.xyz.' };

@@ -8,6 +8,7 @@ test('generated Python and Go clients are current with openapi/openapi.json', ()
 });
 
 test('public wording rules: no "best price", "cheapest" or "only router" anywhere shipped', () => {
-  const files = ['openapi/openapi.json', 'packages/widget/src/element.ts', 'packages/cli/src/cli.ts', 'packages/react-native/src/SwapSheet.tsx', 'clients/python/README.md', 'README.md'];
+  const files = ['openapi/openapi.json', 'packages/widget/src/element.ts', 'packages/cli/src/cli.ts', 'packages/react-native/src/SwapSheet.tsx', 'clients/python/README.md', 'README.md', 'docs/gully-wallet.md',
+    ...['sdk', 'react', 'widget', 'react-native', 'cli', 'create-routerhouse'].map((d) => `packages/${d}/README.md`)];
   for (const f of files) assert.doesNotMatch(readFileSync(new URL('../' + f, import.meta.url), 'utf8'), /best price|cheapest|only router/i, f);
 });

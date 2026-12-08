@@ -1,24 +1,47 @@
 # @routerhouse/sdk
 
 TypeScript client for the RouterHouse by Gully Core Order API (`https://api.routerhouse.xyz`). Browser, Node 18+, Bun,
-Deno, React Native. No dependencies.
+Deno, edge runtimes, React Native. ESM and CommonJS, with types. No dependencies.
+
+```sh
+npm install @routerhouse/sdk
+```
 
 ```ts
-import { RouterHouse, executeOrder, eip1193Sender, NATIVE } from '@routerhouse/sdk';
+import { RouterHouse, resolveToken, parseUnits, formatUnits } from '@routerhouse/sdk';
 
-const rh = new RouterHouse({ apiKey: process.env.GULLY_RPC_KEY }); // optional key: your Gully RPC key
-const USDC = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
+const rh = new RouterHouse({ apiKey: process.env.GULLY_RPC_KEY }); // optional: your Gully RPC key
+const chains = await rh.getChains();                               // every chain RouterHouse serves, from the API
+const eth = resolveToken(8453, 'ETH', chains)!;
+const usdc = resolveToken(8453, 'USDC', chains)!;
 
-const q = await rh.quote({ chainId: 8453, inputToken: NATIVE, outputToken: USDC, amount: 10n ** 16n, slippageBps: 'auto' });
-console.log(q.outAmount, q.minOutAmount, q.venues); // every route the router compared
+const q = await rh.quote({ chainId: 8453, inputToken: eth.address, outputToken: usdc.address, amount: parseUnits('0.01', 18), slippageBps: 'auto' });
+console.log(formatUnits(q.outAmount, usdc.decimals), 'USDC');
+for (const v of q.venues) console.log(v.chosen ? '>' : ' ', v.name, v.outAmount); // every route the router compared
+```
 
-// In a browser: the user's wallet signs every step (approvals first when needed, then the swap)
-const { hash } = await executeOrder(rh, eip1193Sender(window.ethereum), { chainId: 8453, inputToken: NATIVE, outputToken: USDC, amount: 10n ** 16n, taker: account });
+In a browser, `executeOrder` runs an order in the user's own wallet (RouterHouse never signs):
+
+```ts
+import { executeOrder, eip1193Sender } from '@routerhouse/sdk';
+const { hash } = await executeOrder(rh, eip1193Sender(window.ethereum), { chainId: 8453, inputToken: usdc.address, outputToken: eth.address, amount: 5_000_000n, taker: account });
 console.log(await rh.waitForStatus(hash, 8453));
 ```
 
-Errors are `RouterHouseError` with the API's `code` (`NO_ROUTE`, `RATE_LIMITED`, `NOT_SUPPORTED_YET`, …), `status`,
-`retryAfter` and `retryable`. viem's WalletClient fits `TransactionSender` directly.
+It follows the Gully Wallet rules (docs: `gully-wallet.md`): the output goes to the taker; approvals are checked to be
+for the exact input amount and a Permit2 allowance is cut to under 1 day; approvals go as one `wallet_sendCalls` batch
+when the wallet supports it, one by one otherwise; the swap is sent only when its minimum is within 5 % of a fresh quote.
+Any other wallet works through a `TransactionSender` (`sendTransaction({ to, data, value, chainId, account })`).
 
-Facts: integrator fees are not supported yet (the API refuses `platformFeeBps` > 0); outside venues pass through a fill
-router that is not audited; Kinetiq Elysium routes through Gully Core pools only. MIT.
+- **Chains** come from `GET /v1/chains` at runtime (`getChains()`, cached 60 s). A chain RouterHouse adds works here with
+  no SDK update. The list built into the package (`FALLBACK_CHAINS`, generated from the API) is used only when the API
+  cannot be reached. `chainName(id, chains)`, `tokensFor(id, chains)`, `resolveToken(id, 'native', chains)`.
+- **Errors** are `RouterHouseError` with the API's `code` (`NO_ROUTE`, `RATE_LIMITED`, `NOT_SUPPORTED_YET`, ...),
+  `status`, `retryAfter` and `retryable`. Reads are retried twice on 429 / 503 / network errors, honouring `Retry-After`
+  (`retries`, `maxRetryDelayMs`, `timeoutMs` options); every call takes an `AbortSignal`.
+- **Integrator fees are not supported yet**: the API refuses `platformFeeBps` > 0 with `NOT_SUPPORTED_YET`, and the SDK
+  shows that refusal rather than dropping the field.
+- Outside venues pass through a fill router that is not audited. Kinetiq Elysium and Anubis route through Gully Core
+  pools only.
+
+MIT.
