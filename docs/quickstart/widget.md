@@ -1,0 +1,34 @@
+# Quickstart: swap widget
+
+One script tag, one element. The widget never signs: the visitor picks a wallet (EIP-6963 wallets, the Gully Wallet
+first, or `window.ethereum`) and confirms each step there.
+
+```html
+<script src="https://unpkg.com/@routerhouse/widget@0.1.0/dist/routerhouse-widget.js"></script>
+<routerhouse-swap chain="8453" sell="ETH" buy="USDC" theme="dark"></routerhouse-swap>
+```
+
+React:
+
+```tsx
+import { RouterHouseSwap } from '@routerhouse/widget/react';
+<RouterHouseSwap chain={8453} sell="ETH" buy="USDC" theme="light" accent="ember" onSent={(e) => console.log(e.detail.hash)} />
+```
+
+| attribute | values |
+|---|---|
+| `chain` | 8453 Base, 56 BNB Chain, 4663 Robinhood Chain, 99901 Kinetiq Elysium, 6714 Anubis |
+| `sell`, `buy` | a symbol from the chain's list (ETH, USDC, …) or its address |
+| `amount` | a starting amount, in whole units |
+| `api-key` | your Gully RPC key (optional) |
+| `theme` | `dark` (default), `light` |
+| `accent` | `ember` (default), `lime`, `rail` |
+
+Theme further by setting any `--rh-*` custom property on the element (for example `--rh-accent`, `--rh-surface`).
+Events: `routerhouse:quote`, `routerhouse:sent` (`detail.hash`), `routerhouse:error`.
+
+**Configurator:** `widget-configurator.html` (pick chain, tokens, theme and accent, see the live widget and copy the
+snippet). The sites lane hosts it at `docs.routerhouse.xyz/widget/`.
+
+Your page's Content-Security-Policy needs `connect-src https://api.routerhouse.xyz` (and `script-src` for wherever you
+load the script from). The Gully Wallet signs mainnet transactions only on sites Gully ID allows.

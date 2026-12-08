@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Widget configurator · RouterHouse</title>
+<!-- No inline script (script-src 'self'). Needs routerhouse-widget.js beside it and connect-src https://api.routerhouse.xyz. -->
+<link rel="stylesheet" href="widget-configurator.css">
+</head>
+<body>
+<main class="wc">
+  <h1>Widget configurator</h1>
+  <p class="lead">Pick the options, try the live widget, copy the snippet. Quotes are live; nothing is signed unless you confirm in your own wallet.</p>
+  <div class="wc-grid">
+    <form id="wc-form" class="wc-form" aria-label="Widget options">
+      <label>Chain <select name="chain">
+        <option value="8453">Base</option><option value="56">BNB Chain</option><option value="4663">Robinhood Chain</option>
+        <option value="99901">Kinetiq Elysium</option><option value="6714">Anubis</option></select></label>
+      <label>You sell <select name="sell"></select></label>
+      <label>You buy <select name="buy"></select></label>
+      <label>Start amount <input name="amount" inputmode="decimal" placeholder="0.01"></label>
+      <label>Theme <select name="theme"><option>dark</option><option>light</option></select></label>
+      <label>Accent <select name="accent"><option>ember</option><option>lime</option><option>rail</option></select></label>
+      <label>Gully RPC key (optional) <input name="api-key" autocomplete="off" placeholder="leave empty to try"></label>
+    </form>
+    <div class="wc-preview" id="wc-preview"></div>
+  </div>
+  <h2>Snippet</h2>
+  <pre class="wc-code"><code id="wc-code"></code></pre>
+  <button type="button" id="wc-copy" class="wc-copy">Copy</button>
+  <p class="note">Outside venues pass through a fill router that is not audited. Integrator fees are not supported yet.</p>
+</main>
+<script src="routerhouse-widget.js"></script>
+<script src="widget-configurator.js"></script>
+</body>
+</html>

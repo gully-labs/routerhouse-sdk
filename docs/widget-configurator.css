@@ -1,0 +1,12 @@
+/* Uses the RouterHouse kit tokens when the docs page loads tokens.css; plain fallbacks otherwise. */
+body { margin: 0; background: var(--rh-bg, #0F0E0B); color: var(--rh-ink, #FEF4E3); font: 14px/20px var(--rh-text, system-ui, sans-serif); }
+.wc { max-width: 960px; margin: 0 auto; padding: 32px 16px; }
+.wc h1 { font: 600 32px/40px var(--rh-display, system-ui); margin: 0 0 8px; }
+.lead, .note { color: var(--rh-muted, #B5AA94); }
+.wc-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; margin: 24px 0; }
+@media (min-width: 768px) { .wc-grid { grid-template-columns: 280px minmax(0, 1fr); } }
+.wc-form { display: grid; gap: 12px; align-content: start; }
+.wc-form label { display: grid; gap: 4px; color: var(--rh-muted, #B5AA94); font-size: 12px; line-height: 16px; }
+.wc-form select, .wc-form input { height: 44px; border-radius: 8px; border: 1px solid var(--rh-line, #332F25); background: var(--rh-surface-2, #211E17); color: var(--rh-ink, #FEF4E3); padding: 0 12px; font: inherit; font-size: 14px; }
+.wc-code { background: var(--rh-surface, #181611); border: 1px solid var(--rh-line, #332F25); border-radius: 12px; padding: 16px; overflow-x: auto; font: 13px/20px var(--rh-mono, ui-monospace, monospace); }
+.wc-copy { height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--rh-accent, #FD7716); color: var(--rh-on-accent, #0F0E0B); font-weight: 600; cursor: pointer; }
