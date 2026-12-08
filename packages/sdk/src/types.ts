@@ -43,6 +43,8 @@ export interface OrderParams extends QuoteParams {
 export interface VenueQuote {
   venue: string;
   name: string;
+  /** Display only (e.g. "Official DEX of Gully Chain"). Never used to pick a route. */
+  label?: string;
   via: 'gully-core-pools' | 'fill-router' | string;
   outAmount: string;
   gasCostInOutputToken: string;
@@ -247,6 +249,8 @@ export interface Chain {
 export interface Venue {
   id: string;
   name: string;
+  /** Display only. Never used to pick a route. */
+  label?: string;
   kind: string;
   via: string;
   contract: Address;

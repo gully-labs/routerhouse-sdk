@@ -8,4 +8,5 @@ First release. See the package README and https://docs.routerhouse.xyz.
 - The chain list comes from the API at runtime (`GET /v1/chains`); a built-in list is used only when the API cannot be reached.
 - Never signs: every transaction goes to the user's own wallet.
 - Shows the fair-price verdict and safety checks of every quote; nothing is signed for a route marked not tradable.
+- `useQuote` / `useOrder` debounce every change of parameters; `refresh()` and the refresh timer ask at once.
 - Integrator fees are not supported yet (the API answers NOT_SUPPORTED_YET).

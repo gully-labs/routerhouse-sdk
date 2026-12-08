@@ -46,6 +46,8 @@ function useAsk<P extends object, T>(params: P | null | undefined, ask: (c: Rout
   const key = keyOf(params);
   const latest = useRef(params);
   latest.current = params;
+  // Debounce when the parameters changed; ask at once when only the refresh tick moved (timer or refresh()).
+  const askedKey = useRef<string | null>(null);
   const enabled = opts.enabled !== false && !!params;
   useEffect(() => {
     if (!enabled) { setLoading(false); return; }
@@ -56,7 +58,8 @@ function useAsk<P extends object, T>(params: P | null | undefined, ask: (c: Rout
         .then((d) => { if (!ac.signal.aborted) { setData(d); setError(null); } })
         .catch((e: Error) => { if (!ac.signal.aborted) { setError(e); setData(null); } })
         .finally(() => { if (!ac.signal.aborted) setLoading(false); });
-    }, tick === 0 ? opts.debounceMs ?? 350 : 0);
+    }, askedKey.current === key ? 0 : opts.debounceMs ?? 350);
+    askedKey.current = key;
     const every = opts.refreshMs ?? defRefresh;
     const iv = every > 0 ? setInterval(() => setTick((n) => n + 1), every) : undefined;
     return () => { ac.abort(); clearTimeout(t); if (iv) clearInterval(iv); };

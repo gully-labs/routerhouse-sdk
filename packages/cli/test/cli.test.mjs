@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { run, parseArgs, chainOf } from '../dist/cli.js';
 import { RouterHouse } from '@routerhouse/sdk';
 
-const QUOTE = { inAmount: '10000000000000000', outAmount: '14531027', minOutAmount: '14487434', slippageBps: 30, slippageMode: 'auto', priceImpactBps: 0, routerFee: { bps: 15 }, venues: [{ name: 'Uniswap v3', outAmount: '14531027', chosen: true, vsChosenBps: 0 }], notes: ['not audited'] };
+const QUOTE = { inAmount: '10000000000000000', outAmount: '14531027', minOutAmount: '14487434', slippageBps: 30, slippageMode: 'auto', priceImpactBps: 0, routerFee: { bps: 15 }, venues: [{ name: 'Uniswap v3', outAmount: '14531027', chosen: true, vsChosenBps: 0 }], notes: [] };
 function client(seen) {
   return new RouterHouse({ fetch: async (url) => { seen.push(String(url)); const u = new URL(url);
     const body = u.pathname === '/v1/order' ? { ...QUOTE, approvals: [], transaction: { chainId: 8453, to: '0x7577aEcB9862a7a6022Dcf1D3a3623ED91EdD9c6', value: '1', data: '0xab' } } : u.pathname === '/v1/chains' ? { chains: [{ name: 'Base', chainId: 8453, status: 'live', venues: 8, routerFeeBps: 15 }] } : QUOTE;
@@ -18,7 +18,7 @@ test('quote resolves symbols and decimals', async () => {
   assert.equal(u.searchParams.get('amount'), '10000000000000000');
   assert.equal(u.searchParams.get('outputToken'), '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913');
   assert.match(lines.join('\n'), /about 14\.531027 USDC on Base/);
-  assert.match(lines.join('\n'), /not audited/);
+  assert.doesNotMatch(lines.join('\n'), /audited/i);
 });
 
 test('order refuses without --dry-run and prints the unsigned tx with it', async () => {

@@ -60,7 +60,7 @@ const usage = () => `Usage: routerhouse <command> [options]   (short name: rh)
   Options: --json, --no-color, --api-key <key> (or ROUTERHOUSE_API_KEY / GULLY_RPC_KEY), --base-url <url>
   Exit codes: 0 ok, 1 error, 2 usage, 75 try again later (or not open yet).
   Docs: https://docs.routerhouse.xyz
-  routerhouse never signs or sends. Outside venues pass through a fill router that is not audited.`;
+  routerhouse never signs or sends. Fees and the fill router: https://docs.routerhouse.xyz/fees/`;
 
 const BOOL_FLAGS = new Set(['json', 'help', 'version', 'dry-run', 'raw', 'no-color']);
 
@@ -175,7 +175,7 @@ export async function run(argv: string[], outOrEnv?: ((s: string) => void) | Run
       if (json) return out(JSON.stringify(c, null, 2)), 0;
       head();
       for (const x of c) out(`${x.name.padEnd(16)} ${String(x.chainId).padEnd(6)} ${x.status.padEnd(11)} venues ${String(x.venues ?? '-').padEnd(3)} router fee ${bps(x.routerFeeBps)} (0 on Gully Core pools)`);
-      out(muted(st, 'The fill router is not audited.'));
+      out(muted(st, 'Fees and the fill router: https://docs.routerhouse.xyz/fees/'));
       next('routerhouse venues --chain <name>');
       return 0;
     }

@@ -96,7 +96,7 @@ test('Gully Wallet rule: the output must go to the taker', async () => {
   await assert.rejects(executeOrder(rh, sender, { chainId: 8453, inputToken: USDC, outputToken: NATIVE, amount: '1000000', taker: TAKER }), (e) => e.code === 'UNSAFE_ORDER');
 });
 
-test('approvals: exact amount only; unlimited or wrong spender refused; Permit2 expiry cut to under 1 day', () => {
+test('approvals: exact amount only; unlimited or wrong spender refused; Permit2 expiry cut to under 1 hour', () => {
   const now = 1_800_000_000;
   assert.equal(checkApproval(erc20Step(), BASE_ORDER, now).to, USDC);
   assert.throws(() => checkApproval(erc20Step(2n ** 256n - 1n), BASE_ORDER, now), (e) => e.code === 'UNSAFE_APPROVAL');
@@ -104,7 +104,9 @@ test('approvals: exact amount only; unlimited or wrong spender refused; Permit2 
   assert.throws(() => checkApproval(wrongSpender, BASE_ORDER, now), /spender/);
   const thirty = checkApproval(permit2Step(now + 30 * 86400), BASE_ORDER, now);
   const exp = BigInt('0x' + thirty.data.slice(-64));
-  assert.ok(exp <= BigInt(now + 86400) && exp > BigInt(now), String(exp));
+  assert.ok(exp <= BigInt(now + 3600) && exp > BigInt(now), String(exp));
+  const day = checkApproval(permit2Step(now + 30 * 86400), BASE_ORDER, now, 86400);
+  assert.ok(BigInt('0x' + day.data.slice(10 + 192)) <= BigInt(now + 86400), 'an integrator may raise the cap, up to what the wallet takes');
   assert.equal(thirty.data.slice(0, 10 + 192), permit2Step(now + 30 * 86400).transaction.data.slice(0, 10 + 192));
   const short = checkApproval(permit2Step(now + 600), BASE_ORDER, now);
   assert.equal(BigInt('0x' + short.data.slice(-64)), BigInt(now + 600));
@@ -215,4 +217,49 @@ test('executeOrder sends nothing (not even an approval) for a refused route or a
   await assert.rejects(executeOrder(new RouterHouse({ fetch: refused.fetch }), sender, { chainId: 8453, inputToken: USDC, outputToken: NATIVE, amount: '1000000', taker: TAKER }), (e) => e.code === 'FAIR_PRICE_REFUSED');
   const stock = fake(() => ({ body: { ...BASE_ORDER, tradable: false, tradableReason: 'Stock trading opens after audit and counsel.', fairPrice: { verdict: 'ok', text: 'ok' }, safety: { outputToken: { stock: true }, inputToken: { stock: false } }, approvals: [], transaction: null } }));
   await assert.rejects(executeOrder(new RouterHouse({ fetch: stock.fetch }), sender, { chainId: 4663, inputToken: USDC, outputToken: NATIVE, amount: '1000000', taker: TAKER }), (e) => e.code === 'STOCK_TRADING_CLOSED');
+});
+
+test('the swap and its approvals must be for the contract the route names', async () => {
+  const route = { venue: 'UNISWAP_V3', via: 'fill-router', contract: FILL, legs: [] };
+  const sender = { async sendTransaction() { throw new Error('must not be called'); } };
+  const P = { chainId: 8453, inputToken: USDC, outputToken: NATIVE, amount: '1000000', taker: TAKER };
+  const elsewhere = fake(() => ({ body: { ...BASE_ORDER, route, approvals: [], transaction: { chainId: 8453, to: UR, data: '0x', value: '0' } } }));
+  await assert.rejects(executeOrder(new RouterHouse({ fetch: elsewhere.fetch }), sender, P), (e) => e.code === 'UNSAFE_ORDER' && /contract the route names/.test(e.message));
+  const stranger = fake(() => ({ body: { ...BASE_ORDER, route, approvals: [erc20Step(1000000n, UR)], transaction: null } }));
+  await assert.rejects(executeOrder(new RouterHouse({ fetch: stranger.fetch }), sender, P), (e) => e.code === 'UNSAFE_APPROVAL');
+  // Permit2 in between is fine: token -> Permit2 -> the route's contract.
+  let orders = 0; const sent = [];
+  const good = fake((u) => {
+    if (u.pathname === '/v1/order') { orders++; return { body: orders === 1 ? { ...BASE_ORDER, route: { ...route, contract: UR }, approvals: [erc20Step(1000000n, PERMIT2), permit2Step(Math.floor(Date.now() / 1000) + 600)], transaction: null } : { ...BASE_ORDER, route: { ...route, contract: UR }, approvals: [], transaction: { chainId: 8453, to: UR, data: '0x3593564c', value: '0' } } }; }
+    if (u.pathname === '/v1/quote') return { body: BASE_ORDER };
+    return { body: { status: 'success' } };
+  });
+  await executeOrder(new RouterHouse({ fetch: good.fetch }), { async sendTransaction(tx) { sent.push(tx); return '0x' + String(sent.length).padStart(64, '0'); } }, P);
+  assert.equal(sent.length, 3);
+  assert.equal(sent[2].to, UR);
+});
+
+test('a route that moves to another contract during the approval gets one more approval round, not a dead end', async () => {
+  let orders = 0; const sent = [];
+  const f = fake((u) => {
+    if (u.pathname === '/v1/order') {
+      orders++;
+      if (orders === 1) return { body: { ...BASE_ORDER, route: { contract: FILL }, approvals: [erc20Step(1000000n, FILL)], transaction: null } };
+      if (orders === 2) return { body: { ...BASE_ORDER, route: { contract: UR }, approvals: [erc20Step(1000000n, UR)], transaction: null } };
+      return { body: { ...BASE_ORDER, route: { contract: UR }, approvals: orders === 3 ? [] : [erc20Step(1000000n, UR)], transaction: orders === 3 ? { chainId: 8453, to: UR, data: '0x01', value: '0' } : null } };
+    }
+    if (u.pathname === '/v1/quote') return { body: BASE_ORDER };
+    return { body: { status: 'success' } };
+  });
+  const r = await executeOrder(new RouterHouse({ fetch: f.fetch }), { async sendTransaction(tx) { sent.push(tx); return '0x' + String(sent.length).padStart(64, '0'); } }, { chainId: 8453, inputToken: USDC, outputToken: NATIVE, amount: '1000000', taker: TAKER });
+  assert.equal(sent.length, 3, 'two approvals, then the swap');
+  assert.equal(orders, 3);
+  assert.match(r.hash, /^0x0+3$/);
+});
+
+test('an approval already sent is not asked for again when the API has not seen it yet', async () => {
+  const sent = [];
+  const f = fake((u) => (u.pathname === '/v1/order' ? { body: { ...BASE_ORDER, route: { contract: FILL }, approvals: [erc20Step()], transaction: null, next: 'approve first' } } : { body: { status: 'success' } }));
+  await assert.rejects(executeOrder(new RouterHouse({ fetch: f.fetch }), { async sendTransaction(tx) { sent.push(tx); return '0x' + '1'.repeat(64); } }, { chainId: 8453, inputToken: USDC, outputToken: NATIVE, amount: '1000000', taker: TAKER }), (e) => e.code === 'APPROVAL_PENDING');
+  assert.equal(sent.length, 1, 'one approval prompt, not two');
 });

@@ -18,5 +18,5 @@ npx routerhouse keys set < key.txt   # Gully RPC key from stdin, never printed
 Chains come from the API (`routerhouse chains`); `--chain` takes a short name (`base`, `bnb`, `robinhood`, `elysium`,
 `anubis`, ...), a full name or an id, so a new chain works without a CLI update. `quote` prints the fair-price verdict and the safety checks under the venue comparison. `--json` on every command (plain, no colour, no hints). Key: `--api-key`, `ROUTERHOUSE_API_KEY`, `GULLY_RPC_KEY` or the
 settings file. The CLI never signs, sends or holds a private key: `order` needs `--dry-run` and prints the unsigned
-transaction. To sign from a terminal, use `gullycore router swap` (@gullylabs/core-cli). Outside venues pass through a
-fill router that is not audited. Exit codes: 0 ok, 1 error, 2 usage, 75 try again later. MIT.
+transaction. To sign from a terminal, use `gullycore router swap` (@gullylabs/core-cli). Outside venues pass through the
+fill router contract (https://docs.routerhouse.xyz/fees/). Exit codes: 0 ok, 1 error, 2 usage, 75 try again later. MIT.

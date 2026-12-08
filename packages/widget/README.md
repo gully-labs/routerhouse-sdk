@@ -21,8 +21,8 @@ Attributes: `chain` (a chain id; the chain menu lists every chain the API serves
 React: `import { RouterHouseSwap } from '@routerhouse/widget/react'`.
 
 On a site Gully has not reviewed, the Gully Wallet signs only a RouterHouse swap to the visitor's own account plus its
-exact approval (taker = recipient, approvals before the swap, Permit2 expiry at most 1 day); the widget sends orders that
+exact approval (taker = recipient, approvals before the swap, Permit2 expiry at most 1 hour); the widget sends orders that
 way. It renders on the server without errors (`@routerhouse/widget/react` in Next.js) and defines the element in the browser.
 CSP: `connect-src https://api.routerhouse.xyz`.
-Outside venues pass through a fill router that is not audited. Script bundle about 7 KB gzip. Colours are the RouterHouse
+Outside venues pass through the fill router contract (https://docs.routerhouse.xyz/fees/). Script bundle about 7 KB gzip. Colours are the RouterHouse
 kit tokens (a proposal until the brand kit is approved). MIT.

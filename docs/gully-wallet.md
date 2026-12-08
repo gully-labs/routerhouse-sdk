@@ -14,7 +14,7 @@ For the wallet to sign, send the order the way RouterHouse builds it:
    router or to Permit2. Unlimited approvals are refused.
 3. **A Permit2 allowance may last at most 1 day.** This affects Gully Core pool routes with an ERC-20 input. An
    approval with a longer expiry is refused. `executeOrder` in `@routerhouse/sdk` shortens a longer Permit2 expiry
-   to under 1 day before the wallet sees it, and checks rules 1, 2 and 5 before anything is signed.
+   to under 1 hour before the wallet sees it (an approval ends with the swap), and checks rules 1, 2 and 5 before anything is signed.
 4. **Change nothing in the transaction.** No extra calls after the swap, no other contract, no integrator fee.
 5. **Keep the price close.** The wallet checks a fresh RouterHouse quote and refuses a minimum more than 5 % under
    that quote's output. Use `slippageBps: "auto"` or a small value.

@@ -70,7 +70,7 @@ Made with \`create-routerhouse\`. RouterHouse by Gully Core: one swap API across
 - Free to integrate. Optional key: a Gully RPC key (https://app.gullyrpc.xyz/dashboard/keys) in \`ROUTERHOUSE_API_KEY\`;
   without one a small per-IP limit applies. Never commit your key.
 - RouterHouse never signs: transactions go to your user's own wallet.
-- Routes at outside venues pass through a fill router that is not audited.
+- Routes at outside venues pass through the fill router contract (https://docs.routerhouse.xyz/fees/).
 - The chains come from the API (\`GET /v1/chains\`); a chain RouterHouse adds works here without changing code.
 `,
   };

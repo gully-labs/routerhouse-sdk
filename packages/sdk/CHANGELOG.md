@@ -9,4 +9,6 @@ First release. See the package README and https://docs.routerhouse.xyz.
 - Stocks: `stocks()` and `stockQuote()` (quotes only).
 - Never signs: every transaction goes to the user's own wallet.
 - Shows the fair-price verdict and safety checks of every quote; nothing is signed for a route marked not tradable.
+- `executeOrder`: approvals are for the exact input amount, a Permit2 allowance ends within 1 hour, and the swap and every
+  approval must be for the contract the route names; anything else is refused before the wallet is asked.
 - Integrator fees are not supported yet (the API answers NOT_SUPPORTED_YET).

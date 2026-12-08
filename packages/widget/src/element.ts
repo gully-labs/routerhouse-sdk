@@ -144,7 +144,7 @@ export class RouterHouseSwapElement extends Base {
       flip,
       el('div', { class: 'side' }, el('label', {}, 'You get (about)'), el('div', { class: 'row' }, out, tokSel('buy', buy))),
       facts, venues, wallets, go, msg,
-      el('div', { class: 'note' }, 'Routed by RouterHouse by Gully Core. Outside venues go through a fill router that is not audited. Your wallet signs every step. ',
+      el('div', { class: 'note' }, 'Routed by RouterHouse by Gully Core. Your wallet signs every step. ',
         el('a', { href: 'https://docs.routerhouse.xyz/', target: '_blank', rel: 'noopener noreferrer' }, 'Docs')));
     // A constructed stylesheet works under a strict Content-Security-Policy (no 'unsafe-inline' for styles); a <style>
     // element is the fallback for browsers without adoptedStyleSheets.

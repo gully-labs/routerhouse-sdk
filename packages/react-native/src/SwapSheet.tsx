@@ -85,7 +85,7 @@ export function SwapSheet(p: SwapSheetProps) {
             {busy ? <ActivityIndicator color={t.onAccent} /> : <Text style={{ color: t.onAccent, fontWeight: '600' }}>{!p.sender || !p.taker ? 'Connect a wallet' : !quote ? 'Enter an amount' : f && !f.tradable ? 'Not tradable' : 'Swap'}</Text>}
           </Pressable>
           {msg ? <Text style={{ color: t.ink2, fontSize: 13 }}>{msg}</Text> : null}
-          <Text style={{ color: t.muted, fontSize: 12 }}>Routed by RouterHouse by Gully Core. Outside venues pass through a fill router that is not audited. Your wallet signs every step.</Text>
+          <Text style={{ color: t.muted, fontSize: 12 }}>Routed by RouterHouse by Gully Core. Your wallet signs every step.</Text>
         </View>
       </View>
     </Modal>

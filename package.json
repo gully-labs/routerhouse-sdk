@@ -28,6 +28,7 @@
     "esbuild": "0.25.12",
     "publint": "^0.3.25",
     "react": "19.2.1",
+    "react-test-renderer": "^19.2.1",
     "tsup": "^8.5.1",
     "typescript": "5.9.3"
   }

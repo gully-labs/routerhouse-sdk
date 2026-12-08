@@ -29,7 +29,7 @@ console.log(await rh.waitForStatus(hash, 8453));
 ```
 
 It follows the Gully Wallet rules (docs: `gully-wallet.md`): the output goes to the taker; approvals are checked to be
-for the exact input amount and a Permit2 allowance is cut to under 1 day; approvals go as one `wallet_sendCalls` batch
+for the exact input amount and a Permit2 allowance is cut to under 1 hour (it ends with the swap; there are no standing approvals); approvals go as one `wallet_sendCalls` batch
 when the wallet supports it, one by one otherwise; the swap is sent only when its minimum is within 5 % of a fresh quote.
 Any other wallet works through a `TransactionSender` (`sendTransaction({ to, data, value, chainId, account })`).
 
@@ -48,7 +48,7 @@ Any other wallet works through a `TransactionSender` (`sendTransaction({ to, dat
 - **Private mode:** `private: true` on a quote or order (the call is counted with no chain or dollar figure, never cached).
 - **Integrator fees are not supported yet**: the API refuses `platformFeeBps` > 0 with `NOT_SUPPORTED_YET`, and the SDK
   shows that refusal rather than dropping the field.
-- Outside venues pass through a fill router that is not audited. Kinetiq Elysium and Anubis route through Gully Core
-  pools only.
+- Outside venues pass through the fill router contract (https://docs.routerhouse.xyz/fees/); `GET /v1/chains/<id>/venues`
+  says which venues a chain has.
 
 MIT.

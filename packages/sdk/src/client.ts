@@ -69,7 +69,7 @@ export class RouterHouse {
     this.fetchFn = f.bind(globalThis);
   }
 
-  /** Chains served right now (always from the API), with venue counts, the router fee and the fill router (not audited). */
+  /** Chains served right now (always from the API), with venue counts, the router fee and the fill router. */
   async chains(signal?: AbortSignal): Promise<Chain[]> {
     const body = await this.get<{ chains?: Chain[] } | null>('/v1/chains', signal);
     if (!body || !Array.isArray(body.chains)) throw new RouterHouseError('RouterHouse answered /v1/chains without a chain list', 'INTERNAL', 200);
@@ -270,7 +270,7 @@ export interface ExecuteOptions extends ExecuteHooks {
   allowOtherRecipient?: boolean;
   /** Most price protection accepted, in bps of a fresh quote's output (default 500 = the minimum may be at most 5 % under). */
   maxMinOutGapBps?: number;
-  /** Longest Permit2 allowance written, seconds (default 86400 = 1 day). Longer proposals are shortened before signing. */
+  /** Longest Permit2 allowance written, seconds (default 3600 = 1 hour: an approval ends with the swap, never a standing one). Longer proposals are shortened before signing. The Gully Wallet refuses more than 1 day. */
   maxPermit2Seconds?: number;
   /** Clock, seconds (tests). */
   now?: () => number;
@@ -287,9 +287,9 @@ const pad = (v: bigint) => v.toString(16).padStart(64, '0');
 /**
  * Checks one approval step against the order and returns the call to sign. ERC-20 approvals must be for exactly the
  * input amount to the stated spender; Permit2 approvals must be for exactly the input amount, and their expiry is cut
- * to at most `maxSeconds` from now (the Gully Wallet signs at most 1 day).
+ * to at most `maxSeconds` from now (default 1 hour; the Gully Wallet refuses more than 1 day).
  */
-export function checkApproval(a: ApprovalStep, order: Pick<Order, 'inAmount' | 'inputToken'>, nowSec: number, maxSeconds = 86400): WalletCall {
+export function checkApproval(a: ApprovalStep, order: Pick<Order, 'inAmount' | 'inputToken'>, nowSec: number, maxSeconds = 3600): WalletCall {
   const data = a.transaction.data.toLowerCase() as Hex;
   const amount = BigInt(order.inAmount);
   const bad = (why: string) => new RouterHouseError(`RouterHouse returned an approval this SDK will not send: ${why}`, 'UNSAFE_APPROVAL', 0, { approval: a });
@@ -317,7 +317,7 @@ export function checkApproval(a: ApprovalStep, order: Pick<Order, 'inAmount' | '
 
 /**
  * Runs an order end to end in the user's own wallet, following the Gully Wallet rules: the output goes to the taker,
- * approvals are for the exact input amount (Permit2 allowances live at most 1 day), approvals are sent as one batch
+ * approvals are for the exact input amount (Permit2 allowances live at most 1 hour), approvals are sent as one batch
  * (wallet_sendCalls) where the wallet supports it and one by one otherwise, and the swap is sent only when its minimum
  * is within 5 % of a fresh quote. The wallet signs every step; RouterHouse never holds a key.
  */
@@ -332,6 +332,18 @@ export async function executeOrder(client: RouterHouse, sender: TransactionSende
     if (o.taker && o.taker.toLowerCase() !== taker.toLowerCase()) throw new RouterHouseError('The order was built for another account', 'UNSAFE_ORDER', 0);
     if (!opts.allowOtherRecipient && o.recipient && o.recipient.toLowerCase() !== taker.toLowerCase()) throw new RouterHouseError('The order sends the output to another account', 'UNSAFE_ORDER', 0);
     if (o.transaction && o.transaction.chainId !== chainId) throw new RouterHouseError('The order is for another chain', 'UNSAFE_ORDER', 0);
+    // The swap goes to the contract the route names, and allowances go only to that contract (through Permit2 when the
+    // order uses it). An answer that points an approval or the swap anywhere else is not sent.
+    const target = o.route?.contract?.toLowerCase();
+    if (target) {
+      if (o.transaction && o.transaction.to.toLowerCase() !== target) throw new RouterHouseError('The swap transaction is not for the contract the route names', 'UNSAFE_ORDER', 0);
+      const permit2 = new Set(o.approvals.filter((a) => a.transaction.data.toLowerCase().startsWith(PERMIT2_APPROVE)).map((a) => a.transaction.to.toLowerCase()));
+      for (const a of o.approvals) {
+        const sp = a.spender.toLowerCase();
+        const viaPermit2 = a.transaction.data.toLowerCase().startsWith(PERMIT2_APPROVE);
+        if (viaPermit2 ? sp !== target : sp !== target && !permit2.has(sp)) throw new RouterHouseError('An approval is for a contract the route does not use', 'UNSAFE_APPROVAL', 0, { approval: a });
+      }
+    }
     // Nothing is approved or sent for a route the fair-price rule refuses or a stock token (quotes only).
     if (o.tradable === false || o.fairPrice?.verdict === 'refuse') {
       const stock = o.safety?.outputToken?.stock || o.safety?.inputToken?.stock;
@@ -341,8 +353,14 @@ export async function executeOrder(client: RouterHouse, sender: TransactionSende
 
   let order = await client.order(params, opts.signal);
   checkOrder(order);
-  if (order.approvals.length) {
-    const calls = order.approvals.map((a) => checkApproval(a, order, now(), opts.maxPermit2Seconds ?? 86400));
+  // Two rounds at most: the route can move to another contract while the first approvals are being mined. An approval
+  // already sent is never asked for twice (the API may simply not have seen it yet: APPROVAL_PENDING below).
+  const sentApprovals = new Set<string>();
+  const keyOf = (a: ApprovalStep) => `${a.transaction.to}|${a.spender}`.toLowerCase();
+  for (let round = 0; round < 2 && order.approvals.length && !order.transaction; round++) {
+    if (order.approvals.every((a) => sentApprovals.has(keyOf(a)))) break;
+    const calls = order.approvals.map((a) => checkApproval(a, order, now(), opts.maxPermit2Seconds ?? 3600));
+    for (const a of order.approvals) sentApprovals.add(keyOf(a));
     order.approvals.forEach((a, i) => opts.onStep?.({ kind: 'approval', index: i, transaction: { ...a.transaction, data: calls[i].data } }));
     let hashes = sender.sendCalls ? await sender.sendCalls(calls, { chainId, account: taker }) : null;
     if (hashes) {

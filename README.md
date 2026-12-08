@@ -31,8 +31,8 @@ console.log(q.outAmount, q.venues.map((v) => v.name));
 ```
 
 Plain facts:
-- Routes at outside venues pass through GullyCoreFillRouter, which is **not audited**. Gully Core pool routes do not use it
-  and pay no router fee.
+- Routes at outside venues pass through the GullyCoreFillRouter contract (see https://docs.routerhouse.xyz/fees/). Gully
+  Core pool routes do not use it and pay no router fee.
 - Integrator fees are **not supported yet** (they need the next fill router contract). The API refuses a fee request
   rather than ignoring it.
 - Kinetiq Elysium routes through Gully Core pools only today.
