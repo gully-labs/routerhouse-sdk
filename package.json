@@ -13,7 +13,7 @@
   ],
   "scripts": {
     "build": "npm run build -w @routerhouse/sdk && npm run build -w @routerhouse/react -w @routerhouse/widget -w routerhouse -w @routerhouse/react-native",
-    "test": "npm test --workspaces --if-present && node --test tools/*.test.mjs",
+    "test": "npm test --workspaces --if-present && node --test tools/*.test.mjs && node --test examples/telegram-bot/*.test.mjs",
     "gen:clients": "node tools/gen-clients.mjs",
     "live": "node examples/live.mjs",
     "check:meta": "node tools/sync-meta.mjs --check",
