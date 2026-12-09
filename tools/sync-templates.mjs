@@ -10,7 +10,8 @@ import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const MAP = { backend: 'node-backend', nextjs: 'nextjs-swap', telegram: 'telegram-bot', python: 'python', go: 'go' };
-const SKIP = /(^|\/)(node_modules|\.next)(\/|$)|\.test\.mjs$|^test_.*\.py$|_test\.go$|\.gitkeep$|routerhouse-widget-[\d.]+\.js$/;
+// also what running the examples leaves behind (tools/examples-check.sh runs before npm test in CI)
+const SKIP = /(^|\/)(node_modules|\.next|__pycache__)(\/|$)|\.test\.mjs$|^test_.*\.py$|_test\.go$|\.gitkeep$|routerhouse-widget-[\d.]+\.js$|(^|\/)next-env\.d\.ts$|(^|\/)package-lock\.json$|(^|\/)\.env(\.local)?$|\.tsbuildinfo$|(^|\/)routerhouse-example-go$/;
 
 export function listFiles(dir) {
   const out = [];
