@@ -10,6 +10,12 @@ export type Hex = `0x${string}`;
 export const CHAIN_IDS = { base: 8453, bnb: 56, robinhood: 4663, elysium: 99901, anubis: 6714 } as const;
 export type ChainId = (typeof CHAIN_IDS)[keyof typeof CHAIN_IDS] | number;
 
+/** Solana on RouterHouse: pass chainId "solana" with base58 mints (see SolanaQuoteParams). */
+export const SOLANA = 'solana' as const;
+export type SolanaChainId = typeof SOLANA;
+/** Wrapped SOL mint: the native coin on Solana as RouterHouse writes it. */
+export const SOL_MINT = 'So11111111111111111111111111111111111111112';
+
 /** The native coin, as RouterHouse writes it. 0xEeee...EEeE is accepted too. */
 export const NATIVE: Address = '0x0000000000000000000000000000000000000000';
 
@@ -38,6 +44,65 @@ export interface OrderParams extends QuoteParams {
   taker: Address;
   /** Who receives the output (default: the taker). */
   recipient?: Address;
+}
+
+/** chain "solana": base58 mints, answered by the RouterHouse Solana router. */
+export interface SolanaQuoteParams {
+  chainId: SolanaChainId;
+  /** Base58 mint you sell (SOL_MINT for SOL). */
+  inputMint: string;
+  /** Base58 mint you buy. */
+  outputMint: string;
+  /** Exact input, smallest unit (lamports for SOL). */
+  amount: bigint | string;
+  slippageBps?: number | 'auto';
+  /** Venue names to allow, e.g. ['DeepSwap', 'DEEP Curve'] (see venues('solana')). */
+  dexes?: string[];
+  excludeDexes?: string[];
+  /** Integrator fee, 0..1000 bps, paid in the same transaction to feeAccount. */
+  platformFeeBps?: number;
+  /** Token account of the fee mint, or a wallet when the fee mint is SOL. */
+  feeAccount?: string;
+  platformFeeMode?: 'inputMint' | 'outputMint';
+  private?: boolean;
+}
+
+export interface SolanaOrderParams extends SolanaQuoteParams {
+  /** The base58 wallet that signs and sends. */
+  taker: string;
+}
+
+export interface SolanaFee {
+  amount: string;
+  feeBps: number;
+  mode: 'inputMint' | 'outputMint';
+  mint: string;
+  /** charged; none (Gully Core pool leg); not_configured; no_fee_account (skipped, the swap is unaffected). */
+  status: 'charged' | 'none' | 'not_configured' | 'no_fee_account' | (string & {});
+  paidAs: 'lamports' | 'token';
+}
+
+export interface SolanaQuote {
+  chain: SolanaChainId;
+  inputMint: string;
+  outputMint: string;
+  inAmount: string;
+  outAmount: string;
+  otherAmountThreshold: string;
+  slippageBps: number;
+  priceImpactPct?: string;
+  routePlan: Array<{ swapInfo?: { label?: string; ammKey?: string; [k: string]: unknown }; percent?: number; [k: string]: unknown }>;
+  /** The router fee (0.15 % on legs outside Gully Core pools). */
+  gullyFee: SolanaFee | null;
+  platformFee: SolanaFee | null;
+  requestId?: string | null;
+  notes: string[];
+}
+
+export interface SolanaOrder extends SolanaQuote {
+  /** Base64 versioned transaction for the taker to sign. RouterHouse never signs. */
+  transaction: string | null;
+  lastValidBlockHeight?: number | null;
 }
 
 export interface VenueQuote {
@@ -232,7 +297,9 @@ export interface Order extends Quote {
 }
 
 export interface Chain {
-  chainId: number;
+  /** A number for EVM chains; "solana" for Solana. */
+  chainId: number | SolanaChainId;
+  explorer?: string;
   name: string;
   family: string;
   nativeToken: string;
@@ -241,7 +308,7 @@ export interface Chain {
   outsideVenues: number | null;
   routerFeeBps: number | null;
   gullyCorePoolFeeBps: number;
-  fillRouter: { address: Address | null; audited: false } | null;
+  fillRouter: { address: Address | null } | null;
   /** Set when the entry comes from the list built into the SDK because the API could not be reached. */
   fallback?: true;
 }
@@ -252,15 +319,24 @@ export interface Venue {
   /** Display only. Never used to pick a route. */
   label?: string;
   kind: string;
-  via: string;
-  contract: Address;
+  via: 'gully-core-pools' | 'fill-router' | 'solana-router' | (string & {});
+  /** EVM: the contract swaps go through. Solana: the venue's program id (base58). */
+  contract: string;
+  /** Solana: the venue's program ids. */
+  programs?: Record<string, string>;
+  /** Solana: used when the caller names no dexes. */
+  default?: boolean;
+  type?: string;
+  graduatesTo?: string;
   enabled: boolean;
   routerFeeBps: number | null;
 }
 
 export interface VenueList {
-  chainId: number;
-  routers: { gullyCorePools: Address | null; fillRouter: Address | null; fillRouterAudited: false };
+  chainId: number | SolanaChainId;
+  routers?: { gullyCorePools: Address | null; fillRouter: Address | null };
+  /** Solana: the router fee and whether it is collected. */
+  routerFee?: { bps: number; onGullyCorePools: number; collecting: boolean | null };
   routerFeeBps: number | null;
   venues: Venue[];
   notes: string[];

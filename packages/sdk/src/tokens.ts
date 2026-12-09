@@ -80,3 +80,16 @@ export function resolveToken(chainId: number, s: string, chains?: readonly Chain
   }
   return null;
 }
+
+/** A few Solana mints so a CLI or widget can start without a token list (decimals read from mainnet 2026-12-09). */
+export interface SolanaTokenInfo { mint: string; symbol: string; decimals: number }
+export const SOLANA_TOKENS: SolanaTokenInfo[] = [
+  { mint: 'So11111111111111111111111111111111111111112', symbol: 'SOL', decimals: 9 },
+  { mint: 'DpyVL7crxmDAgKuCZ6heGVkPzGAWyx7fkRDRrASadeep', symbol: 'DEEP', decimals: 6 },
+  { mint: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', symbol: 'USDC', decimals: 6 },
+];
+/** Resolve "SOL", "deep" or a known base58 mint on Solana. Unknown mints need their decimals from the caller. */
+export function resolveSolanaToken(s: string): SolanaTokenInfo | null {
+  const lower = s.toLowerCase();
+  return SOLANA_TOKENS.find((t) => t.symbol.toLowerCase() === lower || t.mint === s) ?? null;
+}

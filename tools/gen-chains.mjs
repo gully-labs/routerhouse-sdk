@@ -10,7 +10,9 @@ export const OUT = new URL('../packages/sdk/src/chains.generated.ts', import.met
 
 /** The parts of a chain that identify it (counts and fees change; these do not). */
 export function identity(chains) {
+  // EVM chains only: Solana (chainId "solana") has its own types and helpers (SOLANA, quote({ chainId: 'solana' }))
   return chains
+    .filter((c) => typeof c.chainId === 'number')
     .map((c) => ({ chainId: c.chainId, name: c.name, family: c.family, nativeToken: c.nativeToken }))
     .sort((a, b) => a.chainId - b.chainId);
 }

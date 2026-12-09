@@ -4,7 +4,7 @@
 // `gullycore router swap` from @gullylabs/core-cli).
 import { readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { RouterHouse, RouterHouseError, type Quote, resolveToken, tokensFor, chainName, parseUnits, formatUnits, bps, FALLBACK_CHAINS, DEFAULT_BASE_URL, type Address, type Hex, type ChainIdentity } from '@routerhouse/sdk';
+import { RouterHouse, RouterHouseError, type Quote, resolveSolanaToken, SOLANA_TOKENS, resolveToken, tokensFor, chainName, parseUnits, formatUnits, bps, FALLBACK_CHAINS, DEFAULT_BASE_URL, type Address, type Hex, type ChainIdentity } from '@routerhouse/sdk';
 import { styleFor, banner, header, hint, accent, muted, type Style } from './brand.js';
 import { configPath, readSettings, writeSettings, removeSettingsFile, resolveKey, scrub, type Settings } from './config.js';
 
@@ -45,6 +45,7 @@ const usage = () => `Usage: routerhouse <command> [options]   (short name: rh)
   chains                                       chains served, venues, router fee
   venues  --chain base                         venues on a chain and how each is reached
   quote   --chain base --in ETH --out USDC --amount 0.01 [--slippage auto|<bps>] [--venues A,B] [--exclude A,B]
+          --chain solana --in SOL --out DEEP --amount 0.01  (Solana: base58 mints; --venues takes names, e.g. DeepSwap)
   order   --chain base --in ETH --out USDC --amount 0.01 --taker 0x... --dry-run [--recipient 0x...]
   status  --chain base --tx 0x...
   init    [--chain base] [--base-url <url>]    save a default chain (and API URL) for this computer
@@ -165,19 +166,60 @@ export async function run(argv: string[], outOrEnv?: ((s: string) => void) | Run
   try { rh = re.client ?? new RouterHouse({ apiKey: key, baseUrl, fetch: re.fetch }); } catch (e) { out(`error: ${scrub((e as Error).message, key)}`); return 1; }
   const head = () => { if (!json && st.color) out(header(st)); };
   let chainsMemo: readonly ChainIdentity[] | null = null;
-  const chainList = async (): Promise<readonly ChainIdentity[]> => (chainsMemo ??= await rh.getChains());
+  // EVM chains for name lookups (Solana is chain "solana", handled on its own)
+  const evmOnly = (c: readonly { chainId: number | string; name: string; family: string; nativeToken: string }[]): ChainIdentity[] => c.filter((x): x is ChainIdentity => typeof x.chainId === 'number');
+  const chainList = async (): Promise<readonly ChainIdentity[]> => (chainsMemo ??= evmOnly(await rh.getChains()));
   const chainOfLive = async (v: string | true | undefined) => { s(v, 'chain'); return chainOf(v, await chainList()); };
   const chainKey = (id: number) => chainKeyIn(chainsMemo ?? FALLBACK_CHAINS)(id);
 
   try {
     if (cmd === 'chains') {
       const c = await rh.chains();
-      chainsMemo = c;
+      chainsMemo = evmOnly(c);
       if (json) return out(JSON.stringify(c, null, 2)), 0;
       head();
-      for (const x of c) out(`${x.name.padEnd(16)} ${String(x.chainId).padEnd(6)} ${x.status.padEnd(11)} venues ${String(x.venues ?? '-').padEnd(3)} router fee ${bps(x.routerFeeBps)} (0 on Gully Core pools)`);
+      for (const x of c) out(`${x.name.padEnd(16)} ${String(x.chainId).padEnd(6)} ${String(x.status ?? '-').padEnd(11)} venues ${String(x.venues ?? '-').padEnd(3)} router fee ${bps(x.routerFeeBps)} (0 on Gully Core pools)`);
       out(muted(st, 'Fees and the fill router: https://docs.routerhouse.xyz/fees/'));
       next('routerhouse venues --chain <name>');
+      return 0;
+    }
+    const isSolana = typeof f.chain === 'string' && f.chain.toLowerCase().trim() === 'solana';
+    if (cmd === 'venues' && isSolana) {
+      const v = await rh.venues('solana');
+      if (json) return out(JSON.stringify(v, null, 2)), 0;
+      head();
+      for (const x of v.venues) out(`${x.name.padEnd(24)} ${(x.type ?? x.kind).padEnd(32)} program ${x.contract}${x.enabled ? '' : muted(st, '  (off)')}`);
+      out(`router fee ${v.routerFee?.collecting ? bps(v.routerFee.bps) : 'not collected'} (0 on Gully Core pools)`);
+      next('routerhouse quote --chain solana --in SOL --out DEEP --amount 0.01');
+      return 0;
+    }
+    if ((cmd === 'quote' || cmd === 'order') && isSolana) {
+      const tok = (v: string | true | undefined, dec: string | true | undefined, name: string) => {
+        const x = s(v, name);
+        const t = resolveSolanaToken(x);
+        if (t) return t;
+        if (/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(x) && typeof dec === 'string' && /^\d+$/.test(dec)) return { mint: x, symbol: x.slice(0, 4) + '..', decimals: Number(dec) };
+        throw new Usage(`unknown token "${x}" on Solana (known: ${SOLANA_TOKENS.map((t) => t.symbol).join(', ')}): use its base58 mint with --${name}-decimals <n>`);
+      };
+      const tin = tok(f.in, f['in-decimals'], 'in');
+      const tout = tok(f.out, f['out-decimals'], 'out');
+      const amount = f.raw ? s(f.amount, 'amount') : parseUnits(s(f.amount, 'amount'), tin.decimals).toString();
+      const slip = typeof f.slippage === 'string' ? (f.slippage === 'auto' ? 'auto' : Number(f.slippage)) : undefined;
+      const base = { chainId: 'solana' as const, inputMint: tin.mint, outputMint: tout.mint, amount, slippageBps: slip as number | 'auto' | undefined,
+        dexes: typeof f.venues === 'string' ? f.venues.split(',') : undefined, excludeDexes: typeof f.exclude === 'string' ? f.exclude.split(',') : undefined };
+      if (cmd === 'order' && f['dry-run'] !== true) { out('error: routerhouse never signs. Use --dry-run to print the transaction, then sign it in your wallet.'); return 2; }
+      const q = cmd === 'quote' ? await rh.quote(base) : await rh.order({ ...base, taker: s(f.taker, 'taker') });
+      if (json) return out(JSON.stringify(q, null, 2)), 0;
+      head();
+      out(`${formatUnits(q.inAmount, tin.decimals)} ${tin.symbol} -> about ${accent(st, `${formatUnits(q.outAmount, tout.decimals)} ${tout.symbol}`, true)} on Solana`);
+      out(`at least ${formatUnits(q.otherAmountThreshold, tout.decimals)} ${tout.symbol} (price protection ${bps(q.slippageBps)})`);
+      const g = q.gullyFee;
+      out(`router fee ${!g || g.status === 'none' ? 'none (Gully Core pools)' : g.status === 'charged' ? `${bps(g.feeBps)} (${g.amount} ${g.paidAs === 'lamports' ? 'lamports' : 'in the token'})` : g.status === 'not_configured' ? 'not collected' : 'skipped'}`);
+      out(`route: ${q.routePlan.map((r) => r.swapInfo?.label ?? '?').join(' + ')}`);
+      if ('transaction' in q && q.transaction) out(`transaction (unsigned base64, sign in your Solana wallet):\n  ${q.transaction}`);
+      for (const n of q.notes ?? []) out(muted(st, n));
+      if (cmd === 'quote') next(`routerhouse order --chain solana --in ${f.in} --out ${f.out} --amount ${f.amount} --taker <your wallet> --dry-run`);
+      else next('sign it in your Solana wallet and send it');
       return 0;
     }
     if (cmd === 'venues') {

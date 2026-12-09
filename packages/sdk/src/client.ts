@@ -1,6 +1,6 @@
 import { RouterHouseError } from './errors.js';
 import { FALLBACK_CHAINS } from './chains.generated.js';
-import type { Chain, Order, OrderParams, Quote, QuoteParams, StockList, StockQuote, StockQuoteParams, RateLimitInfo, TxStatus, VenueList, Hex, Transaction, Address, ApprovalStep } from './types.js';
+import type { SolanaOrder, SolanaOrderParams, SolanaQuote, SolanaQuoteParams, Chain, Order, OrderParams, Quote, QuoteParams, StockList, StockQuote, StockQuoteParams, RateLimitInfo, TxStatus, VenueList, Hex, Transaction, Address, ApprovalStep } from './types.js';
 
 export const DEFAULT_BASE_URL = 'https://api.routerhouse.xyz';
 
@@ -38,6 +38,24 @@ function query(p: QuoteParams & Partial<OrderParams>): string {
   if (p.private) q.set('private', '1');
   return q.toString();
 }
+
+function solanaQuery(p: SolanaQuoteParams & Partial<SolanaOrderParams>): string {
+  const q = new URLSearchParams();
+  q.set('chainId', 'solana');
+  q.set('inputMint', p.inputMint);
+  q.set('outputMint', p.outputMint);
+  q.set('amount', typeof p.amount === 'bigint' ? p.amount.toString() : String(p.amount));
+  if (p.slippageBps !== undefined) q.set('slippageBps', String(p.slippageBps));
+  if (p.dexes?.length) q.set('dexes', p.dexes.join(','));
+  if (p.excludeDexes?.length) q.set('excludeDexes', p.excludeDexes.join(','));
+  if (p.platformFeeBps !== undefined) q.set('platformFeeBps', String(p.platformFeeBps));
+  if (p.feeAccount) q.set('feeAccount', p.feeAccount);
+  if (p.platformFeeMode) q.set('platformFeeMode', p.platformFeeMode);
+  if (p.taker) q.set('taker', p.taker);
+  if (p.private) q.set('private', '1');
+  return q.toString();
+}
+const isSolana = (p: { chainId: unknown }): p is SolanaQuoteParams => p.chainId === 'solana';
 
 const sleep = (ms: number, signal?: AbortSignal) => new Promise<void>((resolve, reject) => {
   if (signal?.aborted) return reject(signal.reason ?? new Error('aborted'));
@@ -104,13 +122,15 @@ export class RouterHouse {
   }
 
   /** Venues on one chain and how each is reached. */
-  venues(chainId: number, signal?: AbortSignal): Promise<VenueList> {
+  venues(chainId: number | 'solana', signal?: AbortSignal): Promise<VenueList> {
     return this.get(`/v1/chains/${encodeURIComponent(String(chainId))}/venues`, signal);
   }
 
   /** An exact-input quote with the venue comparison. No transaction. */
-  quote(params: QuoteParams, signal?: AbortSignal): Promise<Quote> {
-    return this.get(`/v1/quote?${query(params)}`, signal);
+  quote(params: SolanaQuoteParams, signal?: AbortSignal): Promise<SolanaQuote>;
+  quote(params: QuoteParams, signal?: AbortSignal): Promise<Quote>;
+  quote(params: QuoteParams | SolanaQuoteParams, signal?: AbortSignal): Promise<Quote | SolanaQuote> {
+    return this.get(`/v1/quote?${isSolana(params) ? solanaQuery(params) : query(params as QuoteParams)}`, signal);
   }
 
   /**
@@ -118,8 +138,10 @@ export class RouterHouse {
    * `approvals` holds the approval transactions and `transaction` is null: send them, then call order() again.
    * RouterHouse never signs anything.
    */
-  order(params: OrderParams, signal?: AbortSignal): Promise<Order> {
-    return this.get(`/v1/order?${query(params)}`, signal);
+  order(params: SolanaOrderParams, signal?: AbortSignal): Promise<SolanaOrder>;
+  order(params: OrderParams, signal?: AbortSignal): Promise<Order>;
+  order(params: OrderParams | SolanaOrderParams, signal?: AbortSignal): Promise<Order | SolanaOrder> {
+    return this.get(`/v1/order?${isSolana(params) ? solanaQuery(params as SolanaOrderParams) : query(params as OrderParams)}`, signal);
   }
 
   /** Tokenised stocks on a chain, with the issuer's rules. Quotes only: stock trading opens after audit and counsel. */
