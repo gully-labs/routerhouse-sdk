@@ -26,3 +26,16 @@ way. It renders on the server without errors (`@routerhouse/widget/react` in Nex
 CSP: `connect-src https://api.routerhouse.xyz`.
 Outside venues pass through the fill router contract (https://docs.routerhouse.xyz/fees/). Script bundle about 7 KB gzip. Colours are the RouterHouse
 kit tokens (a proposal until the brand kit is approved). MIT.
+
+## Themes (`@routerhouse/widget/theme`)
+
+```js
+import { PRESETS, checkTheme, themeStyle, snippet } from '@routerhouse/widget/theme';
+const theme = { ...PRESETS.midnight, accent: '#7C9BFF', radius: 16 };
+checkTheme(theme);            // [] or plain reasons (WCAG AA contrast, #RRGGBB colours, radius on the 4 px grid)
+el.setAttribute('style', themeStyle(theme));
+snippet(theme, { chain: 8453 }); // { html, react }: the code to paste
+```
+
+Presets: `dark`, `light` (the kit tokens), `midnight`, `mono`, `paper`, `lime`. A theme that would make text unreadable
+is refused, so a copied snippet is always readable. The dashboard's theme builder uses these same functions.
