@@ -31,8 +31,10 @@ function query(p: QuoteParams & Partial<OrderParams>): string {
   if (p.excludeVenues?.length) q.set('excludeVenues', p.excludeVenues.join(','));
   // Passed through on purpose: the API answers NOT_SUPPORTED_YET (422), so an integrator sees the refusal, never a
   // silently dropped fee.
-  if (p.platformFeeBps !== undefined) q.set('platformFeeBps', String(p.platformFeeBps));
-  if (p.feeRecipient) q.set('feeRecipient', p.feeRecipient);
+  const feeBps = p.integratorFeeBps ?? p.platformFeeBps;
+  const feeTo = p.integrator ?? p.feeRecipient;
+  if (feeBps !== undefined) q.set('integratorFeeBps', String(feeBps));
+  if (feeTo) q.set('integrator', feeTo);
   if (p.taker) q.set('taker', p.taker);
   if (p.recipient) q.set('recipient', p.recipient);
   if (p.private) q.set('private', '1');

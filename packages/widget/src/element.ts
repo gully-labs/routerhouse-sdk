@@ -62,7 +62,7 @@ export function discoverWallets(win: Window = window, waitMs = 300): Promise<Wal
 const Base: typeof HTMLElement = typeof HTMLElement !== 'undefined' ? HTMLElement : (class {} as unknown as typeof HTMLElement);
 
 export class RouterHouseSwapElement extends Base {
-  static observedAttributes = ['chain', 'sell', 'buy', 'amount', 'api-key', 'base-url', 'theme', 'accent'];
+  static observedAttributes = ['chain', 'sell', 'buy', 'amount', 'api-key', 'base-url', 'theme', 'accent', 'fee-bps', 'fee-recipient'];
   /** Extra tokens per chain id, merged with the defaults. */
   tokens: Record<number, TokenInfo[]> = {};
   private root: ShadowRoot;
@@ -159,6 +159,17 @@ export class RouterHouseSwapElement extends Base {
     this.updateButton();
   }
 
+  /**
+   * The embedding app's own fee (`fee-bps` 1..100 and `fee-recipient`), passed with every quote and order. The API
+   * opens it only on chains where RouterHouse FillRouter v2 is live; elsewhere the quote answers NOT_SUPPORTED_YET.
+   */
+  private appFee(): { integratorFeeBps?: number; integrator?: Address } {
+    const b = Number(this.getAttribute('fee-bps') ?? 0);
+    const to = this.getAttribute('fee-recipient') ?? '';
+    if (!Number.isInteger(b) || b < 1 || b > 100 || !/^0x[0-9a-fA-F]{40}$/.test(to)) return {};
+    return { integratorFeeBps: b, integrator: to as Address };
+  }
+
   private amountRaw(): bigint | null {
     const v = this.getAttribute('amount')?.trim();
     if (!v) return null;
@@ -177,7 +188,7 @@ export class RouterHouseSwapElement extends Base {
       const ac = new AbortController(); this.ac = ac;
       this.say('Finding a route…', 'muted');
       try {
-        const q = await this.client.quote({ chainId: this.chainId, inputToken: sell.address, outputToken: buy.address, amount: raw }, ac.signal);
+        const q = await this.client.quote({ chainId: this.chainId, inputToken: sell.address, outputToken: buy.address, amount: raw, ...this.appFee() }, ac.signal);
         if (ac.signal.aborted) return;
         this.quote = q; this.say('', '');
         this.showQuote();
@@ -203,6 +214,7 @@ export class RouterHouseSwapElement extends Base {
         row('Price protection', bps(q.slippageBps) + (q.slippageMode === 'auto' ? ' (auto)' : '')),
         row('Route', q.venues.find((v) => v.chosen)?.name ?? q.route.venue),
         row('Router fee', q.routerFee.bps === 0 ? 'none (Gully Core pools)' : bps(q.routerFee.bps)),
+        ...(q.platformFee.supported ? [row('App fee', bps(q.platformFee.bps))] : []),
       );
       // Shown before anything is signed: the fair-price verdict and the safety checks, in the API's own words.
       const fp = q.fairPrice;
@@ -238,7 +250,7 @@ export class RouterHouseSwapElement extends Base {
     const raw = this.amountRaw(); if (!raw) return;
     this.busy = true; this.updateButton();
     try {
-      const { hash } = await executeOrder(this.client, eip1193Sender(this.wallet.provider), { chainId: this.chainId, inputToken: sell.address, outputToken: buy.address, amount: raw, taker: this.account }, {
+      const { hash } = await executeOrder(this.client, eip1193Sender(this.wallet.provider), { chainId: this.chainId, inputToken: sell.address, outputToken: buy.address, amount: raw, taker: this.account, ...this.appFee() }, {
         onStep: (s) => this.say(s.kind === 'approval' ? 'Approve in your wallet (one time for this token)…' : 'Confirm the swap in your wallet…', 'muted'),
         onSent: (s) => { if (s.kind === 'approval') this.say('Approval sent; waiting for it…', 'muted'); },
       });

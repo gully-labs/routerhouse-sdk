@@ -147,8 +147,19 @@ test('price check: a minimum more than 5 % under a fresh quote is refused before
 });
 
 test('integrator fee is passed through so the API refusal is visible, never dropped', async () => {
-  const f = fake((u) => (u.searchParams.get('platformFeeBps') === '25' ? { status: 422, body: { error: { code: 'NOT_SUPPORTED_YET', message: 'Integrator fees are not supported yet.' } } } : { body: {} }));
+  const f = fake((u) => (u.searchParams.get('integratorFeeBps') === '25' ? { status: 422, body: { error: { code: 'NOT_SUPPORTED_YET', message: 'Integrator fees are not supported yet.' } } } : { body: {} }));
   await assert.rejects(new RouterHouse({ fetch: f.fetch }).quote({ chainId: 8453, inputToken: NATIVE, outputToken: USDC, amount: '1', platformFeeBps: 25 }), (e) => e.code === 'NOT_SUPPORTED_YET' && e.status === 422 && !e.retryable);
+});
+
+test('integrator fee: integratorFeeBps + integrator are sent (old names still work)', async () => {
+  const seen = [];
+  const f = fake((u) => { seen.push([u.searchParams.get('integratorFeeBps'), u.searchParams.get('integrator')]); return { body: {} }; });
+  const c = new RouterHouse({ fetch: f.fetch });
+  const APP = '0x00000000000000000000000000000000000a0a0a';
+  await c.quote({ chainId: 8453, inputToken: NATIVE, outputToken: USDC, amount: '1', integratorFeeBps: 30, integrator: APP }).catch(() => {});
+  await c.quote({ chainId: 8453, inputToken: NATIVE, outputToken: USDC, amount: '1', platformFeeBps: 20, feeRecipient: APP }).catch(() => {});
+  assert.deepEqual(seen[0], ['30', APP]);
+  assert.deepEqual(seen[1], ['20', APP]);
 });
 
 test('retries: 429 waits for Retry-After then succeeds; caller abort stops; retries: 0 does not retry', async () => {
