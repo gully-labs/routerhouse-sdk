@@ -5,7 +5,6 @@ npm create routerhouse@latest my-app                          # Node script that
 npm create routerhouse@latest my-app -- --template web        # a page with the <routerhouse-swap> widget
 npm create routerhouse@latest my-app -- --template backend    # quote, order for your user's wallet, webhooks
 npm create routerhouse@latest my-app -- --template nextjs     # Next.js: widget + server quote route + webhook route
-npm create routerhouse@latest my-app -- --template telegram   # a Telegram bot that quotes
 npm create routerhouse@latest my-app -- --template python     # or go: quote + webhook check
 ```
 

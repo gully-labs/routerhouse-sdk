@@ -11,8 +11,8 @@ const ROOT = new URL('../', import.meta.url);
 const PKGS = [
   { dir: 'packages/sdk', attw: true },
   { dir: 'packages/react', attw: true },
-  // ./script is the IIFE file for <script> tags (unpkg/jsdelivr), not a module to import: attw skips it.
-  { dir: 'packages/widget', attw: true, attwArgs: ['--exclude-entrypoints', './script'] },
+  // ./script and ./kit-script are IIFE files for <script> tags (unpkg/jsdelivr), not modules to import: attw skips them.
+  { dir: 'packages/widget', attw: true, attwArgs: ['--exclude-entrypoints', './script', './kit-script'] },
   { dir: 'packages/react-native', attw: true },
   { dir: 'packages/cli', attw: false },
   { dir: 'packages/create-routerhouse', attw: false },

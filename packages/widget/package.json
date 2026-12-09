@@ -1,7 +1,7 @@
 {
   "name": "@routerhouse/widget",
   "version": "0.1.0",
-  "description": "RouterHouse by Gully Core swap widget: one script tag (<routerhouse-swap>) or a React component. Never signs for the user.",
+  "description": "RouterHouse by Gully Core swap widget and Kit parts (token picker, chain picker, route viewer, order status, fee preview): script tags or React components. Never signs for the user.",
   "keywords": [
     "routerhouse",
     "gully-core",
@@ -25,7 +25,10 @@
   "sideEffects": [
     "./dist/index.js",
     "./dist/index.cjs",
-    "./dist/routerhouse-widget.js"
+    "./dist/routerhouse-widget.js",
+    "./dist/kit.js",
+    "./dist/kit.cjs",
+    "./dist/routerhouse-kit.js"
   ],
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
@@ -51,7 +54,48 @@
         "default": "./dist/react.cjs"
       }
     },
+    "./theme": {
+      "import": {
+        "types": "./dist/theme.d.ts",
+        "default": "./dist/theme.js"
+      },
+      "require": {
+        "types": "./dist/theme.d.cts",
+        "default": "./dist/theme.cjs"
+      }
+    },
+    "./kit": {
+      "import": {
+        "types": "./dist/kit.d.ts",
+        "default": "./dist/kit.js"
+      },
+      "require": {
+        "types": "./dist/kit.d.cts",
+        "default": "./dist/kit.cjs"
+      }
+    },
+    "./kit/react": {
+      "import": {
+        "types": "./dist/kit-react.d.ts",
+        "default": "./dist/kit-react.js"
+      },
+      "require": {
+        "types": "./dist/kit-react.d.cts",
+        "default": "./dist/kit-react.cjs"
+      }
+    },
+    "./token-icons": {
+      "import": {
+        "types": "./dist/token-icons.d.ts",
+        "default": "./dist/token-icons.js"
+      },
+      "require": {
+        "types": "./dist/token-icons.d.cts",
+        "default": "./dist/token-icons.cjs"
+      }
+    },
     "./script": "./dist/routerhouse-widget.js",
+    "./kit-script": "./dist/routerhouse-kit.js",
     "./package.json": "./package.json"
   },
   "unpkg": "./dist/routerhouse-widget.js",
@@ -63,7 +107,7 @@
     "LICENSE"
   ],
   "scripts": {
-    "build": "tsup --format esm,cjs --dts --clean --target es2020 --no-splitting src/index.ts src/react.ts && esbuild src/index.ts --bundle --format=iife --minify --target=es2020 --legal-comments=inline --outfile=dist/routerhouse-widget.js",
+    "build": "tsup --format esm,cjs --dts --clean --target es2020 --no-splitting src/index.ts src/react.ts src/theme.ts src/kit.ts src/kit-react.ts src/token-icons.ts && esbuild src/index.ts --bundle --format=iife --minify --target=es2020 --legal-comments=inline --outfile=dist/routerhouse-widget.js && esbuild src/kit.ts --bundle --format=iife --minify --target=es2020 --legal-comments=inline --outfile=dist/routerhouse-kit.js",
     "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
