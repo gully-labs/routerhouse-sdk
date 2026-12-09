@@ -91,7 +91,7 @@ export interface SolanaQuote {
   otherAmountThreshold: string;
   slippageBps: number;
   priceImpactPct?: string;
-  routePlan: Array<{ swapInfo?: { label?: string; ammKey?: string; [k: string]: unknown }; percent?: number; [k: string]: unknown }>;
+  routePlan: Array<{ venue?: string; marketKey?: string; inAmount?: string; outAmount?: string; swapInfo?: { label?: string; ammKey?: string; [k: string]: unknown }; [k: string]: unknown }>;
   /** The router fee (0.15 % on legs outside Gully Core pools). */
   gullyFee: SolanaFee | null;
   platformFee: SolanaFee | null;
