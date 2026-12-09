@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `@routerhouse/widget/kit`: `<routerhouse-token-picker>`, `<routerhouse-chain-picker>`, `<routerhouse-route>`, `<routerhouse-order-status>`, `<routerhouse-fee>` + React wrappers (`/kit/react`) and the script `routerhouse-kit.js`.
+- `@routerhouse/widget/token-icons`: the one logo lookup every Kit part uses (`configureIcons`, glyph fallback).
 - `@routerhouse/widget/theme`: presets, `checkTheme` (WCAG AA), `themeStyle`, `snippet` (HTML + React).
 
 ## 0.1.0 (unreleased)
