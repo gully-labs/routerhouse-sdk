@@ -1,5 +1,9 @@
 # Changelog: @routerhouse/widget
 
+## Unreleased
+
+- `@routerhouse/widget/theme`: presets, `checkTheme` (WCAG AA), `themeStyle`, `snippet` (HTML + React).
+
 ## 0.1.0 (unreleased)
 
 First release. See the package README and https://docs.routerhouse.xyz.

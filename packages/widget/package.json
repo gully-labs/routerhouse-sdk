@@ -51,6 +51,16 @@
         "default": "./dist/react.cjs"
       }
     },
+    "./theme": {
+      "import": {
+        "types": "./dist/theme.d.ts",
+        "default": "./dist/theme.js"
+      },
+      "require": {
+        "types": "./dist/theme.d.cts",
+        "default": "./dist/theme.cjs"
+      }
+    },
     "./script": "./dist/routerhouse-widget.js",
     "./package.json": "./package.json"
   },
@@ -63,7 +73,7 @@
     "LICENSE"
   ],
   "scripts": {
-    "build": "tsup --format esm,cjs --dts --clean --target es2020 --no-splitting src/index.ts src/react.ts && esbuild src/index.ts --bundle --format=iife --minify --target=es2020 --legal-comments=inline --outfile=dist/routerhouse-widget.js",
+    "build": "tsup --format esm,cjs --dts --clean --target es2020 --no-splitting src/index.ts src/react.ts src/theme.ts && esbuild src/index.ts --bundle --format=iife --minify --target=es2020 --legal-comments=inline --outfile=dist/routerhouse-widget.js",
     "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
