@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Swap with RouterHouse</title>
+  <!-- RouterHouse swap widget: one script, one element. Get the file once (see README):
+       curl -fsSLO https://app.routerhouse.xyz/vendor/routerhouse-widget/routerhouse-widget-0.1.0.js
+       When @routerhouse/widget is on npm you may load it from your bundler or a CDN instead. -->
+  <script src="./routerhouse-widget-0.1.0.js" defer></script>
+  <style>body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0b0b0c; font-family: system-ui, sans-serif; }</style>
+</head>
+<body>
+  <!-- chain: 8453 Base, 56 BNB Chain, 4663 Robinhood Chain, 99901 Kinetiq Elysium. The visitor's own wallet signs. -->
+  <routerhouse-swap chain="8453" sell="ETH" buy="USDC" theme="dark"></routerhouse-swap>
+  <script type="module">
+    // Optional: react to what happens in the widget (show a receipt, call your backend, ...).
+    document.addEventListener('routerhouse:sent', (e) => console.log('sent', e.detail.hash));
+    document.addEventListener('routerhouse:error', (e) => console.warn('widget', e.detail));
+  </script>
+</body>
+</html>
