@@ -2,7 +2,7 @@
 // transaction to the user's wallet (WalletConnect, a wallet SDK, the Gully Wallet), and the wallet asks the user.
 import { useEffect, useMemo, useState } from 'react';
 import { Modal, Pressable, Text, TextInput, View, ActivityIndicator } from 'react-native';
-import { RouterHouse, executeOrder, tokensFor, chainName, FALLBACK_CHAINS, type ChainIdentity, type Address, type Quote, type TokenInfo, type TransactionSender, type Hex } from '@routerhouse/sdk';
+import { RouterHouse, executeOrder, isEvmChain, tokensFor, chainName, FALLBACK_CHAINS, type ChainIdentity, type Address, type Quote, type TokenInfo, type TransactionSender, type Hex } from '@routerhouse/sdk';
 import { amountRaw, factsOf, THEMES } from './model.js';
 
 export interface SwapSheetProps {
@@ -23,7 +23,7 @@ export function SwapSheet(p: SwapSheetProps) {
   const client = useMemo(() => p.client ?? new RouterHouse(), [p.client]);
   // The chain list comes from the API (/v1/chains), so a chain RouterHouse adds works without an app update.
   const [chains, setChains] = useState<readonly ChainIdentity[]>(FALLBACK_CHAINS);
-  useEffect(() => { let on = true; client.getChains().then((c) => { if (on) setChains(c); }).catch(() => {}); return () => { on = false; }; }, [client]);
+  useEffect(() => { let on = true; client.getChains().then((c) => { if (on) setChains(c.filter(isEvmChain)); }).catch(() => {}); return () => { on = false; }; }, [client]);
   const list = tokensFor(p.chainId, chains);
   const sell = p.sell ?? list[0];
   const buy = p.buy ?? list[1];

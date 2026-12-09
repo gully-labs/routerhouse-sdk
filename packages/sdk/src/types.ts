@@ -44,6 +44,8 @@ export interface OrderParams extends QuoteParams {
   taker: Address;
   /** Who receives the output (default: the taker). */
   recipient?: Address;
+  /** The taker is a smart account that confirms several calls at once (EIP-5792): approvals and the swap come back together. */
+  batch?: boolean;
 }
 
 /** chain "solana": base58 mints, answered by the RouterHouse Solana router. */
@@ -163,7 +165,9 @@ export interface ReferenceSide {
 
 export interface FairPrice {
   verdict: 'ok' | 'warn' | 'refuse' | 'none';
-  code: 'within-band' | 'gap-warn' | 'gap-refuse' | 'reference-mismatch' | 'no-reference' | 'no-effective-price' | (string & {});
+  /** Only with code reference-stale: the feed that has no fresh round. */
+  stale?: { feed: string; pair: string; reason: 'stale' | 'paused' | 'missing' | 'unreachable'; updatedAt: number | null; ageSec: number | null };
+  code: 'within-band' | 'reference-stale' | 'gap-warn' | 'gap-refuse' | 'reference-mismatch' | 'no-reference' | 'no-effective-price' | (string & {});
   /** > 0: the route gives you less than the reference (fees and price impact included); < 0: more. */
   deviationBps: number | null;
   thresholds?: { warnBps: number; refuseBps: number; sanityBps: number };
@@ -188,6 +192,8 @@ export interface Safety {
   summary: 'risk' | 'caution' | 'no-red-flags' | 'reference-token' | 'not-checked';
   summaryText: string;
   risks: SafetyRisk[];
+  /** Checks that applied to this trade but did not run for this quote (timed out, could not be simulated, router busy). */
+  notChecked?: { check: 'transfer-out' | 'sell-back' | 'transfer-in' | 'liquidity'; text: string }[];
   outputToken: SafetyTokenFacts & {
     sellBack: { status: 'ok' | 'high-loss' | 'no-route' | 'not-checked' | 'skipped' | (string & {}); roundTripLossBps: number | null; text: string; [k: string]: unknown } | null;
     liquidity: { pool: Address; usd: number | null; thin: boolean | null; text: string; [k: string]: unknown } | null;
@@ -294,6 +300,10 @@ export interface Order extends Quote {
   transaction: Transaction | null;
   simulated: boolean;
   next: string;
+  /** Your order id (with an API key): webhooks and orderState() use it. */
+  orderId?: string;
+  /** With batch=true: the calls to send as one atomic wallet batch. */
+  batch?: { calls: { to: Address; data: Hex; value: string }[] } | null;
 }
 
 export interface Chain {
@@ -340,6 +350,8 @@ export interface VenueList {
   routerFeeBps: number | null;
   venues: Venue[];
   notes: string[];
+  /** SHA-256 of the venue registry bundle the list was read from. */
+  registrySha256?: string;
 }
 
 export interface TxStatus {
@@ -355,10 +367,80 @@ export interface TxStatus {
   gasUsed?: string;
   effectiveGasPriceWei?: string | null;
   explorerUrl: string | null;
+  /** Only with ?orderId= and your key. */
+  order?: OrderState | null;
+}
+
+/** An order RouterHouse watches for you (with an API key). */
+export interface OrderState {
+  orderId: string;
+  chainId: number;
+  state: 'open' | 'filled' | 'failed' | 'expired';
+  inputToken: Address;
+  outputToken: Address;
+  amountIn: string;
+  minOutAmount: string;
+  /** What the recipient got; null when not readable. */
+  outAmount: string | null;
+  taker: Address;
+  recipient: Address;
+  router: Address;
+  via: string | null;
+  tx: Hex | null;
+  blockNumber: number | null;
+  /** ms since 1970 */
+  deadline: number;
+  createdAt: string;
+  closedAt: string | null;
+}
+
+export type WebhookEventType = 'order.filled' | 'order.failed' | 'order.expired';
+export interface WebhookEndpoint {
+  id: string;
+  url: string;
+  events: WebhookEventType[];
+  description: string | null;
+  active: boolean;
+  secretHint: string;
+  createdAt: string;
+}
+export interface WebhookEndpointWithSecret extends WebhookEndpoint {
+  /** whsec_... shown once: store it in your server's secrets. */
+  secret: string;
+  secretNote?: string;
+}
+export interface WebhookDelivery {
+  id: string;
+  eventId: string;
+  endpointId: string;
+  type: string | null;
+  orderId: string | null;
+  state: 'pending' | 'sending' | 'delivered' | 'failed' | 'cancelled';
+  attempts: number;
+  nextAttemptAt: string | null;
+  lastStatus: number | null;
+  lastError: string | null;
+  lastAttemptAt: string | null;
+  lastMs: number | null;
+  createdAt: string;
+}
+/** The JSON body RouterHouse POSTs to your endpoint. The same id on every retry and resend. */
+export interface WebhookEvent {
+  id: string;
+  type: WebhookEventType | 'webhook.test';
+  createdAt: string;
+  data: OrderState & { reason?: 'reverted' | 'deadline-passed' | null; explorerUrl?: string | null };
 }
 
 export interface RateLimitInfo {
   limit: number | null;
   remaining: number | null;
   tier: string | null;
+}
+
+/** An EVM chain from /v1/chains (numeric chain id). */
+export type EvmChain = Chain & { chainId: number };
+/** True for EVM chains; false for Solana. Use it before code that needs a numeric chain id. */
+export function isEvmChain<T extends { chainId: number | string }>(c: T): c is T & { chainId: number } {
+  return typeof c.chainId === 'number';
 }

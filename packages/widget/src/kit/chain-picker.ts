@@ -1,7 +1,7 @@
 // <routerhouse-chain-picker>: the chains RouterHouse serves, read from GET /v1/chains (the SDK's built-in list when the
 // API cannot be reached). Test networks are never listed. A chain the API lists but does not serve shows
 // "Swaps open soon" and cannot be picked. Fires `routerhouse:chain-select` with { chainId, name }.
-import { RouterHouse, type Chain } from '@routerhouse/sdk';
+import { RouterHouse, isEvmChain, type Chain } from '@routerhouse/sdk';
 import { Base, el, emit, logo, paint } from './dom.js';
 import { chainRows, type ChainRow } from './logic.js';
 import { chainIconUrl } from '../token-icons.js';
@@ -43,7 +43,7 @@ export class RouterHouseChainPickerElement extends Base {
     const c = this.client ?? new RouterHouse({ apiKey: this.getAttribute('api-key') ?? undefined, baseUrl: this.getAttribute('base-url') ?? undefined });
     c.getChains({ signal: ac.signal }).then((list: Chain[]) => {
       if (ac.signal.aborted) return;
-      this.rows = chainRows(list.filter((x) => x.family === 'evm'));
+      this.rows = chainRows(list.filter(isEvmChain).filter((x) => x.family === 'evm'));
       this.renderList();
       emit(this, 'routerhouse:chains', { chains: this.rows });
     }).catch(() => { /* aborted */ });
