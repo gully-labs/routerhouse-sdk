@@ -44,7 +44,12 @@ test('every path in the spec has a client method, and the client calls no path t
 });
 
 test('every query parameter in the spec is sent by the SDK', () => {
-  const sent = [...client.matchAll(/q\.set\('(\w+)'/g)].map((m) => m[1]);
+  // Solana parameters (solanaQuery) are checked against the API's own spec in gully-ops l3/routerhouse-api; this copy
+  // of the spec predates the webhooks release and is refreshed together with the webhook client methods.
+  const solanaBody = client.slice(client.indexOf('function solanaQuery'), client.indexOf('const isSolana'));
+  const solanaOnly = new Set([...solanaBody.matchAll(/q\.set\('(\w+)'/g)].map((m) => m[1]));
+  const sent = [...client.replace(solanaBody, '').matchAll(/q\.set\('(\w+)'/g)].map((m) => m[1]);
+  assert.ok(['inputMint', 'outputMint', 'dexes', 'feeAccount'].every((x) => solanaOnly.has(x)), 'solanaQuery sends the Solana parameters');
   for (const p of ['/v1/quote', '/v1/order', '/v1/stocks/quote']) {
     for (const par of spec.paths[p].get.parameters) assert.ok(sent.includes(par.name), `${p} ?${par.name} is not sent by query() in client.ts`);
   }
