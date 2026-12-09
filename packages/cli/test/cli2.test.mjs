@@ -128,7 +128,7 @@ test('quote --chain solana: base58 mints, SOL amount in lamports, router fee lin
   const seen = [];
   const rh = new RouterHouse({ fetch: async (url) => {
     seen.push(String(url));
-    return new Response(JSON.stringify({ chain: 'solana', inputMint: 'So11111111111111111111111111111111111111112', outputMint: 'DpyVL7crxmDAgKuCZ6heGVkPzGAWyx7fkRDRrASadeep', inAmount: '10000000', outAmount: '695592572', otherAmountThreshold: '688636646', slippageBps: 100, routePlan: [{ swapInfo: { label: 'DeepSwap' } }], gullyFee: { amount: '15000', feeBps: 15, mode: 'inputMint', mint: 'So11111111111111111111111111111111111111112', status: 'charged', paidAs: 'lamports' }, platformFee: null, notes: [] }), { status: 200 });
+    return new Response(JSON.stringify({ chain: 'solana', inputMint: 'So11111111111111111111111111111111111111112', outputMint: 'DpyVL7crxmDAgKuCZ6heGVkPzGAWyx7fkRDRrASadeep', inAmount: '10000000', outAmount: '695592572', otherAmountThreshold: '688636646', slippageBps: 100, routePlan: [{ venue: 'DeepSwap', marketKey: 'F3fSrURu58o7n5iNqGRyPgzZPo5VfMtVrWggMD2TeFdp' }], gullyFee: { amount: '15000', feeBps: 15, mode: 'inputMint', mint: 'So11111111111111111111111111111111111111112', status: 'charged', paidAs: 'lamports' }, platformFee: null, notes: [] }), { status: 200 });
   } });
   const a = capture();
   assert.equal(await run(['quote', '--chain', 'solana', '--in', 'SOL', '--out', 'DEEP', '--amount', '0.01'], { out: a.out, env: { ROUTERHOUSE_CONFIG: cfg() }, isTTY: false, client: rh }), 0);

@@ -215,7 +215,7 @@ export async function run(argv: string[], outOrEnv?: ((s: string) => void) | Run
       out(`at least ${formatUnits(q.otherAmountThreshold, tout.decimals)} ${tout.symbol} (price protection ${bps(q.slippageBps)})`);
       const g = q.gullyFee;
       out(`router fee ${!g || g.status === 'none' ? 'none (Gully Core pools)' : g.status === 'charged' ? `${bps(g.feeBps)} (${g.amount} ${g.paidAs === 'lamports' ? 'lamports' : 'in the token'})` : g.status === 'not_configured' ? 'not collected' : 'skipped'}`);
-      out(`route: ${q.routePlan.map((r) => r.swapInfo?.label ?? '?').join(' + ')}`);
+      out(`route: ${q.routePlan.map((r) => r.venue ?? r.swapInfo?.label ?? '?').join(' + ')}`);
       if ('transaction' in q && q.transaction) out(`transaction (unsigned base64, sign in your Solana wallet):\n  ${q.transaction}`);
       for (const n of q.notes ?? []) out(muted(st, n));
       if (cmd === 'quote') next(`routerhouse order --chain solana --in ${f.in} --out ${f.out} --amount ${f.amount} --taker <your wallet> --dry-run`);
