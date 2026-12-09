@@ -269,3 +269,26 @@ test('an API key is never sent over plain http (a local mock is fine)', () => {
   assert.ok(new RouterHouse({ apiKey: 'k_test_123456', baseUrl: 'http://127.0.0.1:8787', fetch: async () => new Response('{}') }));
   assert.ok(new RouterHouse({ baseUrl: 'http://api.example.com', fetch: async () => new Response('{}') }), 'no key: nothing to protect');
 });
+
+test('Solana: quote/order with chainId "solana" send base58 mints, dexes, taker; venues("solana")', async () => {
+  const { SOLANA, SOL_MINT, resolveSolanaToken } = await import('../dist/index.js');
+  const DEEP = 'DpyVL7crxmDAgKuCZ6heGVkPzGAWyx7fkRDRrASadeep';
+  const f = fake((u) => ({ body: u.pathname.endsWith('/venues') ? { chainId: 'solana', venues: [{ id: 'DEEPSWAP', contract: 'HCrCy6bzHhZ1b6bXwQAucEFkKXyzYMh3hgAR8UPrYSEP', enabled: true }] } : { chain: 'solana', outAmount: '7', routePlan: [] } }));
+  const rh = new RouterHouse({ fetch: f.fetch });
+  const q = await rh.quote({ chainId: SOLANA, inputMint: SOL_MINT, outputMint: DEEP, amount: 10_000_000n, dexes: ['DeepSwap', 'DEEP Curve'] });
+  assert.equal(q.chain, 'solana');
+  let u = new URL(f.calls[0].url);
+  assert.equal(u.searchParams.get('chainId'), 'solana');
+  assert.equal(u.searchParams.get('inputMint'), SOL_MINT);
+  assert.equal(u.searchParams.get('dexes'), 'DeepSwap,DEEP Curve');
+  assert.equal(u.searchParams.get('inputToken'), null);
+  await rh.order({ chainId: 'solana', inputMint: SOL_MINT, outputMint: DEEP, amount: '10000000', taker: 'BXcKbgkXR3KmWW1xqfY3aRXwMHuGVvVK7AEJe3QcFxjM' });
+  u = new URL(f.calls[1].url);
+  assert.equal(u.pathname, '/v1/order');
+  assert.equal(u.searchParams.get('taker'), 'BXcKbgkXR3KmWW1xqfY3aRXwMHuGVvVK7AEJe3QcFxjM');
+  const v = await rh.venues('solana');
+  assert.equal(new URL(f.calls[2].url).pathname, '/v1/chains/solana/venues');
+  assert.equal(v.venues[0].id, 'DEEPSWAP');
+  assert.equal(resolveSolanaToken('deep').decimals, 6);
+  assert.ok(FALLBACK_CHAINS.every((c) => typeof c.chainId === 'number'));
+});

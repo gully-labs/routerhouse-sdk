@@ -123,3 +123,22 @@ test('isMainModule matches bin names', () => {
   assert.equal(isMainModule('/x/.bin/rh', 'file:///nowhere/cli.js'), true);
   assert.equal(isMainModule('/x/other.js', 'file:///nowhere/cli.js'), false);
 });
+
+test('quote --chain solana: base58 mints, SOL amount in lamports, router fee line, no EVM chain lookup', async () => {
+  const seen = [];
+  const rh = new RouterHouse({ fetch: async (url) => {
+    seen.push(String(url));
+    return new Response(JSON.stringify({ chain: 'solana', inputMint: 'So11111111111111111111111111111111111111112', outputMint: 'DpyVL7crxmDAgKuCZ6heGVkPzGAWyx7fkRDRrASadeep', inAmount: '10000000', outAmount: '695592572', otherAmountThreshold: '688636646', slippageBps: 100, routePlan: [{ swapInfo: { label: 'DeepSwap' } }], gullyFee: { amount: '15000', feeBps: 15, mode: 'inputMint', mint: 'So11111111111111111111111111111111111111112', status: 'charged', paidAs: 'lamports' }, platformFee: null, notes: [] }), { status: 200 });
+  } });
+  const a = capture();
+  assert.equal(await run(['quote', '--chain', 'solana', '--in', 'SOL', '--out', 'DEEP', '--amount', '0.01'], { out: a.out, env: { ROUTERHOUSE_CONFIG: cfg() }, isTTY: false, client: rh }), 0);
+  assert.equal(seen.length, 1);
+  const u = new URL(seen[0]);
+  assert.equal(u.searchParams.get('chainId'), 'solana');
+  assert.equal(u.searchParams.get('amount'), '10000000');
+  assert.match(a.text(), /0\.01 SOL -> about 695\.592572 DEEP on Solana/);
+  assert.match(a.text(), /router fee 0\.15% \(15000 lamports\)/);
+  assert.match(a.text(), /route: DeepSwap/);
+  const b = capture();
+  assert.equal(await run(['quote', '--chain', 'solana', '--in', 'SOL', '--out', 'NOPE', '--amount', '1'], { out: b.out, env: { ROUTERHOUSE_CONFIG: cfg() }, isTTY: false, client: rh }), 2);
+});
