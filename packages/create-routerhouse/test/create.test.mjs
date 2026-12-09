@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, existsSync, writeFileSync, mkdirSync, symlin
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { create, parse, RANGES, FALLBACK_CHAINS, findChain, loadChains } from '../bin/create.mjs';
+import { create, parse, RANGES, FALLBACK_CHAINS, findChain, loadChains, PUBLISHED, TEMPLATES, FOLDER_TEMPLATES, WIDGET_FILE } from '../bin/create.mjs';
 
 const tmp = () => mkdtempSync(join(tmpdir(), 'crh-'));
 const ver = (p) => JSON.parse(readFileSync(new URL(`../../${p}/package.json`, import.meta.url), 'utf8')).version;
@@ -20,7 +20,8 @@ test('node template', () => {
   const r = create(parse(['My App']), d);
   assert.equal(r.name, 'my-app');
   const pkg = JSON.parse(readFileSync(join(r.dir, 'package.json'), 'utf8'));
-  assert.equal(pkg.dependencies['@routerhouse/sdk'], RANGES.sdk);
+  if (PUBLISHED.sdk) assert.equal(pkg.dependencies['@routerhouse/sdk'], RANGES.sdk);
+  else assert.equal(pkg.dependencies, undefined, 'only published packages: no @routerhouse dependency before the SDK is on npm');
   assert.match(readFileSync(join(r.dir, 'quote.mjs'), 'utf8'), /process\.env\.CHAIN \?\? 8453/);
   assert.ok(existsSync(join(r.dir, '.env.example')));
   assert.match(readFileSync(join(r.dir, '.gitignore'), 'utf8'), /\.env/);
@@ -30,7 +31,8 @@ test('web template on elysium', () => {
   const r = create(parse(['w', '--template', 'web', '--chain', 'elysium']), tmp());
   const html = readFileSync(join(r.dir, 'index.html'), 'utf8');
   assert.match(html, /chain="99901"/);
-  assert.match(html, /@routerhouse\/widget@0\.1\//);
+  if (PUBLISHED.widget) assert.match(html, /@routerhouse\/widget@0\.1\//);
+  else { assert.ok(html.includes(`src="./${WIDGET_FILE}"`), 'the widget file copied from app.routerhouse.xyz'); assert.ok(existsSync(join(r.dir, 'get-widget.mjs'))); }
 });
 
 test('refuses a non-empty folder, unknown template and chain', () => {
@@ -71,4 +73,23 @@ test('a chain only the live API serves is accepted without a code change', async
   assert.equal(r.chain.chainId, 42161);
   const off = await loadChains(async () => { throw new TypeError('offline'); });
   assert.deepEqual(off, FALLBACK_CHAINS);
+});
+
+test('folder templates: copies of the examples, named, with .gitignore restored, no test files', () => {
+  for (const t of FOLDER_TEMPLATES) {
+    const r = create(parse([`f-${t}`, '--template', t]), tmp());
+    assert.ok(r.files.length >= 3, t);
+    assert.ok(!r.files.some((f) => /test|fixtures/.test(f)), `${t}: no test files`);
+    assert.ok(r.files.includes('.gitignore') && !r.files.includes('_gitignore'), `${t}: .gitignore`);
+    if (existsSync(join(r.dir, 'package.json'))) {
+      const pkg = JSON.parse(readFileSync(join(r.dir, 'package.json'), 'utf8'));
+      assert.equal(pkg.name, `f-${t}`);
+      for (const dep of Object.keys({ ...pkg.dependencies, ...pkg.devDependencies })) assert.ok(!dep.startsWith('@routerhouse/') || PUBLISHED.sdk, `${t}: ${dep} is not on npm yet`);
+    }
+  }
+  assert.deepEqual(TEMPLATES.slice(0, 2), ['node', 'web']);
+});
+
+test('templates are equal to the examples (tools/sync-templates.mjs --check)', () => {
+  execFileSync(process.execPath, [new URL('../../../tools/sync-templates.mjs', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'), '--check'], { stdio: 'pipe' });
 });

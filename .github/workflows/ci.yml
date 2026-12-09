@@ -24,6 +24,12 @@ jobs:
           node packages/cli/dist/cli.js --help | grep -q 'RouterHouse'
           NO_COLOR=1 node packages/cli/dist/cli.js --version
           cd "$RUNNER_TEMP" && node "$GITHUB_WORKSPACE/packages/create-routerhouse/bin/create.mjs" smoke-app && test -f smoke-app/quote.mjs
+  examples:
+    # every example: offline tests (webhook signature vector, parsers) + one live quote each, and the Next.js build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: LIVE=1 NEXT=1 bash tools/examples-check.sh
   live:
     # The repo against the live API: openapi.json and the generated chain list must match what the API serves.
     runs-on: ubuntu-latest

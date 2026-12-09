@@ -4,6 +4,9 @@
 
 First release. See the package README and https://docs.routerhouse.xyz.
 
+- Templates: node, web, backend (quote, order, webhooks), nextjs, python, go. New projects install only
+  published packages (`PUBLISHED` in bin/create.mjs; the widget file is copied from app.routerhouse.xyz until it is on npm).
+
 - Talks to the RouterHouse Order API v1 (https://api.routerhouse.xyz/openapi.json).
 - The chain list comes from the API at runtime (`GET /v1/chains`); a built-in list is used only when the API cannot be reached.
 - Never signs: every transaction goes to the user's own wallet.
