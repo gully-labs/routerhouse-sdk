@@ -1,7 +1,11 @@
+import { webcrypto } from 'node:crypto';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { RouterHouse, DEFAULT_BASE_URL } from '@routerhouse/sdk';
 import { TOOLS, ToolError, type Ctx, type Tool } from './tools.js';
+
+// Node 18 has no global crypto; the MCP SDK's transports use it.
+if (!(globalThis as { crypto?: unknown }).crypto) (globalThis as { crypto?: unknown }).crypto = webcrypto;
 
 export const VERSION = '0.1.0';
 export const NAME = 'RouterHouse';
