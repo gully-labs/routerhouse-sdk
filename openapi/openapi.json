@@ -3070,6 +3070,19 @@
             },
             "description": "Every route the router scored for this request, best net output first. Always present."
           },
+          "ranking": {
+            "type": "object",
+            "description": "What the chosen route is ranked on. A venue can list a higher outAmount than the chosen route and still be worse on netOutAmount (its network fee is higher).",
+            "properties": {
+              "basis": {
+                "type": "string",
+                "const": "netOutAmount"
+              },
+              "text": {
+                "type": "string"
+              }
+            }
+          },
           "routerFee": {
             "type": "object",
             "properties": {
