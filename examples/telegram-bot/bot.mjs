@@ -53,7 +53,7 @@ export async function handle(text, rh) {
     if (p.cmd === '/quote') {
       const q = await rh.quote({ chainId: p.chainId, inputToken: p.input, outputToken: p.output, amount: p.units });
       const chosen = q.venues.find((v) => v.chosen);
-      return [`${p.amount} ${p.symbols[0]} → ${fromUnits(q.outAmount, p.outDec)} ${p.symbols[1]}`, `Route: ${chosen?.name ?? q.route.venue}`, `At least ${fromUnits(q.minOutAmount, p.outDec)} ${p.symbols[1]}`, `Router fee ${q.routerFee.bps / 100} %`, `Venues compared: ${q.venues.length}`].join('\n');
+      return [`${p.amount} ${p.symbols[0]} → ${fromUnits(q.outAmount, p.outDec)} ${p.symbols[1]}`, `Route: ${chosen?.name ?? q.route.venue}`, `At least ${fromUnits(q.minOutAmount, p.outDec)} ${p.symbols[1]}`, `Router fee ${q.routerFee.bps / 100} %`, `Venues compared: ${q.venues.length} (ranked after network fee)`].join('\n');
     }
     const o = await rh.order({ chainId: p.chainId, inputToken: p.input, outputToken: p.output, amount: p.units, taker: p.taker });
     const steps = o.transaction ? [o.transaction] : o.approvals.map((a) => a.transaction);

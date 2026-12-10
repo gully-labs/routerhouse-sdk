@@ -35,10 +35,15 @@ type Quote struct {
 		Venue string `json:"venue"`
 	} `json:"route"`
 	Venues []struct {
-		Name      string `json:"name"`
-		OutAmount string `json:"outAmount"`
-		Chosen    bool   `json:"chosen"`
+		Name         string `json:"name"`
+		OutAmount    string `json:"outAmount"`
+		NetOutAmount string `json:"netOutAmount"` // out minus this route's network fee: the ranking basis
+		Chosen       bool   `json:"chosen"`
 	} `json:"venues"`
+	Ranking *struct {
+		Basis string `json:"basis"`
+		Text  string `json:"text"`
+	} `json:"ranking"`
 }
 
 func GetQuote(chainID int, sell, buy, amount string) (*Quote, error) {
@@ -91,6 +96,13 @@ func main() {
 		if i == 5 {
 			break
 		}
-		fmt.Printf("  chosen=%v %s: %s\n", v.Chosen, v.Name, v.OutAmount)
+		net := v.NetOutAmount
+		if net == "" {
+			net = v.OutAmount
+		}
+		fmt.Printf("  chosen=%v %s: %s after network fee\n", v.Chosen, v.Name, net)
+	}
+	if q.Ranking != nil {
+		fmt.Println(q.Ranking.Text)
 	}
 }

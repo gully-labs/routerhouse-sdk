@@ -40,6 +40,10 @@ def verify_webhook(raw_body: bytes, header: str, secret: str, tolerance_s: int =
 if __name__ == "__main__":
     q = quote(8453, "0x0000000000000000000000000000000000000000", "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", 10**15)
     print(f"0.001 ETH -> {int(q['outAmount']) / 1e6:.4f} USDC via {q['route']['venue']}")
+    # Routes are ranked on netOutAmount: amount out minus that route's network fee (q["ranking"]["text"] says so).
     for v in q["venues"][:5]:
-        print(f"  {'*' if v['chosen'] else ' '} {v['name']}: {int(v['outAmount']) / 1e6:.4f}")
+        net = int(v.get("netOutAmount", v["outAmount"])) / 1e6
+        print(f"  {'*' if v['chosen'] else ' '} {v['name']}: {net:.4f} after network fee")
+    if q.get("ranking"):
+        print(q["ranking"]["text"])
     print("fair price:", q.get("fairPrice", {}).get("verdict"))
