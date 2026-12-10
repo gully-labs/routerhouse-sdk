@@ -16,15 +16,36 @@ npm install @routerhouse/widget     # or the script tag below, no install
 Attributes: `chain` (a chain id; the chain menu lists every chain the API serves, read from `/v1/chains`), `sell`, `buy` (symbol or address from the token list), `amount`,
 `api-key` (a Gully RPC key), `base-url`, `theme` (`dark` | `light`), `accent` (`ember` | `lime` | `rail`). Property
 `tokens` adds tokens per chain. Every `--rh-*` colour can be overridden on the element. Events: `routerhouse:quote`,
-`routerhouse:sent`, `routerhouse:error`.
+`routerhouse:sent`, `routerhouse:error`, `routerhouse:facts`.
 
 React: `import { RouterHouseSwap } from '@routerhouse/widget/react'`.
+
+### A coin's own swap box or Buy button (0.2.0)
+
+```html
+<script src="https://routerhouse.xyz/sdk/0.2.0/routerhouse-widget.js" integrity="sha384-…" crossorigin="anonymous" defer></script>
+<!-- the coin is fixed: visitors pick what they pay with, never what they buy -->
+<routerhouse-swap chain="8453" buy="0xYourToken" lock="buy" theme="dark"></routerhouse-swap>
+<!-- or a compact button that opens the same box in a sheet, the pair fixed -->
+<routerhouse-buy chain="8453" buy="0xYourToken" theme="light" accent="lime"></routerhouse-buy>
+```
+
+| Attribute | Values | |
+|---|---|---|
+| `lock` | `buy`, `pair` | `buy`: the token bought and the chain cannot be changed. `pair`: the token sold cannot either. Locked sides show as a fixed label with a lock mark. |
+| `facts` | `on`, `off` | The coin card: USD price, 24 h change, a mini price line, market cap (price x total supply), liquidity with a Thin chip under $500, "On curve" when the route is a launchpad bonding curve. On with a lock. From `GET /v1/tokens/{chainId}/{address}`; what the API cannot read shows as "unpriced" or "not read", never zero. |
+| `share` | `off` | Hides the Share button (it shares a card link that opens the coin's swap page; chat apps show a preview). |
+| `fee-bps`, `fee-recipient` | | Your site fee. Shown as "coming soon": nothing is charged or sent until RouterHouse supports integrator fees (router v2). |
+
+`sell` and `buy` also take any token address (symbol, decimals and logo are read from the API). React:
+`RouterHouseBuy` from `@routerhouse/widget/react`. A hosted page for chat apps and Telegram:
+`https://app.routerhouse.xyz/embed/swap/?chain=8453&buy=0x…&lock=buy`. The visual builder: `https://app.routerhouse.xyz/widget/`.
 
 On a site Gully has not reviewed, the Gully Wallet signs only a RouterHouse swap to the visitor's own account plus its
 exact approval (taker = recipient, approvals before the swap, Permit2 expiry at most 1 hour); the widget sends orders that
 way. It renders on the server without errors (`@routerhouse/widget/react` in Next.js) and defines the element in the browser.
 CSP: `connect-src https://api.routerhouse.xyz`.
-Outside venues pass through the fill router contract (https://docs.routerhouse.xyz/fees/). Script bundle about 7 KB gzip. Colours are the RouterHouse
+Outside venues pass through the fill router contract (https://docs.routerhouse.xyz/fees/). Script bundle about 15 KB gzip (0.2.0: 44 KB raw). Colours are the RouterHouse
 kit tokens (a proposal until the brand kit is approved). MIT.
 
 ## Themes (`@routerhouse/widget/theme`)
