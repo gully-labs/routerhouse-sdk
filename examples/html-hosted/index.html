@@ -22,7 +22,7 @@
     const out = document.getElementById('q');
     try {
       const q = await rh.quote({ chainId: 8453, inputToken: '0x0000000000000000000000000000000000000000', outputToken: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913', amount: '1000000000000000' });
-      out.textContent = `0.001 ETH -> ${(Number(q.outAmount) / 1e6).toFixed(4)} USDC via ${q.route.venue} (${q.venues.length} routes compared)`;
+      out.textContent = `0.001 ETH -> ${(Number(q.outAmount) / 1e6).toFixed(4)} USDC via ${q.route.venue} (${q.venues.length} routes compared, ranked after network fee)` + (q.ranking ? `\n${q.ranking.text}` : '');
     } catch (e) { out.textContent = `No quote: ${e.message}`; }
     document.addEventListener('routerhouse:sent', (e) => console.log('sent', e.detail.hash));
   </script>

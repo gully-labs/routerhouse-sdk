@@ -22,7 +22,7 @@ export const server = http.createServer(async (req, res) => {
       if (!p.inputToken || !p.outputToken || !p.amount) return json(res, 400, { error: 'sell, buy and amount are required' });
       if (url.pathname === '/quote') {
         const r = await quote(p);
-        return json(res, 200, { outAmount: r.outAmount, minOutAmount: r.minOutAmount, route: r.route.venue, venues: r.venues.map((v) => ({ name: v.name, outAmount: v.outAmount, chosen: v.chosen })), fairPrice: r.fairPrice?.verdict ?? null });
+        return json(res, 200, { outAmount: r.outAmount, minOutAmount: r.minOutAmount, route: r.route.venue, venues: r.venues.map((v) => ({ name: v.name, outAmount: v.outAmount, netOutAmount: v.netOutAmount, chosen: v.chosen })), ranking: r.ranking?.text ?? null, fairPrice: r.fairPrice?.verdict ?? null });
       }
       const taker = pick(q, 'taker');
       if (!taker) return json(res, 400, { error: 'taker (your user\'s wallet address) is required' });

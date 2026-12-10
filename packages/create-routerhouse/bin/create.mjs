@@ -97,7 +97,8 @@ if (!tin || !tout) {
 try {
   const q = await rh.quote({ chainId, inputToken: tin.address, outputToken: tout.address, amount: parseUnits(process.env.AMOUNT ?? '0.01', tin.decimals), slippageBps: 'auto' });
   console.log(\`\${formatUnits(q.inAmount, tin.decimals)} \${tin.symbol} -> about \${formatUnits(q.outAmount, tout.decimals)} \${tout.symbol} on \${chainName(chainId, chains)}\`);
-  for (const v of q.venues) console.log(\`\${v.chosen ? '>' : ' '} \${v.name}: \${formatUnits(v.outAmount, tout.decimals)}\`);
+  for (const v of q.venues) console.log(\`\${v.chosen ? '>' : ' '} \${v.name}: \${formatUnits(v.netOutAmount ?? v.outAmount, tout.decimals)} after network fee\`);
+  if (q.ranking) console.log(q.ranking.text);
 } catch (e) {
   if (e instanceof RouterHouseError) { console.log(\`\${e.code}: \${e.message}\`); process.exit(e.code === 'NO_ROUTE' ? 0 : 1); }
   throw e;
@@ -126,7 +127,8 @@ if (!buy) { console.log(\`Name the token to buy: BUY=0x... npm run quote   (toke
 try {
   const q = await get(\`/v1/quote?chainId=\${chainId}&inputToken=\${sell}&outputToken=\${buy}&amount=\${process.env.AMOUNT ?? '1000000000000000'}\`);
   console.log(\`\${q.inAmount} in -> about \${q.outAmount} out (smallest units) via \${q.route.venue}\`);
-  for (const v of q.venues) console.log(\`\${v.chosen ? '>' : ' '} \${v.name}: \${v.outAmount}\`);
+  for (const v of q.venues) console.log(\`\${v.chosen ? '>' : ' '} \${v.name}: \${v.netOutAmount ?? v.outAmount} after network fee\`);
+  if (q.ranking) console.log(q.ranking.text);
 } catch (e) { console.log(\`\${e.code}: \${e.message}\`); process.exit(e.code === 'NO_ROUTE' ? 0 : 1); }
 `,
   };

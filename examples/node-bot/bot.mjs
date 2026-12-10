@@ -52,7 +52,8 @@ async function main() {
       const q = await quote({ chainId, sell, buy, amount });
       const p = price(q, sd, bd);
       const d = decide(p, lines, last); last = d.side;
-      console.log(`${new Date().toISOString()} 1 ${s} = ${p.toFixed(6)} ${b} via ${q.route.venue} (${q.venues.length} routes compared)${d.alert ? '  << ' + d.alert : ''}`);
+      console.log(`${new Date().toISOString()} 1 ${s} = ${p.toFixed(6)} ${b} via ${q.route.venue} (${q.venues.length} routes compared, ranked after network fee)${d.alert ? '  << ' + d.alert : ''}`);
+      if (q.ranking && !main.told) { main.told = true; console.log(q.ranking.text); }
     } catch (e) { console.error(`no quote: ${e.message}`); if (e.retryAfter) wait = Math.max(wait, e.retryAfter * 1000); }
     if (process.env.ONCE) break;
     await new Promise((r) => setTimeout(r, wait));
