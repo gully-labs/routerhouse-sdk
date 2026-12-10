@@ -188,6 +188,7 @@ Status = TypedDict("Status", {
 FairPrice = TypedDict("FairPrice", {
     "verdict": str,
     "code": str,
+    "depeg": Dict[str, Any],
     "stale": Dict[str, Any],
     "deviationBps": Optional[int],
     "thresholds": Dict[str, Any],
@@ -325,6 +326,7 @@ Venue = TypedDict("Venue", {
     "contract": Union[str, str],
     "programs": Dict[str, Any],
     "enabled": bool,
+    "status": str,
     "default": bool,
     "graduatesTo": str,
     "routerFeeBps": Optional[int],

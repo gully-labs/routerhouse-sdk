@@ -4,6 +4,9 @@ Each folder runs against the live API (https://api.routerhouse.xyz). All but tel
 
 | Folder | What | Run |
 |---|---|---|
+| `html-hosted` | The same swap box and the SDK from `routerhouse.xyz/sdk/<version>/` with a hash: nothing to download | open `index.html` from any web server |
+| `vite-swap` | Vite page: widget + a table of every route compared (hosted builds, hash-checked) | `npm install && npm run dev` |
+| `node-bot` | Price-watch bot: quotes on a timer, a line when your level is crossed (quotes only) | `node bot.mjs` |
 | `html-widget` | One script, one element: a swap box in a plain page | `curl -fsSLO https://app.routerhouse.xyz/vendor/routerhouse-widget/routerhouse-widget-0.1.0.js && npx serve .` |
 | `nextjs-swap` | Next.js page: widget + server quote route + webhook route | `npm install && npm run dev` |
 | `node-backend` | Quote, build an order for your user's wallet, receive webhooks | `node server.mjs` |

@@ -167,7 +167,9 @@ export interface FairPrice {
   verdict: 'ok' | 'warn' | 'refuse' | 'none';
   /** Only with code reference-stale: the feed that has no fresh round. */
   stale?: { feed: string; pair: string; reason: 'stale' | 'paused' | 'missing' | 'unreachable'; updatedAt: number | null; ageSec: number | null };
-  code: 'within-band' | 'reference-stale' | 'gap-warn' | 'gap-refuse' | 'reference-mismatch' | 'no-reference' | 'no-effective-price' | (string & {});
+  /** Only with code reference-depeg: the stablecoin that is more than 1 % off its $1 peg. */
+  depeg?: { token: string; symbol: string; usd: number; offBps: number };
+  code: 'within-band' | 'reference-stale' | 'reference-depeg' | 'gap-warn' | 'gap-refuse' | 'reference-mismatch' | 'no-reference' | 'no-effective-price' | (string & {});
   /** > 0: the route gives you less than the reference (fees and price impact included); < 0: more. */
   deviationBps: number | null;
   thresholds?: { warnBps: number; refuseBps: number; sanityBps: number };
@@ -336,6 +338,8 @@ export interface Venue {
   programs?: Record<string, string>;
   /** Solana: used when the caller names no dexes. */
   default?: boolean;
+  /** Solana: the venue registry status. testing = routed, with an open point in its written review; off = not routed. */
+  status?: 'on' | 'testing' | 'off';
   type?: string;
   graduatesTo?: string;
   enabled: boolean;

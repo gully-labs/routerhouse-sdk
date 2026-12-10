@@ -1,0 +1,20 @@
+{
+  "$schema": "https://schemas.wp.org/trunk/block.json",
+  "apiVersion": 3,
+  "name": "routerhouse/swap",
+  "title": "RouterHouse Swap",
+  "category": "widgets",
+  "icon": "randomize",
+  "description": "A token swap box. The visitor's own wallet signs.",
+  "keywords": ["swap", "crypto", "token", "dex"],
+  "textdomain": "routerhouse-swap",
+  "attributes": {
+    "chain": { "type": "string", "default": "8453" },
+    "sell": { "type": "string", "default": "" },
+    "buy": { "type": "string", "default": "" },
+    "amount": { "type": "string", "default": "" },
+    "theme": { "type": "string", "default": "auto" }
+  },
+  "supports": { "html": false, "align": ["center", "wide"] },
+  "editorScript": "file:./editor.js"
+}

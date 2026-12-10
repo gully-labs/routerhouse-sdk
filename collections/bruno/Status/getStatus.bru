@@ -1,0 +1,24 @@
+meta {
+  name: Status of a sent transaction
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/v1/status/:tx?chainId=8453
+  body: none
+  auth: none
+}
+
+params:query {
+  chainId: 8453
+  ~orderId: {{orderId}}
+}
+
+params:path {
+  tx: {{tx}}
+}
+
+headers {
+  Accept: application/json
+}

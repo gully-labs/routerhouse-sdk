@@ -18,3 +18,10 @@ comparison; the fill router contract is described once, on the Fees page (docs.r
 | Swapping with the Gully Wallet (rules for sites) | `gully-wallet.md` |
 | API reference (generated from the OpenAPI spec) | `api-reference.md` |
 | Webhooks (design, not live) | `webhooks-design.md` |
+| Hosted builds (no npm) | `distribution/hosted-builds.md` |
+| Starters | `distribution/starters.md` |
+| WordPress plugin | `distribution/wordpress.md` |
+| Postman and Bruno collections | `distribution/collections.md` |
+| Integration kits (wallets, comparers, bots, launchpads, portfolio apps) | `distribution/kits/` |
+| MCP registry listing drafts | `distribution/mcp/` |
+| Moving from Odos | `distribution/migrating-from-odos.md` |

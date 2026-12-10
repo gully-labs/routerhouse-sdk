@@ -4,7 +4,7 @@
 
 First release. See the package README and https://docs.routerhouse.xyz.
 
-- Templates: node, web, backend (quote, order, webhooks), nextjs, python, go. New projects install only
+- Templates: node, web, backend (quote, order, webhooks), nextjs, vite (hosted builds, hash-checked), bot (price watch), python, go. New projects install only
   published packages (`PUBLISHED` in bin/create.mjs; the widget file is copied from app.routerhouse.xyz until it is on npm).
 
 - Talks to the RouterHouse Order API v1 (https://api.routerhouse.xyz/openapi.json).

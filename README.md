@@ -25,10 +25,27 @@ const q = await rh.quote({ chainId: 8453, inputToken: NATIVE, outputToken: '0x83
 console.log(q.outAmount, q.venues.map((v) => v.name));
 ```
 
+No npm needed: the widget and the SDK are also hosted, version-pinned, with hashes (`https://routerhouse.xyz/sdk/manifest.json`,
+[docs/distribution/hosted-builds.md](docs/distribution/hosted-builds.md)):
+
 ```html
-<script src="https://unpkg.com/@routerhouse/widget/dist/routerhouse-widget.js"></script>
+<script src="https://routerhouse.xyz/sdk/0.1.0/routerhouse-widget.js"
+        integrity="sha384-a9jl9DL5rqdtY6tF3jBSbcQqlYeLN+LApHNJiOhQSuLPs6qr0QVeEra7642qcfh2"
+        crossorigin="anonymous" defer></script>
 <routerhouse-swap chain="8453" sell="ETH" buy="USDC"></routerhouse-swap>
 ```
+
+Build on it anywhere:
+
+| | |
+|---|---|
+| Starters | [`examples/`](examples): plain HTML, Next.js, Vite, Node backend, Node bot, Telegram bot, Python, Go |
+| WordPress | [`integrations/wordpress`](integrations/wordpress): a swap block and a shortcode |
+| Postman, Bruno | [`collections/`](collections), generated from the live OpenAPI spec |
+| Integration kits | [`docs/distribution/kits`](docs/distribution/kits): wallets, price comparers, trading bots, launchpads, portfolio apps |
+| AI agents | [`docs/distribution/mcp`](docs/distribution/mcp): RouterHouse as MCP tools (Gully MCP server) |
+| Moving from Odos | [`docs/distribution/migrating-from-odos.md`](docs/distribution/migrating-from-odos.md) |
+| DefiLlama | [`integrations/defillama`](integrations/defillama): aggregator adapter, prepared |
 
 Plain facts:
 - Routes at outside venues pass through the GullyCoreFillRouter contract (see https://docs.routerhouse.xyz/fees/). Gully

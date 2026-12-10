@@ -2,6 +2,15 @@
 // Uses WebCrypto, so it runs in Node 18+, Bun, Deno, Cloudflare Workers and other edge runtimes.
 import type { WebhookEvent } from './types.js';
 
+/** WebCrypto: the global one (browsers, Node 19+, Bun, Deno, workers), else Node's node:crypto webcrypto (Node 18). */
+async function subtle(): Promise<SubtleCrypto> {
+  const g = (globalThis as { crypto?: { subtle?: SubtleCrypto } }).crypto?.subtle;
+  if (g) return g;
+  const spec = 'node:crypto'; // a variable, so browser bundlers leave it alone
+  const m = (await import(/* @vite-ignore */ /* webpackIgnore: true */ spec)) as { webcrypto: { subtle: SubtleCrypto } };
+  return m.webcrypto.subtle;
+}
+
 const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
 
 /** Constant-time compare of two hex strings. */
@@ -26,8 +35,9 @@ export async function verifyWebhookSignature(rawBody: string, header: string | n
   const now = opts.nowS ?? Math.floor(Date.now() / 1000);
   if (Math.abs(now - t) > (opts.toleranceS ?? 300)) return false;
   const enc = new TextEncoder();
-  const key = await globalThis.crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-  const mac = hex(await globalThis.crypto.subtle.sign('HMAC', key, enc.encode(`${t}.${rawBody}`)));
+  const sc = await subtle();
+  const key = await sc.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const mac = hex(await sc.sign('HMAC', key, enc.encode(`${t}.${rawBody}`)));
   return same(mac, v1);
 }
 

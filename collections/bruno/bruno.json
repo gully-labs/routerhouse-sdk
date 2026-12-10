@@ -1,0 +1,9 @@
+{
+  "version": "1",
+  "name": "RouterHouse API",
+  "type": "collection",
+  "ignore": [
+    "node_modules",
+    ".git"
+  ]
+}

@@ -179,6 +179,7 @@ type Status struct {
 type FairPrice struct {
 	Verdict      string                     `json:"verdict,omitempty"`
 	Code         string                     `json:"code,omitempty"`
+	Depeg        map[string]json.RawMessage `json:"depeg,omitempty"`
 	Stale        map[string]json.RawMessage `json:"stale,omitempty"`
 	DeviationBps *int64                     `json:"deviationBps,omitempty"`
 	Thresholds   map[string]json.RawMessage `json:"thresholds,omitempty"`
@@ -314,6 +315,7 @@ type Venue struct {
 	Contract     json.RawMessage            `json:"contract,omitempty"`
 	Programs     map[string]json.RawMessage `json:"programs,omitempty"`
 	Enabled      bool                       `json:"enabled,omitempty"`
+	Status       string                     `json:"status,omitempty"`
 	Default      bool                       `json:"default,omitempty"`
 	GraduatesTo  string                     `json:"graduatesTo,omitempty"`
 	RouterFeeBps *int64                     `json:"routerFeeBps,omitempty"`
@@ -435,7 +437,7 @@ type QuoteParams struct {
 	SlippageBps string
 	// Comma-separated venue ids to allow (from /v1/chains/{chainId}/venues).
 	Venues []string
-	// Solana only: comma-separated venue names to allow, e.g. DeepSwap,DEEP Curve (names from /v1/chains/solana/venues).
+	// Solana only: comma-separated venue names to allow, e.g. DeepSwap,DEEP Curve (names from /v1/chains/solana/venues). A venue that is not routed (enabled: false there) is dropped; naming only such venues answers 422 VENUE_NOT_AVAILABLE.
 	Dexes string
 	// Comma-separated venue ids to leave out.
 	ExcludeVenues []string
@@ -513,7 +515,7 @@ type OrderParams struct {
 	SlippageBps string
 	// Comma-separated venue ids to allow (from /v1/chains/{chainId}/venues).
 	Venues []string
-	// Solana only: comma-separated venue names to allow, e.g. DeepSwap,DEEP Curve (names from /v1/chains/solana/venues).
+	// Solana only: comma-separated venue names to allow, e.g. DeepSwap,DEEP Curve (names from /v1/chains/solana/venues). A venue that is not routed (enabled: false there) is dropped; naming only such venues answers 422 VENUE_NOT_AVAILABLE.
 	Dexes string
 	// Comma-separated venue ids to leave out.
 	ExcludeVenues []string

@@ -1,0 +1,19 @@
+# Starters
+
+Every starter runs against the live API (`https://api.routerhouse.xyz`) with no key, and uses only hosted or published
+builds. None of them signs anything: orders are unsigned and the user's own wallet signs.
+
+| Starter | Folder | Start |
+|---|---|---|
+| Plain HTML, hosted build | `examples/html-hosted` | open `index.html` from any web server |
+| Plain HTML, file copied to your site | `examples/html-widget` | `npm create routerhouse@latest my-app -- --template web` |
+| Next.js | `examples/nextjs-swap` | `npm create routerhouse@latest my-app -- --template nextjs` |
+| Vite | `examples/vite-swap` | `npm create routerhouse@latest my-app -- --template vite` |
+| Node backend with webhooks | `examples/node-backend` | `npm create routerhouse@latest my-app -- --template backend` |
+| Node bot (price watch) | `examples/node-bot` | `npm create routerhouse@latest my-app -- --template bot` |
+| Telegram bot | `examples/telegram-bot` | see its README |
+| Python | `examples/python` | `npm create routerhouse@latest my-app -- --template python` |
+| Go | `examples/go` | `npm create routerhouse@latest my-app -- --template go` |
+
+`npm create routerhouse` works once `create-routerhouse` is on npm. Until then copy the folder from
+<https://github.com/gully-labs/routerhouse-sdk/tree/main/examples>.

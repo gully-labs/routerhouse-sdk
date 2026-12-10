@@ -1,0 +1,22 @@
+meta {
+  name: Quote a tokenised stock against its reference price
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/v1/stocks/quote?chainId=8453&token={{stockToken}}
+  body: none
+  auth: none
+}
+
+params:query {
+  chainId: 8453
+  token: {{stockToken}}
+  ~side: buy
+  ~amountUsd: 100
+}
+
+headers {
+  Accept: application/json
+}

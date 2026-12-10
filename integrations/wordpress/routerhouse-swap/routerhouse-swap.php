@@ -1,0 +1,139 @@
+<?php
+/**
+ * Plugin Name:       RouterHouse Swap
+ * Plugin URI:        https://docs.routerhouse.xyz/wordpress/
+ * Description:       A token swap box for your site, by RouterHouse by Gully Core. Add the "RouterHouse Swap" block or the [routerhouse_swap] shortcode. The visitor's own wallet signs every swap; this plugin holds no keys.
+ * Version:           0.1.0
+ * Requires at least: 6.1
+ * Requires PHP:      7.4
+ * Author:            Gully Labs
+ * Author URI:        https://routerhouse.xyz
+ * License:           MIT
+ * License URI:       https://opensource.org/licenses/MIT
+ * Text Domain:       routerhouse-swap
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+const ROUTERHOUSE_SWAP_VERSION = '0.1.0';
+// The widget this plugin ships (assets/routerhouse-widget.js) is byte-identical to the hosted, version-pinned file:
+const ROUTERHOUSE_SWAP_HOSTED_URL = 'https://routerhouse.xyz/sdk/0.1.0/routerhouse-widget.js';
+const ROUTERHOUSE_SWAP_INTEGRITY  = 'sha384-a9jl9DL5rqdtY6tF3jBSbcQqlYeLN+LApHNJiOhQSuLPs6qr0QVeEra7642qcfh2';
+
+/** Chains the swap box can open on: id => name. */
+function routerhouse_swap_chains() {
+	return array(
+		8453  => 'Base',
+		56    => 'BNB Chain',
+		4663  => 'Robinhood Chain',
+		99901 => 'Kinetiq Elysium',
+	);
+}
+
+/** Clean attributes for the <routerhouse-swap> element. Unknown values fall back to the defaults. */
+function routerhouse_swap_clean( $atts ) {
+	$atts  = is_array( $atts ) ? $atts : array();
+	$chain = isset( $atts['chain'] ) ? (int) $atts['chain'] : 8453;
+	if ( ! array_key_exists( $chain, routerhouse_swap_chains() ) ) {
+		$chain = 8453;
+	}
+	$token = function ( $v, $fallback ) {
+		$v = is_string( $v ) ? trim( $v ) : '';
+		// a symbol (ETH, USDC) or a token address
+		return preg_match( '/^(0x[0-9a-fA-F]{40}|[A-Za-z0-9.]{1,12})$/', $v ) ? $v : $fallback;
+	};
+	$out = array(
+		'chain' => (string) $chain,
+		'sell'  => $token( $atts['sell'] ?? '', 56 === $chain ? 'BNB' : ( 99901 === $chain ? 'HYPE' : 'ETH' ) ),
+		'buy'   => $token( $atts['buy'] ?? '', 4663 === $chain ? 'USDG' : ( 56 === $chain ? 'USDT' : 'USDC' ) ),
+		'theme' => in_array( $atts['theme'] ?? '', array( 'dark', 'light', 'auto' ), true ) ? $atts['theme'] : 'auto',
+	);
+	if ( isset( $atts['amount'] ) && preg_match( '/^\d{1,18}(\.\d{1,18})?$/', (string) $atts['amount'] ) ) {
+		$out['amount'] = (string) $atts['amount'];
+	}
+	if ( isset( $atts['accent'] ) && preg_match( '/^#[0-9a-fA-F]{6}$/', (string) $atts['accent'] ) ) {
+		$out['accent'] = (string) $atts['accent'];
+	}
+	return $out;
+}
+
+/** The markup of one swap box. */
+function routerhouse_swap_markup( $atts ) {
+	$html = '<routerhouse-swap';
+	foreach ( routerhouse_swap_clean( $atts ) as $k => $v ) {
+		$html .= ' ' . $k . '="' . esc_attr( $v ) . '"';
+	}
+	return '<div class="routerhouse-swap-wrap">' . $html . '></routerhouse-swap></div>';
+}
+
+/** Where the widget script comes from: the copy inside this plugin (default) or the hosted file with its hash. */
+function routerhouse_swap_source() {
+	return 'hosted' === get_option( 'routerhouse_swap_source', 'bundled' ) ? 'hosted' : 'bundled';
+}
+
+function routerhouse_swap_register_script() {
+	if ( 'hosted' === routerhouse_swap_source() ) {
+		wp_register_script( 'routerhouse-swap-widget', ROUTERHOUSE_SWAP_HOSTED_URL, array(), null, true ); // phpcs:ignore WordPress.WP.EnqueuedResourceParameters.MissingVersion -- the path is version-pinned
+	} else {
+		wp_register_script( 'routerhouse-swap-widget', plugins_url( 'assets/routerhouse-widget.js', __FILE__ ), array(), ROUTERHOUSE_SWAP_VERSION, true );
+	}
+}
+add_action( 'wp_enqueue_scripts', 'routerhouse_swap_register_script' );
+
+/** Adds integrity + crossorigin to the hosted script tag, and defer to both. */
+function routerhouse_swap_script_tag( $tag, $handle ) {
+	if ( 'routerhouse-swap-widget' !== $handle ) {
+		return $tag;
+	}
+	$extra = ' defer';
+	if ( 'hosted' === routerhouse_swap_source() ) {
+		$extra .= ' integrity="' . esc_attr( ROUTERHOUSE_SWAP_INTEGRITY ) . '" crossorigin="anonymous"';
+	}
+	return str_replace( ' src=', $extra . ' src=', $tag );
+}
+add_filter( 'script_loader_tag', 'routerhouse_swap_script_tag', 10, 2 );
+
+function routerhouse_swap_shortcode( $atts ) {
+	wp_enqueue_script( 'routerhouse-swap-widget' );
+	return routerhouse_swap_markup( $atts );
+}
+add_shortcode( 'routerhouse_swap', 'routerhouse_swap_shortcode' );
+
+function routerhouse_swap_init() {
+	register_block_type(
+		__DIR__ . '/block',
+		array(
+			'render_callback' => 'routerhouse_swap_shortcode',
+		)
+	);
+	register_setting(
+		'reading',
+		'routerhouse_swap_source',
+		array(
+			'type'              => 'string',
+			'default'           => 'bundled',
+			'sanitize_callback' => function ( $v ) {
+				return 'hosted' === $v ? 'hosted' : 'bundled';
+			},
+		)
+	);
+}
+add_action( 'init', 'routerhouse_swap_init' );
+
+function routerhouse_swap_admin_init() {
+	add_settings_field(
+		'routerhouse_swap_source',
+		esc_html__( 'RouterHouse Swap script', 'routerhouse-swap' ),
+		function () {
+			$v = routerhouse_swap_source();
+			echo '<select name="routerhouse_swap_source" id="routerhouse_swap_source">';
+			echo '<option value="bundled"' . selected( $v, 'bundled', false ) . '>' . esc_html__( 'From this plugin (default)', 'routerhouse-swap' ) . '</option>';
+			echo '<option value="hosted"' . selected( $v, 'hosted', false ) . '>' . esc_html__( 'From routerhouse.xyz, checked by hash', 'routerhouse-swap' ) . '</option>';
+			echo '</select><p class="description">' . esc_html__( 'Both are the same file. The swap box asks api.routerhouse.xyz for quotes; the visitor signs in their own wallet.', 'routerhouse-swap' ) . '</p>';
+		},
+		'reading'
+	);
+}
+add_action( 'admin_init', 'routerhouse_swap_admin_init' );

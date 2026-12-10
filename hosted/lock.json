@@ -1,0 +1,9 @@
+{
+  "note": "Hashes of released hosted files. A released path never changes: tools/build-hosted.mjs fails if it would.",
+  "files": {
+    "sdk/0.1.0/routerhouse-kit.js": "sha384-dRzoKORhuT9qpCvwpx3qondHkT5EfxGWDs9pR1xUkobXDWyt38GejJ1vjIfmivEu",
+    "sdk/0.1.0/routerhouse-sdk.js": "sha384-VLzOwx2RRhd9cZQbp7Av1WpnVg4rYqZbgkMjZgRq9Eo84MXt3szm9hruQAnjGkfK",
+    "sdk/0.1.0/routerhouse-sdk.mjs": "sha384-7sNiwb6kpt1+I8k7oMee1kiMsXggCJZn6MsNI+mKc0tBSxv4+n4IAz0bXJy8ut9i",
+    "sdk/0.1.0/routerhouse-widget.js": "sha384-a9jl9DL5rqdtY6tF3jBSbcQqlYeLN+LApHNJiOhQSuLPs6qr0QVeEra7642qcfh2"
+  }
+}

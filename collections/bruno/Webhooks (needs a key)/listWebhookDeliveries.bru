@@ -1,0 +1,29 @@
+meta {
+  name: listWebhookDeliveries
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{baseUrl}}/v1/webhooks/:id/deliveries
+  body: none
+  auth: apikey
+}
+
+params:query {
+  ~limit: 20
+}
+
+params:path {
+  id: {{webhookId}}
+}
+
+headers {
+  Accept: application/json
+}
+
+auth:apikey {
+  key: X-API-Key
+  value: {{apiKey}}
+  placement: header
+}

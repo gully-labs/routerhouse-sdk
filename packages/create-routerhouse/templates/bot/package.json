@@ -1,0 +1,1 @@
+{ "name": "routerhouse-node-bot", "private": true, "type": "module", "scripts": { "start": "node bot.mjs", "test": "node --test" } }

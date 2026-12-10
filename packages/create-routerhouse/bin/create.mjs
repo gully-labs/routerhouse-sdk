@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // create-routerhouse: writes a small starter that uses RouterHouse by Gully Core. No dependencies; never asks for a key
-// or a private key. Usage: npm create routerhouse@latest my-app [-- --template node|web|backend|nextjs|python|go] [--chain base]
+// or a private key. Usage: npm create routerhouse@latest my-app [-- --template node|web|backend|nextjs|vite|bot|python|go] [--chain base]
 import { mkdirSync, writeFileSync, readdirSync, readFileSync, existsSync, realpathSync, statSync } from 'node:fs';
 import { join, resolve, basename, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,7 +16,7 @@ export const PUBLISHED = { sdk: false, widget: false };
 export const WIDGET_FILE = 'routerhouse-widget-0.1.0.js';
 export const WIDGET_URL = `https://app.routerhouse.xyz/vendor/routerhouse-widget/${WIDGET_FILE}`;
 /** node + web are written here; the rest are copies of the repo's examples (templates/, kept equal by a test). */
-export const FOLDER_TEMPLATES = ['backend', 'nextjs', 'python', 'go'];
+export const FOLDER_TEMPLATES = ['backend', 'nextjs', 'vite', 'bot', 'python', 'go'];
 export const TEMPLATES = ['node', 'web', ...FOLDER_TEMPLATES];
 const TEMPLATE_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'templates');
 export const API = 'https://api.routerhouse.xyz';
@@ -221,6 +221,8 @@ const HELP = `create-routerhouse: start a RouterHouse by Gully Core project
   npm create routerhouse@latest my-app -- --template web     a page with the swap widget
   npm create routerhouse@latest my-app -- --template backend    Node server: quote, order for your user's wallet, webhooks
   npm create routerhouse@latest my-app -- --template nextjs     Next.js page: widget + server quote route + webhook route
+  npm create routerhouse@latest my-app -- --template vite       Vite page: widget + the routes compared (hosted builds, hash-checked)
+  npm create routerhouse@latest my-app -- --template bot        Node price-watch bot (quotes only)
   npm create routerhouse@latest my-app -- --template python|go  quote + webhook check, standard library only
   options: --template ${TEMPLATES.join('|')}, --chain <short name or id> (node and web; any chain RouterHouse serves; default base)`;
 
@@ -231,7 +233,7 @@ async function main() {
   try {
     const r = create(o, process.cwd(), await loadChains());
     console.log(`${ORANGE('╱╲ RouterHouse')} project ready: ${r.dir} (${r.chain.name})`);
-    const NEXT = { node: PUBLISHED.sdk ? 'npm install && npm run quote' : 'npm run quote', web: 'npm start', backend: 'npm start', nextjs: 'npm install && npm run dev', python: 'python quote.py', go: 'go run .' };
+    const NEXT = { node: PUBLISHED.sdk ? 'npm install && npm run quote' : 'npm run quote', web: 'npm start', backend: 'npm start', nextjs: 'npm install && npm run dev', vite: 'npm install && npm run dev', bot: 'npm start', python: 'python quote.py', go: 'go run .' };
     console.log(`next: cd ${o.dir} && ${NEXT[o.template]}`);
     return 0;
   } catch (e) { console.error(`error: ${e.message}`); return 1; }
