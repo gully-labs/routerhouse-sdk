@@ -34,7 +34,7 @@ export function usd(x: number | null | undefined, { compact = false } = {}): str
   if (x === null || x === undefined || !Number.isFinite(x)) return '';
   if (compact && Math.abs(x) >= 1000) {
     const u: Array<[number, string]> = [[1e12, 'T'], [1e9, 'B'], [1e6, 'M'], [1e3, 'K']];
-    for (const [v, s] of u) if (Math.abs(x) >= v) { const n = x / v; return '$' + (n >= 100 ? n.toFixed(0) : n >= 10 ? n.toFixed(1).replace(/\.0$/, '') : n.toFixed(2).replace(/\.?0+$/, '')) + s; }
+    for (const [v, s] of u) if (Math.abs(x) >= v) { const n = x / v; return '$' + (n >= 100 ? n.toFixed(0) : n.toFixed(2).replace(/\.?0+$/, '')) + s; }
   }
   if (compact && Math.abs(x) >= 100) return '$' + Math.round(x).toLocaleString('en-US');
   if (Math.abs(x) >= 1) return '$' + x.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });

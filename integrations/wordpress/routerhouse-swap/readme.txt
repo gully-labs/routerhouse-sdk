@@ -4,7 +4,7 @@ Tags: swap, crypto, dex, web3, token
 Requires at least: 6.1
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.1.0
+Stable tag: 0.2.0
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -19,7 +19,9 @@ Add the "RouterHouse Swap" block, or the shortcode `[routerhouse_swap chain="845
 * The plugin holds no keys and never signs. The visitor confirms each swap in their own wallet.
 * No account is needed to start.
 
-Shortcode attributes: `chain`, `sell`, `buy`, `amount`, `theme` (auto, dark, light), `accent` (#rrggbb).
+Shortcode attributes: `chain`, `sell`, `buy`, `amount`, `theme` (auto, dark, light), `accent` (#rrggbb), `lock` (buy: visitors cannot change the coin bought; pair: nor the coin they pay with), `facts` (on, off: the coin card with price, market cap, liquidity and a 24 hour chart; on with a lock), `share` (off hides the Share button).
+
+A Buy button for your coin: `[routerhouse_buy chain="8453" buy="0xYourToken"]` (attributes `chain`, `buy`, `theme`, `accent`, `label`). It opens the swap box with the pair fixed.
 
 == External services ==
 
@@ -30,6 +32,9 @@ By default the script is served from this plugin. Under Settings > Reading you c
 Trading crypto assets carries risk. Token prices can fall to zero.
 
 == Changelog ==
+
+= 0.2.0 =
+* lock, facts and share attributes; the [routerhouse_buy] shortcode; widget 0.2.0.
 
 = 0.1.0 =
 * First version: block, shortcode, bundled widget.
