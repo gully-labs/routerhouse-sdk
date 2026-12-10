@@ -6,5 +6,5 @@
 useDefault = true
 
 [allowlist]
-description = "public EVM addresses (0x + 40 hex); the made-up test key in packages/cli/test; the made-up webhook test secret"
-regexes = ['''0x[0-9a-fA-F]{40}''', '''gk_live_abcdefghijklmnop1234''', '''whsec_example_secret_do_not_use''']
+description = "public EVM addresses (0x + 40 hex); a public DeepSwap pool address on Solana (a CLI test fixture); the made-up test key in packages/cli/test; the made-up webhook test secret"
+regexes = ['''0x[0-9a-fA-F]{40}''', '''gk_live_abcdefghijklmnop1234''', '''whsec_example_secret_do_not_use''', '''F3fSrURu58o7n5iNqGRyPgzZPo5VfMtVrWggMD2TeFdp''']
