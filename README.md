@@ -52,7 +52,8 @@ Plain facts:
   Core pool routes do not use it and pay no router fee.
 - Integrator fees are **not supported yet** (they need the next fill router contract). The API refuses a fee request
   rather than ignoring it.
-- Kinetiq Elysium routes through Gully Core pools only today.
+- Kinetiq Elysium routes through outside venues as well as Gully Core pools; Anubis through Gully Core pools only. Solana
+  quotes and orders use mints (`chainId=solana`); Orca is not offered there.
 
 npm organization: [`routerhouse`](https://www.npmjs.com/org/routerhouse). Nothing is published yet.
 

@@ -13,11 +13,12 @@
   ],
   "scripts": {
     "build": "npm run build -w @routerhouse/sdk && npm run build -w @routerhouse/react -w @routerhouse/widget -w routerhouse -w @routerhouse/react-native",
-    "test": "npm test --workspaces --if-present && node --test tools/*.test.mjs && node --test examples/telegram-bot/*.test.mjs examples/node-bot/*.test.mjs examples/vite-swap/*.test.mjs integrations/defillama/*.test.mjs",
+    "test": "npm test --workspaces --if-present && node --test tools/*.test.mjs && node --test examples/telegram-bot/*.test.mjs examples/node-bot/*.test.mjs examples/vite-swap/*.test.mjs integrations/defillama/*.test.mjs && node .stack/stack-check.mjs",
     "gen:clients": "node tools/gen-clients.mjs",
     "live": "node examples/live.mjs",
     "check:meta": "node tools/sync-meta.mjs --check",
     "check:live": "node tools/live-check.mjs",
+    "check:stack": "node .stack/stack-check.mjs",
     "check:pkg": "node tools/check-packages.mjs",
     "gen:chains": "node tools/gen-chains.mjs",
     "build:hosted": "node tools/build-hosted.mjs",

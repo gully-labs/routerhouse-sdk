@@ -10,6 +10,7 @@ Each folder runs against the live API (https://api.routerhouse.xyz). All but tel
 | `html-widget` | One script, one element: a swap box in a plain page | `curl -fsSLO https://app.routerhouse.xyz/vendor/routerhouse-widget/routerhouse-widget-0.1.0.js && npx serve .` |
 | `nextjs-swap` | Next.js page: widget + server quote route + webhook route | `npm install && npm run dev` |
 | `node-backend` | Quote, build an order for your user's wallet, receive webhooks | `node server.mjs` |
+| `node-backend/solana.mjs` | Solana: quote SOL to USDC with every route leg, build the unsigned transaction for the user's own Solana wallet | `node solana.mjs 10000000 <your Solana public key>` |
 | `telegram-bot` | Trading bot starter: quotes + unsigned orders for the user's own wallet (never signs) | `node examples/telegram-bot/index.mjs` (dry run) |
 | `python` | Quote + webhook check, standard library | `python quote.py` |
 | `go` | Quote + webhook check, standard library | `go run .` |
