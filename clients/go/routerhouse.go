@@ -121,6 +121,7 @@ type Quote struct {
 	PriceImpactBps *int64                     `json:"priceImpactBps,omitempty"`
 	Route          map[string]json.RawMessage `json:"route,omitempty"`
 	Venues         []VenueQuote               `json:"venues,omitempty"`
+	Ranking        map[string]json.RawMessage `json:"ranking,omitempty"`
 	RouterFee      map[string]json.RawMessage `json:"routerFee,omitempty"`
 	PlatformFee    map[string]json.RawMessage `json:"platformFee,omitempty"`
 	Gas            map[string]json.RawMessage `json:"gas,omitempty"`

@@ -134,6 +134,8 @@ export interface Quote {
   route: { venue: string; via: string; contract: Address; legs: Array<{ venue: string; shareBps: number; inAmount: string; outAmount: string; hops: unknown[] }> };
   /** Every route the router compared, best net output first. Always present. */
   venues: VenueQuote[];
+  /** What the chosen route is ranked on: a venue can list a higher outAmount and still be worse on netOutAmount (its network fee is higher). */
+  ranking?: { basis?: 'netOutAmount'; text?: string };
   routerFee: { bps: number | null; amount: string; token: Address; readFrom: Address | null; note: string };
   platformFee: { supported: false; note: string };
   gas: { estimate: string; priceWei: string; costNative: string };
