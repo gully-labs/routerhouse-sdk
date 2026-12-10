@@ -54,6 +54,13 @@
    "surface": "starters"
   },
   {
+   "type": "rh-features",
+   "paths": [
+    "packages/widget/src"
+   ],
+   "surface": "widget"
+  },
+  {
    "type": "rh-chains",
    "paths": [
     "packages/sdk/src"
