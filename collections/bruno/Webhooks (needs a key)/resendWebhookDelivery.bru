@@ -1,0 +1,25 @@
+meta {
+  name: Queue the same event again (same event id)
+  type: http
+  seq: 11
+}
+
+post {
+  url: {{baseUrl}}/v1/webhooks/deliveries/:deliveryId/resend
+  body: none
+  auth: apikey
+}
+
+params:path {
+  deliveryId: {{deliveryId}}
+}
+
+headers {
+  Accept: application/json
+}
+
+auth:apikey {
+  key: X-API-Key
+  value: {{apiKey}}
+  placement: header
+}

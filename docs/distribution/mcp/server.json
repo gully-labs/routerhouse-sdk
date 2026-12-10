@@ -1,0 +1,18 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-09-29/server.schema.json",
+  "name": "io.github.gully-labs/gully-mcp",
+  "description": "Read-only chain, token and Gully Core data, plus RouterHouse swap quotes and unsigned orders for AI agents.",
+  "repository": { "url": "https://github.com/gully-labs/gully-mcp", "source": "github" },
+  "version": "0.2.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@gullylabs/mcp",
+      "version": "0.2.0",
+      "transport": { "type": "stdio" },
+      "environmentVariables": [
+        { "name": "GULLY_API_KEY", "description": "Optional Gully RPC key for higher limits. Sent only to the Gully RPC host.", "isRequired": false, "isSecret": true }
+      ]
+    }
+  ]
+}

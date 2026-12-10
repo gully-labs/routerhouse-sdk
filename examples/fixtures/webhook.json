@@ -1,0 +1,7 @@
+{
+  "secret": "whsec_example_secret_do_not_use",
+  "t": 1796774400,
+  "body": "{\"id\":\"evt_0123456789abcdef01234567\",\"type\":\"order.filled\",\"createdAt\":\"2026-12-09T00:00:00.000Z\",\"data\":{\"orderId\":\"ord_0123456789abcdef01234567\",\"chainId\":8453,\"state\":\"filled\",\"tx\":\"0x5555555555555555555555555555555555555555555555555555555555555555\"}}",
+  "header": "t=1796774400,v1=f32239f3565ce6bda293928ffd336f20b727dffc14b35c0d9f639666e9306d72",
+  "note": "Test vector for RouterHouse-Signature. The secret is a made-up example."
+}

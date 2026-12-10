@@ -1,0 +1,19 @@
+meta {
+  name: Venues on one chain
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/v1/chains/:chainId/venues
+  body: none
+  auth: none
+}
+
+params:path {
+  chainId: 8453
+}
+
+headers {
+  Accept: application/json
+}

@@ -1,0 +1,6 @@
+node_modules
+.next
+public/routerhouse-widget-*.js
+.env*
+!.env.example
+next-env.d.ts

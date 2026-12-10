@@ -1,13 +1,24 @@
 #!/usr/bin/env node
 // create-routerhouse: writes a small starter that uses RouterHouse by Gully Core. No dependencies; never asks for a key
-// or a private key. Usage: npm create routerhouse@latest my-app [-- --template node|web] [--chain base]
-import { mkdirSync, writeFileSync, readdirSync, existsSync, realpathSync } from 'node:fs';
-import { join, resolve, basename } from 'node:path';
+// or a private key. Usage: npm create routerhouse@latest my-app [-- --template node|web|backend|nextjs|vite|bot|python|go] [--chain base]
+import { mkdirSync, writeFileSync, readdirSync, readFileSync, existsSync, realpathSync, statSync } from 'node:fs';
+import { join, resolve, basename, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /** Version ranges written into new projects. Kept equal to the packages in this repo by test/create.test.mjs. */
 export const RANGES = { sdk: '^0.1.0', widget: '0.1' };
-export const TEMPLATES = ['node', 'web'];
+/**
+ * Which RouterHouse packages are on npm. A new project installs only published versions: until a package is
+ * published, its template uses plain fetch (node) or the widget file copied from app.routerhouse.xyz (web). Flip a
+ * flag in the release that publishes the package (test/create.test.mjs checks the templates follow it).
+ */
+export const PUBLISHED = { sdk: false, widget: false };
+export const WIDGET_FILE = 'routerhouse-widget-0.1.0.js';
+export const WIDGET_URL = `https://app.routerhouse.xyz/vendor/routerhouse-widget/${WIDGET_FILE}`;
+/** node + web are written here; the rest are copies of the repo's examples (templates/, kept equal by a test). */
+export const FOLDER_TEMPLATES = ['backend', 'nextjs', 'vite', 'bot', 'python', 'go'];
+export const TEMPLATES = ['node', 'web', ...FOLDER_TEMPLATES];
+const TEMPLATE_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'templates');
 export const API = 'https://api.routerhouse.xyz';
 
 /**
@@ -60,21 +71,8 @@ export async function loadChains(fetchFn = globalThis.fetch) {
   } catch { return FALLBACK_CHAINS; }
 }
 
-function files(template, name, chain) {
-  const common = {
-    '.gitignore': 'node_modules\n.env\n',
-    'README.md': `# ${name}
-
-Made with \`create-routerhouse\`. RouterHouse by Gully Core: one swap API across chains (https://docs.routerhouse.xyz).
-
-- Free to integrate. Optional key: a Gully RPC key (https://app.gullyrpc.xyz/dashboard/keys) in \`ROUTERHOUSE_API_KEY\`;
-  without one a small per-IP limit applies. Never commit your key.
-- RouterHouse never signs: transactions go to your user's own wallet.
-- Routes at outside venues pass through the fill router contract (https://docs.routerhouse.xyz/fees/).
-- The chains come from the API (\`GET /v1/chains\`); a chain RouterHouse adds works here without changing code.
-`,
-  };
-  if (template === 'node') return {
+function sdkNode(common, name, chain) {
+  return {
     ...common,
     'package.json': JSON.stringify({ name, private: true, type: 'module', scripts: { quote: 'node quote.mjs' }, dependencies: { '@routerhouse/sdk': RANGES.sdk } }, null, 2) + '\n',
     '.env.example': 'ROUTERHOUSE_API_KEY=\n# CHAIN=8453   SELL=native   BUY=0x...   BUY_DECIMALS=18\n',
@@ -106,16 +104,80 @@ try {
 }
 `,
   };
+}
+
+/** The node template while @routerhouse/sdk is not on npm: the same quote with plain fetch, no dependencies. */
+function fetchNode(common, name, chain) {
   return {
     ...common,
-    'package.json': JSON.stringify({ name, private: true, type: 'module', scripts: { start: 'node serve.mjs' } }, null, 2) + '\n',
+    'package.json': JSON.stringify({ name, private: true, type: 'module', scripts: { quote: 'node quote.mjs' } }, null, 2) + '\n',
+    '.env.example': 'ROUTERHOUSE_API_KEY=\n# CHAIN=8453   SELL=0x0000000000000000000000000000000000000000   BUY=0x...   AMOUNT=1000000000000000\n',
+    'quote.mjs': `// Quote a swap on ${chain.name} (or CHAIN=<id>) and list every venue RouterHouse compared. Reads only, never signs.
+// Node 18+, no dependencies. SELL / BUY: 0x addresses (0x000...000 = the native coin); AMOUNT in the smallest unit.
+const API = process.env.ROUTERHOUSE_API ?? 'https://api.routerhouse.xyz';
+const key = process.env.ROUTERHOUSE_API_KEY;
+const get = async (path) => { const r = await fetch(API + path, { headers: key ? { 'x-api-key': key } : {} }); const j = await r.json(); if (!r.ok) throw Object.assign(new Error(j?.error?.message ?? r.status), { code: j?.error?.code }); return j; };
+const chainId = Number(process.env.CHAIN ?? ${chain.chainId});
+const { chains } = await get('/v1/chains');
+if (!chains.some((c) => c.chainId === chainId)) { console.error(\`RouterHouse does not serve chain \${chainId}. Served: \${chains.map((c) => \`\${c.name} \${c.chainId}\`).join(', ')}\`); process.exit(1); }
+const sell = process.env.SELL ?? '0x0000000000000000000000000000000000000000';
+const buy = process.env.BUY;
+if (!buy) { console.log(\`Name the token to buy: BUY=0x... npm run quote   (tokens: \${API}/v1/chains/\${chainId}/venues lists the venues)\`); process.exit(0); }
+try {
+  const q = await get(\`/v1/quote?chainId=\${chainId}&inputToken=\${sell}&outputToken=\${buy}&amount=\${process.env.AMOUNT ?? '1000000000000000'}\`);
+  console.log(\`\${q.inAmount} in -> about \${q.outAmount} out (smallest units) via \${q.route.venue}\`);
+  for (const v of q.venues) console.log(\`\${v.chosen ? '>' : ' '} \${v.name}: \${v.outAmount}\`);
+} catch (e) { console.log(\`\${e.code}: \${e.message}\`); process.exit(e.code === 'NO_ROUTE' ? 0 : 1); }
+`,
+  };
+}
+
+/** A copy of one of the repo's examples (templates/<name>); _gitignore / _env.example get their dot back, package.json the name. */
+export function folderFiles(template, name) {
+  const base = join(TEMPLATE_DIR, template); const out = {};
+  const walk = (d) => { for (const n of readdirSync(d)) { const p = join(d, n); if (statSync(p).isDirectory()) { walk(p); continue; }
+    const rel = relative(base, p).split(/[\\/]/).join('/').replace(/(^|\/)_(gitignore|env\.example)$/, '$1.$2');
+    let body = readFileSync(p, 'utf8');
+    if (rel === 'package.json') { const j = JSON.parse(body); j.name = name; body = JSON.stringify(j, null, 2) + '\n'; }
+    out[rel] = body; } };
+  walk(base);
+  return out;
+}
+
+function files(template, name, chain) {
+  const common = {
+    '.gitignore': 'node_modules\n.env\n',
+    'README.md': `# ${name}
+
+Made with \`create-routerhouse\`. RouterHouse by Gully Core: one swap API across chains (https://docs.routerhouse.xyz).
+
+- Free to integrate. Optional key: a Gully RPC key (https://app.gullyrpc.xyz/dashboard/keys) in \`ROUTERHOUSE_API_KEY\`;
+  without one a small per-IP limit applies. Never commit your key.
+- RouterHouse never signs: transactions go to your user's own wallet.
+- Routes at outside venues pass through the fill router contract (https://docs.routerhouse.xyz/fees/).
+- The chains come from the API (\`GET /v1/chains\`); a chain RouterHouse adds works here without changing code.
+`,
+  };
+  if (template === 'node' && PUBLISHED.sdk) return sdkNode(common, name, chain);
+  if (template === 'node') return fetchNode(common, name, chain);
+  return {
+    ...common,
+    'package.json': JSON.stringify({ name, private: true, type: 'module', scripts: { start: PUBLISHED.widget ? 'node serve.mjs' : 'node get-widget.mjs && node serve.mjs' } }, null, 2) + '\n',
+    ...(PUBLISHED.widget ? {} : { 'get-widget.mjs': `// Copies the RouterHouse widget file here once (until @routerhouse/widget is on npm). Node 18+.
+import { existsSync, writeFileSync } from 'node:fs';
+if (!existsSync('${WIDGET_FILE}')) {
+  const r = await fetch('${WIDGET_URL}');
+  if (!r.ok) { console.error('widget download failed: ' + r.status); process.exit(1); }
+  writeFileSync('${WIDGET_FILE}', Buffer.from(await r.arrayBuffer()));
+}
+` }),
     'index.html': `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${name}</title>
-  <script src="https://unpkg.com/@routerhouse/widget@${RANGES.widget}/dist/routerhouse-widget.js" defer></script>
+  <script src="${PUBLISHED.widget ? `https://unpkg.com/@routerhouse/widget@${RANGES.widget}/dist/routerhouse-widget.js` : `./${WIDGET_FILE}`}" defer></script>
 </head>
 <body>
   <!-- The chain menu lists every chain RouterHouse serves (read from the API). -->
@@ -148,8 +210,8 @@ export function create(opts, cwd = process.cwd(), chains = FALLBACK_CHAINS) {
   const name = basename(dir).toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^[._-]+/, '') || 'routerhouse-app';
   if (existsSync(dir) && readdirSync(dir).length) throw new Error(`${dir} is not empty`);
   mkdirSync(dir, { recursive: true });
-  const fs = files(opts.template, name, chain);
-  for (const [f, body] of Object.entries(fs)) writeFileSync(join(dir, f), body);
+  const fs = FOLDER_TEMPLATES.includes(opts.template) ? folderFiles(opts.template, name) : files(opts.template, name, chain);
+  for (const [f, body] of Object.entries(fs)) { mkdirSync(dirname(join(dir, f)), { recursive: true }); writeFileSync(join(dir, f), body); }
   return { dir, name, chain, files: Object.keys(fs) };
 }
 
@@ -157,7 +219,12 @@ const HELP = `create-routerhouse: start a RouterHouse by Gully Core project
 
   npm create routerhouse@latest my-app                       Node script that quotes a swap (template node)
   npm create routerhouse@latest my-app -- --template web     a page with the swap widget
-  options: --template node|web, --chain <short name or id> (any chain RouterHouse serves; default base)`;
+  npm create routerhouse@latest my-app -- --template backend    Node server: quote, order for your user's wallet, webhooks
+  npm create routerhouse@latest my-app -- --template nextjs     Next.js page: widget + server quote route + webhook route
+  npm create routerhouse@latest my-app -- --template vite       Vite page: widget + the routes compared (hosted builds, hash-checked)
+  npm create routerhouse@latest my-app -- --template bot        Node price-watch bot (quotes only)
+  npm create routerhouse@latest my-app -- --template python|go  quote + webhook check, standard library only
+  options: --template ${TEMPLATES.join('|')}, --chain <short name or id> (node and web; any chain RouterHouse serves; default base)`;
 
 async function main() {
   let o;
@@ -166,7 +233,8 @@ async function main() {
   try {
     const r = create(o, process.cwd(), await loadChains());
     console.log(`${ORANGE('╱╲ RouterHouse')} project ready: ${r.dir} (${r.chain.name})`);
-    console.log(o.template === 'node' ? `next: cd ${o.dir} && npm install && npm run quote` : `next: cd ${o.dir} && npm start`);
+    const NEXT = { node: PUBLISHED.sdk ? 'npm install && npm run quote' : 'npm run quote', web: 'npm start', backend: 'npm start', nextjs: 'npm install && npm run dev', vite: 'npm install && npm run dev', bot: 'npm start', python: 'python quote.py', go: 'go run .' };
+    console.log(`next: cd ${o.dir} && ${NEXT[o.template]}`);
     return 0;
   } catch (e) { console.error(`error: ${e.message}`); return 1; }
 }

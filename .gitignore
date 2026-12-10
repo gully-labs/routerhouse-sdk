@@ -3,3 +3,7 @@ dist
 *.tgz
 .DS_Store
 clients/python/**/__pycache__
+hosted-dist
+integrations/wordpress/dist
+integrations/wordpress/routerhouse-swap/assets/routerhouse-widget.js
+examples/.hosted

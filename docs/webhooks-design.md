@@ -1,25 +1,17 @@
-# Webhooks (DESIGN ONLY, not built, not live)
+# Webhooks (LIVE since 2026-12-09)
 
-Status: design. Single-chain swaps settle in one transaction the integrator already watches (`/v1/status/{tx}`), so
-webhooks start only with **cross-chain orders** (owner scope 2026-12-08: our own Hyperlane stack + the Gully Solver
-model), where an order has a life longer than one transaction.
+Single-chain orders today: `order.filled`, `order.failed`, `order.expired` per API key. The full guide is
+https://docs.routerhouse.xyz/webhooks/ ; the API is in https://api.routerhouse.xyz/openapi.json (tag `webhooks`).
 
-## Events
-| event | when | key fields |
-|---|---|---|
-| `order.filled` | the solver paid the output on the destination chain and the source leg settled | `orderId`, `srcChainId`, `srcTx`, `dstChainId`, `dstTx`, `inAmount`, `outAmount`, `filledAt` |
-| `order.failed` | the order can no longer be filled (expired, refused by limits, source leg reverted) | `orderId`, `reason` (`expired`, `limit`, `reverted`), `srcTx` |
-| `order.refunded` | the user's input went back to them on the source chain | `orderId`, `refundTx`, `refundAmount` |
+- Manage from your server with your key (`POST/GET /v1/webhooks`, `.../{id}/test`, `.../{id}/rotate-secret`,
+  `.../deliveries`, `.../deliveries/{id}/resend`; requests with an `Origin` header are refused) or in the dashboard
+  (https://app.routerhouse.xyz/dashboard/#webhooks). Public https URLs only, at most 5 per key, secret shown once.
+- `/v1/order` answers `orderId` when your key has an endpoint. Pass it to `/v1/status/{tx}?orderId=` after sending, or
+  read `/v1/orders/{orderId}`. A reverted swap emits no logs, so `order.failed` comes when you name the transaction.
+- Delivery: `POST {id, type, createdAt, data}` with `RouterHouse-Signature: t=<unix>,v1=<hex HMAC-SHA256(secret, "<t>.<raw body>")>`;
+  refuse t older than 5 minutes; `id` is the idempotency key. 2xx within 10 s; 8 attempts (30 s, 2 m, 10 m, 30 m, 1 h,
+  3 h, 6 h) then failed; no redirects followed.
+- Checks for every language in `examples/` (node-backend, nextjs-swap, python, go), all tested against
+  `examples/fixtures/webhook.json`.
 
-## Delivery
-- Registered per Gully RPC key in the developer console (shared with the Gully RPC portal): one HTTPS URL, the events
-  wanted, a secret shown once.
-- `POST` JSON `{ id, type, createdAt, data }`, header `RouterHouse-Signature: t=<unix>,v1=<hex HMAC-SHA256(secret, t + "." + body)>`;
-  receivers reject a timestamp older than 5 minutes. `id` is the idempotency key.
-- Retries on non-2xx or timeout (10 s): 8 attempts with backoff (30 s .. 6 h), then the delivery is marked failed and
-  shown in the console with a "send again" button; a test event button.
-- Nothing secret in a payload; addresses and hashes are public on chain anyway.
-
-## Not before
-- Cross-chain orders exist (fork rehearsal only today: gully-ops PR #1095).
-- The developer console exists (Gully RPC portal, phase 3 of the plan).
+Later: `order.refunded` with cross-chain orders (fork rehearsal only today).

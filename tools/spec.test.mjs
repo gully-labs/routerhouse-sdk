@@ -25,7 +25,7 @@ function fields(name) {
 }
 const props = (schema) => new Set(Object.keys((schema.allOf ? schema.allOf.at(-1) : schema).properties ?? {}));
 
-const MAP = { Quote: 'Quote', Order: 'Order', Chain: 'Chain', Venue: 'Venue', VenueList: 'VenueList', Status: 'TxStatus', Transaction: 'Transaction', Approval: 'ApprovalStep', VenueQuote: 'VenueQuote', FairPrice: 'FairPrice', ReferenceSide: 'ReferenceSide', Safety: 'Safety', WrapperFacts: 'WrapperFacts', StockList: 'StockList', StockQuote: 'StockQuote' };
+const MAP = { WebhookEndpoint: 'WebhookEndpoint', WebhookDelivery: 'WebhookDelivery', WebhookEvent: 'WebhookEvent', OrderState: 'OrderState', Quote: 'Quote', Order: 'Order', Chain: 'Chain', Venue: 'Venue', VenueList: 'VenueList', Status: 'TxStatus', Transaction: 'Transaction', Approval: 'ApprovalStep', VenueQuote: 'VenueQuote', FairPrice: 'FairPrice', ReferenceSide: 'ReferenceSide', Safety: 'Safety', WrapperFacts: 'WrapperFacts', StockList: 'StockList', StockQuote: 'StockQuote' };
 
 test('every response field in the spec is typed in the SDK', () => {
   for (const [schema, iface] of Object.entries(MAP)) {
@@ -38,7 +38,9 @@ test('every response field in the spec is typed in the SDK', () => {
 });
 
 test('every path in the spec has a client method, and the client calls no path the spec lacks', () => {
-  const want = { '/v1/chains': 'chains(', '/v1/chains/{chainId}/venues': 'venues(', '/v1/quote': 'quote(', '/v1/order': 'order(', '/v1/stocks': 'stocks(', '/v1/stocks/quote': 'stockQuote(', '/v1/status/{tx}': 'status(' };
+  const want = { '/v1/chains': 'chains(', '/v1/chains/{chainId}/venues': 'venues(', '/v1/quote': 'quote(', '/v1/order': 'order(', '/v1/stocks': 'stocks(', '/v1/stocks/quote': 'stockQuote(', '/v1/status/{tx}': 'status(',
+    '/v1/orders/{orderId}': 'orderState(', '/v1/public/{figure}': 'publicFigure(', '/v1/webhooks': "'/v1/webhooks'", '/v1/webhooks/{id}': 'update:', '/v1/webhooks/{id}/rotate-secret': 'rotate-secret', '/v1/webhooks/{id}/test': '/test`',
+    '/v1/webhooks/{id}/deliveries': '/deliveries$', '/v1/webhooks/deliveries': '/v1/webhooks/deliveries$', '/v1/webhooks/deliveries/{deliveryId}/resend': '/resend`' };
   assert.deepEqual(Object.keys(spec.paths).sort(), Object.keys(want).sort(), 'the spec paths changed: add a client method');
   for (const m of Object.values(want)) assert.ok(client.includes(m), `client.ts lacks ${m}`);
 });
@@ -49,11 +51,13 @@ test('every query parameter in the spec is sent by the SDK', () => {
   const solanaBody = client.slice(client.indexOf('function solanaQuery'), client.indexOf('const isSolana'));
   const solanaOnly = new Set([...solanaBody.matchAll(/q\.set\('(\w+)'/g)].map((m) => m[1]));
   const sent = [...client.replace(solanaBody, '').matchAll(/q\.set\('(\w+)'/g)].map((m) => m[1]);
+  const all = new Set([...sent, ...solanaOnly]);
   assert.ok(['inputMint', 'outputMint', 'dexes', 'feeAccount'].every((x) => solanaOnly.has(x)), 'solanaQuery sends the Solana parameters');
   for (const p of ['/v1/quote', '/v1/order', '/v1/stocks/quote']) {
-    for (const par of spec.paths[p].get.parameters) assert.ok(sent.includes(par.name), `${p} ?${par.name} is not sent by query() in client.ts`);
+    for (const par of spec.paths[p].get.parameters) assert.ok(all.has(par.name), `${p} ?${par.name} is not sent by the SDK`);
   }
-  for (const s of sent) assert.ok([...spec.paths['/v1/order'].get.parameters, ...spec.paths['/v1/stocks/quote'].get.parameters].some((x) => x.name === s), `client.ts sends ?${s}, which the spec does not list`);
+  const webhookParams = Object.entries(spec.paths).filter(([k]) => k.startsWith('/v1/webhooks')).flatMap(([, o]) => Object.values(o).flatMap((x) => x.parameters ?? []));
+  for (const s of sent) assert.ok([...webhookParams, ...spec.paths['/v1/order'].get.parameters, ...spec.paths['/v1/stocks/quote'].get.parameters].some((x) => x.name === s), `client.ts sends ?${s}, which the spec does not list`);
 });
 
 test('the API key header matches the spec', () => {
@@ -64,7 +68,7 @@ test('the API key header matches the spec', () => {
 test('error codes the spec names are typed', () => {
   const named = new Set(spec.components.schemas.Error.properties.error.properties.code.examples ?? []);
   // codes the spec names in response descriptions (e.g. "422 FAIR_PRICE_REFUSED")
-  for (const path of Object.values(spec.paths)) for (const r of Object.values(path.get.responses)) for (const m of String(r.description ?? '').matchAll(/\b([A-Z][A-Z_]{4,})\b/g)) named.add(m[1]);
+  for (const path of Object.values(spec.paths)) for (const op of Object.values(path)) for (const r of Object.values(op.responses ?? {})) for (const m of String(r.description ?? '').matchAll(/\b([A-Z][A-Z_]{4,})\b/g)) named.add(m[1]);
   assert.ok(named.has('FAIR_PRICE_REFUSED'), 'the scan found the codes');
   for (const c of named) if (!['CORS'].includes(c)) assert.ok(errors.includes(`'${c}'`), `error code ${c} (named by the spec) is not in RouterHouseErrorCode`);
 });

@@ -1,0 +1,21 @@
+meta {
+  name: Webhook endpoints of your key
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/v1/webhooks
+  body: none
+  auth: apikey
+}
+
+headers {
+  Accept: application/json
+}
+
+auth:apikey {
+  key: X-API-Key
+  value: {{apiKey}}
+  placement: header
+}

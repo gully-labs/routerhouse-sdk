@@ -1,0 +1,25 @@
+meta {
+  name: Send one webhook.test event now
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/v1/webhooks/:id/test
+  body: none
+  auth: apikey
+}
+
+params:path {
+  id: {{webhookId}}
+}
+
+headers {
+  Accept: application/json
+}
+
+auth:apikey {
+  key: X-API-Key
+  value: {{apiKey}}
+  placement: header
+}

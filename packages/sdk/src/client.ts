@@ -1,6 +1,6 @@
 import { RouterHouseError } from './errors.js';
 import { FALLBACK_CHAINS } from './chains.generated.js';
-import type { SolanaOrder, SolanaOrderParams, SolanaQuote, SolanaQuoteParams, Chain, Order, OrderParams, Quote, QuoteParams, StockList, StockQuote, StockQuoteParams, RateLimitInfo, TxStatus, VenueList, Hex, Transaction, Address, ApprovalStep } from './types.js';
+import type { SolanaOrder, SolanaOrderParams, SolanaQuote, SolanaQuoteParams, Chain, Order, OrderParams, Quote, QuoteParams, StockList, StockQuote, StockQuoteParams, RateLimitInfo, TxStatus, VenueList, Hex, Transaction, Address, ApprovalStep, OrderState, WebhookEndpoint, WebhookEndpointWithSecret, WebhookDelivery, WebhookEventType } from './types.js';
 
 export const DEFAULT_BASE_URL = 'https://api.routerhouse.xyz';
 
@@ -36,6 +36,7 @@ function query(p: QuoteParams & Partial<OrderParams>): string {
   if (p.taker) q.set('taker', p.taker);
   if (p.recipient) q.set('recipient', p.recipient);
   if (p.private) q.set('private', '1');
+  if (p.batch) q.set('batch', 'true');
   return q.toString();
 }
 
@@ -159,10 +160,48 @@ export class RouterHouse {
     return this.get(`/v1/stocks/quote?${q.toString()}`, signal);
   }
 
-  /** Status of a sent transaction. */
-  status(tx: Hex, chainId: number, signal?: AbortSignal): Promise<TxStatus> {
-    return this.get(`/v1/status/${encodeURIComponent(tx)}?chainId=${encodeURIComponent(String(chainId))}`, signal);
+  /** Status of a sent transaction. With your orderId (and API key) the answer also carries the order's state. */
+  status(tx: Hex, chainId: number, signal?: AbortSignal, orderId?: string): Promise<TxStatus> {
+    const o = orderId ? `&orderId=${encodeURIComponent(orderId)}` : '';
+    return this.get(`/v1/status/${encodeURIComponent(tx)}?chainId=${encodeURIComponent(String(chainId))}${o}`, signal);
   }
+
+  /**
+   * Public figures behind routerhouse.xyz (no key; aggregates only, never per caller): improvement, routes, venues,
+   * pairs, proof. `days` (7 or 30) applies to improvement and venues.
+   */
+  publicFigure(figure: 'improvement' | 'routes' | 'venues' | 'pairs' | 'proof', opts: { days?: 7 | 30 } = {}, signal?: AbortSignal): Promise<Record<string, unknown>> {
+    const d = opts.days ? `?days=${opts.days}` : '';
+    return this.get(`/v1/public/${encodeURIComponent(figure)}${d}`, signal);
+  }
+
+  /** An order you made with your API key: open, filled, failed or expired. Pass the tx hash once you sent it. */
+  orderState(orderId: string, tx?: Hex, signal?: AbortSignal): Promise<OrderState> {
+    const q = tx ? `?tx=${encodeURIComponent(tx)}` : '';
+    return this.get(`/v1/orders/${encodeURIComponent(orderId)}${q}`, signal);
+  }
+
+  /**
+   * Webhook endpoints for your API key (server to server only: never call these from a browser, they need your key).
+   * RouterHouse POSTs order.filled / order.failed / order.expired; check each request with verifyWebhookSignature().
+   */
+  readonly webhooks = {
+    list: (signal?: AbortSignal): Promise<{ endpoints: WebhookEndpoint[]; events: string[] }> => this.get('/v1/webhooks', signal),
+    create: (body: { url: string; events?: WebhookEventType[]; description?: string }, signal?: AbortSignal): Promise<WebhookEndpointWithSecret> => this.get('/v1/webhooks', signal, 'POST', body),
+    get: (id: string, signal?: AbortSignal): Promise<WebhookEndpoint> => this.get(`/v1/webhooks/${encodeURIComponent(id)}`, signal),
+    update: (id: string, body: { events?: WebhookEventType[]; active?: boolean }, signal?: AbortSignal): Promise<WebhookEndpoint> => this.get(`/v1/webhooks/${encodeURIComponent(id)}`, signal, 'PATCH', body),
+    delete: (id: string, signal?: AbortSignal): Promise<{ deleted: boolean }> => this.get(`/v1/webhooks/${encodeURIComponent(id)}`, signal, 'DELETE'),
+    rotateSecret: (id: string, signal?: AbortSignal): Promise<WebhookEndpointWithSecret> => this.get(`/v1/webhooks/${encodeURIComponent(id)}/rotate-secret`, signal, 'POST'),
+    test: (id: string, signal?: AbortSignal): Promise<{ deliveryId?: string; eventId?: string }> => this.get(`/v1/webhooks/${encodeURIComponent(id)}/test`, signal, 'POST'),
+    deliveries: (opts: { endpointId?: string; limit?: number } = {}, signal?: AbortSignal): Promise<{ deliveries: WebhookDelivery[] }> => {
+      const q = new URLSearchParams();
+      if (opts.limit !== undefined) q.set('limit', String(opts.limit));
+      if (opts.endpointId) { const s = q.toString(); return this.get(`/v1/webhooks/${encodeURIComponent(opts.endpointId)}/deliveries${s ? `?${s}` : ''}`, signal); }
+      const s = q.toString();
+      return this.get(`/v1/webhooks/deliveries${s ? `?${s}` : ''}`, signal);
+    },
+    resend: (deliveryId: string, signal?: AbortSignal): Promise<{ queued: boolean }> => this.get(`/v1/webhooks/deliveries/${encodeURIComponent(deliveryId)}/resend`, signal, 'POST'),
+  };
 
   /** Polls status() until the transaction is mined (success or reverted) or the timeout passes. */
   async waitForStatus(tx: Hex, chainId: number, { intervalMs = 2000, timeoutMs = 120000, signal }: { intervalMs?: number; timeoutMs?: number; signal?: AbortSignal } = {}): Promise<TxStatus> {
@@ -175,12 +214,13 @@ export class RouterHouse {
     }
   }
 
-  private async get<T>(path: string, signal?: AbortSignal): Promise<T> {
+  private async get<T>(path: string, signal?: AbortSignal, method = 'GET', body?: unknown): Promise<T> {
     for (let attempt = 0; ; attempt++) {
       try {
-        return await this.once<T>(path, signal);
+        return await this.once<T>(path, signal, method, body);
       } catch (e) {
-        if (!(e instanceof RouterHouseError) || !e.retryable || attempt >= this.retries || signal?.aborted) throw e;
+        // Only reads are retried: a POST/PATCH/DELETE may already have taken effect.
+        if (!(e instanceof RouterHouseError) || !e.retryable || attempt >= this.retries || signal?.aborted || method !== 'GET') throw e;
         const wait = e.retryAfter !== undefined ? e.retryAfter * 1000 : 500 * 2 ** attempt * (0.75 + Math.random() * 0.5);
         if (wait > this.maxRetryDelayMs) throw e;
         await sleep(wait, signal);
@@ -188,7 +228,7 @@ export class RouterHouse {
     }
   }
 
-  private async once<T>(path: string, signal?: AbortSignal): Promise<T> {
+  private async once<T>(path: string, signal?: AbortSignal, method = 'GET', payload?: unknown): Promise<T> {
     if (signal?.aborted) throw signal.reason ?? new Error('aborted');
     const ac = new AbortController();
     const t = setTimeout(() => ac.abort(), this.timeoutMs);
@@ -196,7 +236,12 @@ export class RouterHouse {
     signal?.addEventListener('abort', onAbort, { once: true });
     let res: Response;
     try {
-      res = await this.fetchFn(this.baseUrl + path, { headers: { accept: 'application/json', ...(this.apiKey ? { 'x-api-key': this.apiKey } : {}) }, signal: ac.signal });
+      res = await this.fetchFn(this.baseUrl + path, {
+        method,
+        headers: { accept: 'application/json', ...(payload !== undefined ? { 'content-type': 'application/json' } : {}), ...(this.apiKey ? { 'x-api-key': this.apiKey } : {}) },
+        ...(payload !== undefined ? { body: JSON.stringify(payload) } : {}),
+        signal: ac.signal,
+      });
     } catch (e) {
       if (signal?.aborted) throw e;
       throw new RouterHouseError(ac.signal.aborted ? 'RouterHouse did not answer in time' : 'Could not reach RouterHouse', ac.signal.aborted ? 'TIMEOUT' : 'NETWORK', 0);

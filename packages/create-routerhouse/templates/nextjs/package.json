@@ -1,0 +1,13 @@
+{
+  "name": "routerhouse-example-nextjs",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "widget": "node scripts/get-widget.mjs",
+    "dev": "npm run widget && next dev",
+    "build": "npm run widget && next build",
+    "start": "next start"
+  },
+  "dependencies": { "next": "16.5.1", "react": "19.2.1", "react-dom": "19.2.1" },
+  "devDependencies": { "typescript": "5.9.3", "@types/react": "19.2.7", "@types/node": "22.19.1" }
+}

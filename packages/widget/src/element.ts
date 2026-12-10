@@ -2,7 +2,7 @@
 // It never signs: every transaction goes to the wallet the visitor picks (EIP-6963 wallets such as the Gully Wallet,
 // MetaMask, Rabby, or window.ethereum), and the wallet asks the visitor. No innerHTML with data from the network.
 import {
-  RouterHouse, RouterHouseError, FALLBACK_CHAINS, tokensFor, chainName, executeOrder, eip1193Sender, formatUnits, parseUnits, bps,
+  RouterHouse, RouterHouseError, isEvmChain, FALLBACK_CHAINS, tokensFor, chainName, executeOrder, eip1193Sender, formatUnits, parseUnits, bps,
   type Quote, type TokenInfo, type Address, type ChainIdentity,
 } from '@routerhouse/sdk';
 import { CSS } from './styles.js';
@@ -90,7 +90,7 @@ export class RouterHouseSwapElement extends Base {
   }
   private loadChains() {
     this.client.getChains().then((c) => {
-      const next = c.filter((x) => x.family === 'evm' && x.status !== 'unavailable');
+      const next = c.filter(isEvmChain).filter((x) => x.family === 'evm' && x.status !== 'unavailable');
       const key = (l: readonly ChainIdentity[]) => l.map((x) => `${x.chainId}:${x.name}`).join(',');
       if (!next.length || key(next) === key(this.chains)) return;
       this.chains = next;

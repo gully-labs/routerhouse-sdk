@@ -1,0 +1,32 @@
+meta {
+  name: Add an endpoint (the signing secret is answered once)
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/v1/webhooks
+  body: json
+  auth: apikey
+}
+
+headers {
+  Accept: application/json
+}
+
+auth:apikey {
+  key: X-API-Key
+  value: {{apiKey}}
+  placement: header
+}
+
+body:json {
+  {
+    "url": "https://example.com/routerhouse-webhook",
+    "events": [
+      "order.filled",
+      "order.failed",
+      "order.expired"
+    ]
+  }
+}

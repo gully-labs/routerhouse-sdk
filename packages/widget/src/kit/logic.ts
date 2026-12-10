@@ -15,7 +15,7 @@ export function isTestnetChain(c: { chainId: number; name?: string; testnet?: bo
 
 export type ChainRow = { chainId: number; name: string; nativeToken: string; live: boolean; note: string | null };
 /** Chains for the chain picker: test networks dropped; a chain the API lists but does not serve shows "Swaps open soon". */
-export function chainRows(chains: ReadonlyArray<Chain | (ChainIdentity & { status?: string })>): ChainRow[] {
+export function chainRows(chains: ReadonlyArray<(Chain & { chainId: number }) | (ChainIdentity & { status?: string })>): ChainRow[] {
   return chains.filter((c) => !isTestnetChain(c as { chainId: number; name?: string })).map((c) => {
     const live = (c as { status?: string }).status === undefined || (c as { status?: string }).status === 'live';
     return { chainId: c.chainId, name: c.name, nativeToken: c.nativeToken, live, note: live ? null : 'Swaps open soon' };

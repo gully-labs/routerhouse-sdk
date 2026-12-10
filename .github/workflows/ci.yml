@@ -19,11 +19,24 @@ jobs:
       - name: package checks (file list, deps, publint, attw)
         if: matrix.node == 22
         run: npm run check:pkg
+      - name: hosted builds (released paths unchanged, pins current)
+        if: matrix.node == 22
+        run: npm run check:hosted
       - name: CLI smoke (no network)
         run: |
           node packages/cli/dist/cli.js --help | grep -q 'RouterHouse'
           NO_COLOR=1 node packages/cli/dist/cli.js --version
           cd "$RUNNER_TEMP" && node "$GITHUB_WORKSPACE/packages/create-routerhouse/bin/create.mjs" smoke-app && test -f smoke-app/quote.mjs
+  examples:
+    # every example: offline tests (webhook signature vector, parsers) + one live quote each, and the Next.js build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - name: hosted SDK + WordPress plugin files for the checks
+        run: npm ci --no-audit --no-fund && npm run build && node tools/build-hosted.mjs --out examples/.hosted && node integrations/wordpress/build.mjs
+      - run: LIVE=1 NEXT=1 WP=1 HOSTED_SDK=.hosted/sdk/$(node -p "require('./packages/sdk/package.json').version")/routerhouse-sdk.mjs bash tools/examples-check.sh
   live:
     # The repo against the live API: openapi.json and the generated chain list must match what the API serves.
     runs-on: ubuntu-latest

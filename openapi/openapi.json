@@ -4,7 +4,7 @@
     "title": "RouterHouse Order API",
     "version": "1.0.0",
     "summary": "One swap API for the chains RouterHouse by Gully Core serves.",
-    "description": "Quotes, ready-to-sign swap transactions (with their approval steps) and transaction status. Every quote is judged against an independent price (fairPrice) and carries pre-sign checks (safety); tokenised stocks are quoted with the issuer rules (trading opens after audit and counsel). Free to integrate. Keys are Gully RPC keys (one key, one plan); without a key a small per-IP limit applies. Every quote lists the venues it compared. A key may carry an allowed-origins list (Gully RPC dashboard): browser calls from other sites get 403 ORIGIN_NOT_ALLOWED. Routes at outside venues pass through GullyCoreFillRouter. Integrator fees are not supported yet.",
+    "description": "Quotes, ready-to-sign swap transactions (with their approval steps) and transaction status. Every quote is judged against an independent price (fairPrice) and carries pre-sign checks (safety); tokenised stocks are quoted with the issuer rules (trading opens after audit and counsel). Free to integrate. Keys are Gully RPC keys (one key, one plan); without a key a small per-IP limit applies. Every quote lists the venues it compared. A key may carry an allowed-origins list (Gully RPC dashboard): browser calls from other sites get 403 ORIGIN_NOT_ALLOWED. Routes at outside venues pass through GullyCoreFillRouter. Integrator fees are not supported yet. Webhooks: signed order.filled / order.failed / order.expired events per key.",
     "license": {
       "name": "MIT",
       "identifier": "MIT"
@@ -40,6 +40,14 @@
     },
     {
       "name": "stocks"
+    },
+    {
+      "name": "public",
+      "description": "Aggregates behind routerhouse.xyz: no key, nothing about callers."
+    },
+    {
+      "name": "webhooks",
+      "description": "Signed order events for your key. Manage from your server (requests with an Origin header are refused) or in the RouterHouse dashboard."
     }
   ],
   "paths": {
@@ -136,16 +144,26 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "integer",
-              "enum": [
-                8453,
-                56,
-                4663,
-                99901,
-                6714
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "enum": [
+                    8453,
+                    56,
+                    4663,
+                    99901,
+                    6714
+                  ]
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "solana"
+                  ]
+                }
               ]
             },
-            "description": "Base 8453, BNB Chain 56, Robinhood Chain 4663, Kinetiq Elysium 99901 (Gully Core pools only), Anubis 6714"
+            "description": "Base 8453, BNB Chain 56, Robinhood Chain 4663, Kinetiq Elysium 99901 (Gully Core pools only), Anubis 6714, or \"solana\" (alias: chain=solana). On Solana the token parameters are base58 mints (inputMint, outputMint), the taker is userPublicKey, and the answer is a SolanaQuote / SolanaOrder."
           }
         ],
         "responses": {
@@ -265,36 +283,62 @@
             "in": "query",
             "required": true,
             "schema": {
-              "type": "integer",
-              "enum": [
-                8453,
-                56,
-                4663,
-                99901,
-                6714
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "enum": [
+                    8453,
+                    56,
+                    4663,
+                    99901,
+                    6714
+                  ]
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "solana"
+                  ]
+                }
               ]
             },
-            "description": "Base 8453, BNB Chain 56, Robinhood Chain 4663, Kinetiq Elysium 99901 (Gully Core pools only), Anubis 6714"
+            "description": "Base 8453, BNB Chain 56, Robinhood Chain 4663, Kinetiq Elysium 99901 (Gully Core pools only), Anubis 6714, or \"solana\" (alias: chain=solana). On Solana the token parameters are base58 mints (inputMint, outputMint), the taker is userPublicKey, and the answer is a SolanaQuote / SolanaOrder."
           },
           {
             "name": "inputToken",
             "in": "query",
             "required": true,
             "schema": {
-              "type": "string",
-              "pattern": "^0x[0-9a-fA-F]{40}$"
+              "oneOf": [
+                {
+                  "type": "string",
+                  "pattern": "^0x[0-9a-fA-F]{40}$"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^[1-9A-HJ-NP-Za-km-z]{32,44}$"
+                }
+              ]
             },
-            "description": "Token you sell. 0x0000000000000000000000000000000000000000 (or 0xEeee...EEeE) = the native coin. Aliases: inputMint, tokenIn, sellToken."
+            "description": "Token you sell. On Solana: a base58 mint (So11111111111111111111111111111111111111112 = SOL). 0x0000000000000000000000000000000000000000 (or 0xEeee...EEeE) = the native coin. Aliases: inputMint, tokenIn, sellToken."
           },
           {
             "name": "outputToken",
             "in": "query",
             "required": true,
             "schema": {
-              "type": "string",
-              "pattern": "^0x[0-9a-fA-F]{40}$"
+              "oneOf": [
+                {
+                  "type": "string",
+                  "pattern": "^0x[0-9a-fA-F]{40}$"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^[1-9A-HJ-NP-Za-km-z]{32,44}$"
+                }
+              ]
             },
-            "description": "Token you buy. Aliases: outputMint, tokenOut, buyToken."
+            "description": "Token you buy. On Solana: a base58 mint. Aliases: outputMint, tokenOut, buyToken."
           },
           {
             "name": "amount",
@@ -316,7 +360,7 @@
                 {
                   "type": "integer",
                   "minimum": 0,
-                  "maximum": 5000
+                  "maximum": 1000
                 },
                 {
                   "type": "string",
@@ -326,7 +370,7 @@
                 }
               ]
             },
-            "description": "\"auto\" (default: 2 x price impact + 30 bps, 30..300 bps) or a fixed number of basis points."
+            "description": "\"auto\" (default: 2 x price impact + 30 bps, 30..300 bps) or a fixed number of basis points, at most 1000 (10 %). Above that: 422 SLIPPAGE_TOO_HIGH."
           },
           {
             "name": "venues",
@@ -336,6 +380,15 @@
               "type": "string"
             },
             "description": "Comma-separated venue ids to allow (from /v1/chains/{chainId}/venues)."
+          },
+          {
+            "name": "dexes",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Solana only: comma-separated venue names to allow, e.g. DeepSwap,DEEP Curve (names from /v1/chains/solana/venues). A venue that is not routed (enabled: false there) is dropped; naming only such venues answers 422 VENUE_NOT_AVAILABLE."
           },
           {
             "name": "excludeVenues",
@@ -354,7 +407,17 @@
               "type": "integer",
               "minimum": 0
             },
-            "description": "Integrator fee. NOT SUPPORTED YET: any value above 0 is refused with 422 NOT_SUPPORTED_YET (it needs FillRouter v2)."
+            "description": "Integrator fee. EVM chains: not supported yet, any value above 0 is refused with 422 NOT_SUPPORTED_YET (it needs FillRouter v2). Solana: 0..1000 bps, paid in the same transaction to feeAccount."
+          },
+          {
+            "name": "feeAccount",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9A-HJ-NP-Za-km-z]{32,44}$"
+            },
+            "description": "Solana only: where the integrator fee goes (a token account of the fee mint, or a wallet when the fee mint is SOL)."
           },
           {
             "name": "feeRecipient",
@@ -415,7 +478,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Quote"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Quote"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SolanaQuote"
+                    }
+                  ]
                 }
               }
             }
@@ -461,7 +531,7 @@
             }
           },
           "422": {
-            "description": "Not supported yet (integrator fee)",
+            "description": "SLIPPAGE_TOO_HIGH (slippageBps above 1000) or not supported yet (integrator fee)",
             "content": {
               "application/json": {
                 "schema": {
@@ -501,43 +571,69 @@
           "swap"
         ],
         "summary": "Quote + ready-to-sign transaction",
-        "description": "Builds the swap transaction for the taker and simulates it from the taker. When the taker must approve first, approvals[] holds the approval transactions and transaction is null: send them, then ask again. RouterHouse never signs.",
+        "description": "Builds the swap transaction for the taker and simulates it from the taker. When the taker must approve first, approvals[] holds the approval transactions and transaction is null: send them, then ask again. A smart account that confirms several calls at once passes batch=true and gets the approvals and the transaction together (batch.calls), simulated as one batch from the taker. Approvals are for the exact amount; nothing stays approved after the swap. RouterHouse never signs.",
         "parameters": [
           {
             "name": "chainId",
             "in": "query",
             "required": true,
             "schema": {
-              "type": "integer",
-              "enum": [
-                8453,
-                56,
-                4663,
-                99901,
-                6714
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "enum": [
+                    8453,
+                    56,
+                    4663,
+                    99901,
+                    6714
+                  ]
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "solana"
+                  ]
+                }
               ]
             },
-            "description": "Base 8453, BNB Chain 56, Robinhood Chain 4663, Kinetiq Elysium 99901 (Gully Core pools only), Anubis 6714"
+            "description": "Base 8453, BNB Chain 56, Robinhood Chain 4663, Kinetiq Elysium 99901 (Gully Core pools only), Anubis 6714, or \"solana\" (alias: chain=solana). On Solana the token parameters are base58 mints (inputMint, outputMint), the taker is userPublicKey, and the answer is a SolanaQuote / SolanaOrder."
           },
           {
             "name": "inputToken",
             "in": "query",
             "required": true,
             "schema": {
-              "type": "string",
-              "pattern": "^0x[0-9a-fA-F]{40}$"
+              "oneOf": [
+                {
+                  "type": "string",
+                  "pattern": "^0x[0-9a-fA-F]{40}$"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^[1-9A-HJ-NP-Za-km-z]{32,44}$"
+                }
+              ]
             },
-            "description": "Token you sell. 0x0000000000000000000000000000000000000000 (or 0xEeee...EEeE) = the native coin. Aliases: inputMint, tokenIn, sellToken."
+            "description": "Token you sell. On Solana: a base58 mint (So11111111111111111111111111111111111111112 = SOL). 0x0000000000000000000000000000000000000000 (or 0xEeee...EEeE) = the native coin. Aliases: inputMint, tokenIn, sellToken."
           },
           {
             "name": "outputToken",
             "in": "query",
             "required": true,
             "schema": {
-              "type": "string",
-              "pattern": "^0x[0-9a-fA-F]{40}$"
+              "oneOf": [
+                {
+                  "type": "string",
+                  "pattern": "^0x[0-9a-fA-F]{40}$"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^[1-9A-HJ-NP-Za-km-z]{32,44}$"
+                }
+              ]
             },
-            "description": "Token you buy. Aliases: outputMint, tokenOut, buyToken."
+            "description": "Token you buy. On Solana: a base58 mint. Aliases: outputMint, tokenOut, buyToken."
           },
           {
             "name": "amount",
@@ -559,7 +655,7 @@
                 {
                   "type": "integer",
                   "minimum": 0,
-                  "maximum": 5000
+                  "maximum": 1000
                 },
                 {
                   "type": "string",
@@ -569,7 +665,7 @@
                 }
               ]
             },
-            "description": "\"auto\" (default: 2 x price impact + 30 bps, 30..300 bps) or a fixed number of basis points."
+            "description": "\"auto\" (default: 2 x price impact + 30 bps, 30..300 bps) or a fixed number of basis points, at most 1000 (10 %). Above that: 422 SLIPPAGE_TOO_HIGH."
           },
           {
             "name": "venues",
@@ -579,6 +675,15 @@
               "type": "string"
             },
             "description": "Comma-separated venue ids to allow (from /v1/chains/{chainId}/venues)."
+          },
+          {
+            "name": "dexes",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Solana only: comma-separated venue names to allow, e.g. DeepSwap,DEEP Curve (names from /v1/chains/solana/venues). A venue that is not routed (enabled: false there) is dropped; naming only such venues answers 422 VENUE_NOT_AVAILABLE."
           },
           {
             "name": "excludeVenues",
@@ -597,7 +702,17 @@
               "type": "integer",
               "minimum": 0
             },
-            "description": "Integrator fee. NOT SUPPORTED YET: any value above 0 is refused with 422 NOT_SUPPORTED_YET (it needs FillRouter v2)."
+            "description": "Integrator fee. EVM chains: not supported yet, any value above 0 is refused with 422 NOT_SUPPORTED_YET (it needs FillRouter v2). Solana: 0..1000 bps, paid in the same transaction to feeAccount."
+          },
+          {
+            "name": "feeAccount",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9A-HJ-NP-Za-km-z]{32,44}$"
+            },
+            "description": "Solana only: where the integrator fee goes (a token account of the fee mint, or a wallet when the fee mint is SOL)."
           },
           {
             "name": "feeRecipient",
@@ -628,10 +743,18 @@
             "in": "query",
             "required": true,
             "schema": {
-              "type": "string",
-              "pattern": "^0x[0-9a-fA-F]{40}$"
+              "oneOf": [
+                {
+                  "type": "string",
+                  "pattern": "^0x[0-9a-fA-F]{40}$"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^[1-9A-HJ-NP-Za-km-z]{32,44}$"
+                }
+              ]
             },
-            "description": "The wallet that signs and sends. The transaction is simulated from it. Aliases: userPublicKey, sender."
+            "description": "The wallet that signs and sends. On Solana: the base58 wallet (alias userPublicKey). The transaction is simulated from it. Aliases: userPublicKey, sender."
           },
           {
             "name": "recipient",
@@ -642,6 +765,15 @@
               "pattern": "^0x[0-9a-fA-F]{40}$"
             },
             "description": "Who receives the output (default: the taker)."
+          },
+          {
+            "name": "batch",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "true when the taker is a smart account that confirms several calls at once (EIP-5792 wallet_sendCalls). A swap that needs an approval then comes back with approvals[] AND transaction, simulated together, plus batch.calls to send as one atomic batch. Default false."
           }
         ],
         "responses": {
@@ -678,7 +810,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Order"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Order"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SolanaOrder"
+                    }
+                  ]
                 }
               }
             }
@@ -734,7 +873,7 @@
             }
           },
           "422": {
-            "description": "FAIR_PRICE_REFUSED (the route gives much less than the independent price), STOCK_TRADING_CLOSED (tokenised stocks: quotes only until audit and counsel), simulation failed, venue filter not buildable, or not supported yet",
+            "description": "SLIPPAGE_TOO_HIGH (slippageBps above 1000), FAIR_PRICE_REFUSED (the route gives much less than the independent price), STOCK_TRADING_CLOSED (tokenised stocks: quotes only until audit and counsel), simulation failed, venue filter not buildable, or not supported yet",
             "content": {
               "application/json": {
                 "schema": {
@@ -915,7 +1054,7 @@
                 8453
               ]
             },
-            "description": "Base 8453, BNB Chain 56, Robinhood Chain 4663, Kinetiq Elysium 99901 (Gully Core pools only), Anubis 6714"
+            "description": "Base 8453, BNB Chain 56, Robinhood Chain 4663, Kinetiq Elysium 99901 (Gully Core pools only), Anubis 6714, or \"solana\" (alias: chain=solana). On Solana the token parameters are base58 mints (inputMint, outputMint), the taker is userPublicKey, and the answer is a SolanaQuote / SolanaOrder."
           },
           {
             "name": "token",
@@ -1057,6 +1196,71 @@
         "x-try-it": true
       }
     },
+    "/v1/public/{figure}": {
+      "get": {
+        "operationId": "getPublicFigure",
+        "tags": [
+          "public"
+        ],
+        "summary": "Public figures behind routerhouse.xyz (no key)",
+        "description": "Aggregates from quotes this API answered, never per caller: improvement (how much more the picked route returned than the best single venue and than the lowest venue, per chain and day), routes (the last routes, anonymised: chain, token symbols, venues, an amount band, the minute), venues (how often each venue was quoted and picked), pairs (the most-quoted pairs of well-known tokens), proof (uptime and check times from status.routerhouse.xyz, live chains and venues). Quotes in Private mode, cached answers and filtered routes are not counted. Its own small per-address limit; cached up to a minute.",
+        "parameters": [
+          {
+            "name": "figure",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "improvement",
+                "routes",
+                "venues",
+                "pairs",
+                "proof"
+              ]
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "enum": [
+                7,
+                30
+              ],
+              "default": 7
+            },
+            "description": "Window for improvement and venues"
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "The figure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-try-it": true
+      }
+    },
     "/v1/status/{tx}": {
       "get": {
         "operationId": "getStatus",
@@ -1089,6 +1293,16 @@
               ]
             },
             "description": "Base 8453, BNB Chain 56, Robinhood Chain 4663, Kinetiq Elysium 99901 (Gully Core pools only), Anubis 6714"
+          },
+          {
+            "name": "orderId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^ord_[0-9a-f]{24}$"
+            },
+            "description": "With your key: the order this transaction belongs to. When the transaction is the order's own swap, the order closes now (filled or failed) and its webhooks fire; the answer then carries order."
           }
         ],
         "responses": {
@@ -1193,6 +1407,1178 @@
         },
         "x-try-it": true
       }
+    },
+    "/v1/orders/{orderId}": {
+      "get": {
+        "operationId": "getTrackedOrder",
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "A watched order (one with a webhook)",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^ord_[0-9a-f]{24}$"
+            }
+          },
+          {
+            "name": "tx",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^0x[0-9a-fA-F]{64}$"
+            },
+            "description": "The transaction you sent for it: checked now"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Order",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderState"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "KEY_REQUIRED or invalid key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SERVER_ONLY: manage webhooks from your server (no Origin header) or in the RouterHouse dashboard",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found for this key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit reached (see Retry-After)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Retry shortly",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-try-it": false
+      }
+    },
+    "/v1/webhooks": {
+      "get": {
+        "operationId": "listWebhooks",
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Webhook endpoints of your key",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Endpoints",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "endpoints": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/WebhookEndpoint"
+                      }
+                    },
+                    "events": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "KEY_REQUIRED or invalid key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SERVER_ONLY: manage webhooks from your server (no Origin header) or in the RouterHouse dashboard",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found for this key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit reached (see Retry-After)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Retry shortly",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-try-it": false
+      },
+      "post": {
+        "operationId": "createWebhook",
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Add an endpoint (the signing secret is answered once)",
+        "description": "Public https URLs only; at most 5 per key. Events default to all three.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "url"
+                ],
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "events": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "order.filled",
+                        "order.failed",
+                        "order.expired"
+                      ]
+                    }
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 80
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookEndpointWithSecret"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad url or events",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "KEY_REQUIRED or invalid key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SERVER_ONLY: manage webhooks from your server (no Origin header) or in the RouterHouse dashboard",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found for this key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "TOO_MANY_ENDPOINTS or DUPLICATE_ENDPOINT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit reached (see Retry-After)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Retry shortly",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-try-it": false
+      }
+    },
+    "/v1/webhooks/{id}": {
+      "get": {
+        "operationId": "getWebhook",
+        "tags": [
+          "webhooks"
+        ],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^whe_[0-9a-f]{24}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Endpoint",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookEndpoint"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "KEY_REQUIRED or invalid key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SERVER_ONLY: manage webhooks from your server (no Origin header) or in the RouterHouse dashboard",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found for this key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit reached (see Retry-After)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Retry shortly",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-try-it": false
+      },
+      "patch": {
+        "operationId": "updateWebhook",
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Change events or pause (active: false)",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^whe_[0-9a-f]{24}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "events": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "order.filled",
+                        "order.failed",
+                        "order.expired"
+                      ]
+                    }
+                  },
+                  "active": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Endpoint",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookEndpoint"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "KEY_REQUIRED or invalid key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SERVER_ONLY: manage webhooks from your server (no Origin header) or in the RouterHouse dashboard",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found for this key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit reached (see Retry-After)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Retry shortly",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-try-it": false
+      },
+      "delete": {
+        "operationId": "deleteWebhook",
+        "tags": [
+          "webhooks"
+        ],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^whe_[0-9a-f]{24}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted"
+          },
+          "401": {
+            "description": "KEY_REQUIRED or invalid key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SERVER_ONLY: manage webhooks from your server (no Origin header) or in the RouterHouse dashboard",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found for this key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit reached (see Retry-After)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Retry shortly",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-try-it": false
+      }
+    },
+    "/v1/webhooks/{id}/rotate-secret": {
+      "post": {
+        "operationId": "rotateWebhookSecret",
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "New signing secret (answered once; the old one stops at once)",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^whe_[0-9a-f]{24}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Rotated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookEndpointWithSecret"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "KEY_REQUIRED or invalid key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SERVER_ONLY: manage webhooks from your server (no Origin header) or in the RouterHouse dashboard",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found for this key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit reached (see Retry-After)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Retry shortly",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-try-it": false
+      }
+    },
+    "/v1/webhooks/{id}/test": {
+      "post": {
+        "operationId": "testWebhook",
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Send one webhook.test event now",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^whe_[0-9a-f]{24}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "How the delivery went",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "deliveryId": {
+                      "type": "string"
+                    },
+                    "eventId": {
+                      "type": "string"
+                    },
+                    "delivered": {
+                      "type": "boolean"
+                    },
+                    "status": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "ms": {
+                      "type": "integer"
+                    },
+                    "error": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "KEY_REQUIRED or invalid key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SERVER_ONLY: manage webhooks from your server (no Origin header) or in the RouterHouse dashboard",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found for this key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit reached (see Retry-After)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Retry shortly",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-try-it": false
+      }
+    },
+    "/v1/webhooks/{id}/deliveries": {
+      "get": {
+        "operationId": "listWebhookDeliveries",
+        "tags": [
+          "webhooks"
+        ],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^whe_[0-9a-f]{24}$"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50
+            },
+            "description": "How many, newest first"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deliveries",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "deliveries": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/WebhookDelivery"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "KEY_REQUIRED or invalid key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SERVER_ONLY: manage webhooks from your server (no Origin header) or in the RouterHouse dashboard",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found for this key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit reached (see Retry-After)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Retry shortly",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-try-it": false
+      }
+    },
+    "/v1/webhooks/deliveries": {
+      "get": {
+        "operationId": "listAllWebhookDeliveries",
+        "tags": [
+          "webhooks"
+        ],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "endpointId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Only this endpoint"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50
+            },
+            "description": "How many, newest first"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deliveries",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "deliveries": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/WebhookDelivery"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "KEY_REQUIRED or invalid key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SERVER_ONLY: manage webhooks from your server (no Origin header) or in the RouterHouse dashboard",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found for this key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit reached (see Retry-After)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Retry shortly",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-try-it": false
+      }
+    },
+    "/v1/webhooks/deliveries/{deliveryId}/resend": {
+      "post": {
+        "operationId": "resendWebhookDelivery",
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Queue the same event again (same event id)",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "deliveryId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^whd_[0-9a-f]{24}$"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Queued"
+          },
+          "401": {
+            "description": "KEY_REQUIRED or invalid key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SERVER_ONLY: manage webhooks from your server (no Origin header) or in the RouterHouse dashboard",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found for this key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit reached (see Retry-After)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Retry shortly",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-try-it": false
+      }
+    }
+  },
+  "webhooks": {
+    "orderEvent": {
+      "post": {
+        "summary": "An order event, POSTed to your endpoint",
+        "description": "Header RouterHouse-Signature: t=<unix>,v1=<hex HMAC-SHA256(secret, \"<t>.<raw body>\")>. Refuse a t older than 5 minutes; keep event ids you handled (retries and resends reuse the id). Answer 2xx within 10 s; anything else is retried 7 more times over about 11 hours (30 s, 2 m, 10 m, 30 m, 1 h, 3 h, 6 h). Redirects are not followed.",
+        "parameters": [
+          {
+            "name": "RouterHouse-Signature",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "RouterHouse-Event-Id",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "RouterHouse-Event-Type",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookEvent"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Received"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1210,6 +2596,281 @@
       }
     },
     "schemas": {
+      "WebhookEndpoint": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^whe_[0-9a-f]{24}$"
+          },
+          "url": {
+            "type": "string"
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "order.filled",
+                "order.failed",
+                "order.expired"
+              ]
+            }
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "secretHint": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        }
+      },
+      "WebhookEndpointWithSecret": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/WebhookEndpoint"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "secret": {
+                "type": "string",
+                "pattern": "^whsec_",
+                "description": "Shown once"
+              },
+              "secretNote": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "WebhookDelivery": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "eventId": {
+            "type": "string"
+          },
+          "endpointId": {
+            "type": "string"
+          },
+          "type": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "orderId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "sending",
+              "delivered",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "attempts": {
+            "type": "integer"
+          },
+          "nextAttemptAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lastStatus": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "lastError": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lastAttemptAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lastMs": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        }
+      },
+      "WebhookEvent": {
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "createdAt",
+          "data"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^evt_",
+            "description": "Idempotency key: the same event id on every retry and resend"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "order.filled",
+              "order.failed",
+              "order.expired",
+              "webhook.test"
+            ]
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "data": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderState"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      null,
+                      "reverted",
+                      "deadline-passed"
+                    ]
+                  },
+                  "explorerUrl": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "OrderState": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string"
+          },
+          "chainId": {
+            "type": "integer"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "filled",
+              "failed",
+              "expired"
+            ]
+          },
+          "inputToken": {
+            "type": "string",
+            "pattern": "^0x[0-9a-fA-F]{40}$"
+          },
+          "outputToken": {
+            "type": "string",
+            "pattern": "^0x[0-9a-fA-F]{40}$"
+          },
+          "amountIn": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "Integer in the token's smallest unit, as a decimal string"
+          },
+          "minOutAmount": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "Integer in the token's smallest unit, as a decimal string"
+          },
+          "outAmount": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What the recipient got (Transfer logs of the output token, or the fill router's Filled event for the native coin); null when not readable"
+          },
+          "taker": {
+            "type": "string",
+            "pattern": "^0x[0-9a-fA-F]{40}$"
+          },
+          "recipient": {
+            "type": "string",
+            "pattern": "^0x[0-9a-fA-F]{40}$"
+          },
+          "router": {
+            "type": "string",
+            "pattern": "^0x[0-9a-fA-F]{40}$"
+          },
+          "via": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tx": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "blockNumber": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "deadline": {
+            "type": "integer",
+            "description": "ms since 1970"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "closedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
       "Error": {
         "type": "object",
         "required": [
@@ -1526,6 +3187,14 @@
               "next"
             ],
             "properties": {
+              "orderId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^ord_[0-9a-f]{24}$",
+                "description": "Set when your key has a webhook endpoint: RouterHouse watches this order and sends order.filled, order.failed or order.expired. Pass it to /v1/status/{tx}?orderId= after sending, or read /v1/orders/{orderId}."
+              },
               "taker": {
                 "type": "string",
                 "pattern": "^0x[0-9a-fA-F]{40}$"
@@ -1545,7 +3214,37 @@
                 "items": {
                   "$ref": "#/components/schemas/Approval"
                 },
-                "description": "Send these first when present; then ask /v1/order again. transaction is null until then."
+                "description": "Exact-amount approvals the swap needs. Without batch: send them first, then ask /v1/order again (transaction is null until then). With batch=true: they come with the transaction and go out together as batch.calls."
+              },
+              "batch": {
+                "type": "object",
+                "description": "Only with batch=true when the swap needs approvals: the calls to send from the taker as ONE atomic batch, in order. The swap alone would revert.",
+                "properties": {
+                  "atomicRequired": {
+                    "type": "boolean"
+                  },
+                  "calls": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "chainId": {
+                          "type": "integer"
+                        },
+                        "to": {
+                          "type": "string",
+                          "pattern": "^0x[0-9a-fA-F]{40}$"
+                        },
+                        "data": {
+                          "type": "string"
+                        },
+                        "value": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
               },
               "transaction": {
                 "oneOf": [
@@ -1654,6 +3353,17 @@
               "string",
               "null"
             ]
+          },
+          "order": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/OrderState"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only with ?orderId= and your key"
           }
         }
       },
@@ -1684,8 +3394,62 @@
               "gap-refuse",
               "reference-mismatch",
               "no-reference",
+              "reference-stale",
+              "reference-depeg",
               "no-effective-price"
-            ]
+            ],
+            "description": "no-reference / reference-stale / reference-depeg: verdict none, and text says in plain words that no reference price is available (reference-stale names the stale feed and its age; reference-depeg names the stablecoin that is more than 1 % off its $1 peg)."
+          },
+          "depeg": {
+            "type": "object",
+            "description": "Only with code reference-depeg.",
+            "properties": {
+              "token": {
+                "type": "string"
+              },
+              "symbol": {
+                "type": "string"
+              },
+              "usd": {
+                "type": "number"
+              },
+              "offBps": {
+                "type": "integer"
+              }
+            }
+          },
+          "stale": {
+            "type": "object",
+            "description": "Only with code reference-stale: the feed that has no fresh round.",
+            "properties": {
+              "feed": {
+                "type": "string"
+              },
+              "pair": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "stale",
+                  "paused",
+                  "missing",
+                  "unreachable"
+                ]
+              },
+              "updatedAt": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "ageSec": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            }
           },
           "deviationBps": {
             "type": [
@@ -1799,7 +3563,29 @@
             ]
           },
           "summaryText": {
-            "type": "string"
+            "type": "string",
+            "description": "Plain words. When any check that applied did not run, it says \"Not checked:\" and names them; no-red-flags is only said when every check that applied ran."
+          },
+          "notChecked": {
+            "type": "array",
+            "description": "Checks that applied to this trade but did not run for this quote (timed out, could not be simulated, router busy).",
+            "items": {
+              "type": "object",
+              "properties": {
+                "check": {
+                  "type": "string",
+                  "enum": [
+                    "transfer-out",
+                    "sell-back",
+                    "transfer-in",
+                    "liquidity"
+                  ]
+                },
+                "text": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "risks": {
             "type": "array",
@@ -2333,7 +4119,18 @@
         "type": "object",
         "properties": {
           "chainId": {
-            "type": "integer"
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string",
+                "const": "solana"
+              }
+            ]
+          },
+          "explorer": {
+            "type": "string"
           },
           "name": {
             "type": "string"
@@ -2381,10 +4178,6 @@
               "address": {
                 "type": "string",
                 "pattern": "^0x[0-9a-fA-F]{40}$"
-              },
-              "audited": {
-                "type": "boolean",
-                "const": false
               }
             }
           }
@@ -2407,6 +4200,174 @@
           }
         }
       },
+      "SolanaQuote": {
+        "type": "object",
+        "description": "chain=solana: the RouterHouse Solana router's quote (DFlow-shaped). The router fee (0.15 % on legs outside Gully Core pools) and platformFee are inside the amounts.",
+        "properties": {
+          "chain": {
+            "type": "string",
+            "const": "solana"
+          },
+          "inputMint": {
+            "type": "string",
+            "pattern": "^[1-9A-HJ-NP-Za-km-z]{32,44}$"
+          },
+          "outputMint": {
+            "type": "string",
+            "pattern": "^[1-9A-HJ-NP-Za-km-z]{32,44}$"
+          },
+          "inAmount": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "Integer in the token's smallest unit, as a decimal string"
+          },
+          "outAmount": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "Integer in the token's smallest unit, as a decimal string"
+          },
+          "otherAmountThreshold": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "Integer in the token's smallest unit, as a decimal string"
+          },
+          "slippageBps": {
+            "type": "integer"
+          },
+          "priceImpactPct": {
+            "type": "string"
+          },
+          "routePlan": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "gullyFee": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "amount": {
+                "type": "string",
+                "pattern": "^[0-9]+$",
+                "description": "Integer in the token's smallest unit, as a decimal string"
+              },
+              "feeBps": {
+                "type": "integer"
+              },
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "inputMint",
+                  "outputMint"
+                ]
+              },
+              "mint": {
+                "type": "string",
+                "pattern": "^[1-9A-HJ-NP-Za-km-z]{32,44}$"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "charged",
+                  "none",
+                  "not_configured",
+                  "no_fee_account"
+                ]
+              },
+              "paidAs": {
+                "type": "string",
+                "enum": [
+                  "lamports",
+                  "token"
+                ]
+              }
+            }
+          },
+          "platformFee": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "amount": {
+                "type": "string",
+                "pattern": "^[0-9]+$",
+                "description": "Integer in the token's smallest unit, as a decimal string"
+              },
+              "feeBps": {
+                "type": "integer"
+              },
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "inputMint",
+                  "outputMint"
+                ]
+              },
+              "mint": {
+                "type": "string",
+                "pattern": "^[1-9A-HJ-NP-Za-km-z]{32,44}$"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "charged",
+                  "none",
+                  "not_configured",
+                  "no_fee_account"
+                ]
+              },
+              "paidAs": {
+                "type": "string",
+                "enum": [
+                  "lamports",
+                  "token"
+                ]
+              }
+            }
+          },
+          "requestId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "SolanaOrder": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/SolanaQuote"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "transaction": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Base64 versioned transaction for the taker to sign (RouterHouse never signs)"
+              },
+              "lastValidBlockHeight": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            }
+          }
+        ]
+      },
       "Venue": {
         "type": "object",
         "properties": {
@@ -2419,15 +4380,54 @@
           "kind": {
             "type": "string"
           },
+          "type": {
+            "type": "string",
+            "description": "Solana"
+          },
           "via": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "gully-core-pools",
+              "fill-router",
+              "solana-router"
+            ]
           },
           "contract": {
-            "type": "string",
-            "pattern": "^0x[0-9a-fA-F]{40}$"
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^0x[0-9a-fA-F]{40}$"
+              },
+              {
+                "type": "string",
+                "pattern": "^[1-9A-HJ-NP-Za-km-z]{32,44}$"
+              }
+            ],
+            "description": "EVM: the contract swaps go through. Solana: the venue's program id"
+          },
+          "programs": {
+            "type": "object",
+            "description": "Solana: the venue's program ids"
           },
           "enabled": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "Routed today. Solana: the live router serves the venue and RouterHouse has not switched it off"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "on",
+              "testing",
+              "off"
+            ],
+            "description": "Solana: the venue registry status. testing = routed, with an open point in its written review. off = not routed, also when named in dexes"
+          },
+          "default": {
+            "type": "boolean",
+            "description": "Solana: used when the caller names no dexes"
+          },
+          "graduatesTo": {
+            "type": "string"
           },
           "routerFeeBps": {
             "type": [
@@ -2441,7 +4441,21 @@
         "type": "object",
         "properties": {
           "chainId": {
-            "type": "integer"
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string",
+                "const": "solana"
+              }
+            ]
+          },
+          "routerFee": {
+            "type": "object"
+          },
+          "registrySha256": {
+            "type": "string"
           },
           "routers": {
             "type": "object"

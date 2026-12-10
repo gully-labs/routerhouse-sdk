@@ -1,0 +1,19 @@
+meta {
+  name: Tokenised stocks on one chain, with the issuer's rules
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/v1/stocks?chainId=8453
+  body: none
+  auth: none
+}
+
+params:query {
+  chainId: 8453
+}
+
+headers {
+  Accept: application/json
+}

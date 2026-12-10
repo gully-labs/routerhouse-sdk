@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Swap with RouterHouse (hosted build, no install)</title>
+  <!-- One line, nothing to download or build. The path is version-pinned and never changes; the integrity value
+       makes the browser refuse any other bytes. Every file and hash: https://routerhouse.xyz/sdk/manifest.json -->
+  <script src="https://routerhouse.xyz/sdk/0.1.0/routerhouse-widget.js"
+          integrity="sha384-a9jl9DL5rqdtY6tF3jBSbcQqlYeLN+LApHNJiOhQSuLPs6qr0QVeEra7642qcfh2"
+          crossorigin="anonymous" defer></script>
+  <style>body { margin: 0; min-height: 100vh; display: grid; place-items: center; gap: 16px; background: #0b0b0c; color: #e8e6e1; font-family: system-ui, sans-serif; } pre { margin: 0; font-size: 13px; }</style>
+</head>
+<body>
+  <!-- chain: 8453 Base, 56 BNB Chain, 4663 Robinhood Chain, 99901 Kinetiq Elysium. The visitor's own wallet signs. -->
+  <routerhouse-swap chain="8453" sell="ETH" buy="USDC" theme="dark"></routerhouse-swap>
+  <pre id="q">Asking for a quote…</pre>
+  <script type="module">
+    // Optional: the SDK as an ES module from the same hosted path (quotes only here; nothing is signed).
+    import { RouterHouse } from 'https://routerhouse.xyz/sdk/0.1.0/routerhouse-sdk.mjs';
+    const rh = new RouterHouse();
+    const out = document.getElementById('q');
+    try {
+      const q = await rh.quote({ chainId: 8453, inputToken: '0x0000000000000000000000000000000000000000', outputToken: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913', amount: '1000000000000000' });
+      out.textContent = `0.001 ETH -> ${(Number(q.outAmount) / 1e6).toFixed(4)} USDC via ${q.route.venue} (${q.venues.length} routes compared)`;
+    } catch (e) { out.textContent = `No quote: ${e.message}`; }
+    document.addEventListener('routerhouse:sent', (e) => console.log('sent', e.detail.hash));
+  </script>
+</body>
+</html>
