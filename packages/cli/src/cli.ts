@@ -54,6 +54,7 @@ const usage = () => `Usage: routerhouse <command> [options]   (short name: rh)
   stocks  list --chain robinhood                tokenised stocks with the issuer's rules (quotes only)
   stocks  quote --chain robinhood --token NVDA [--side buy|sell] [--usd 100]
   venue check --chain elysium --address 0x...  venue checks (open with the venue registry)
+  mcp     [--http [--port 3333]]               the RouterHouse MCP server for AI agents (stdio; hosted: https://mcp.routerhouse.xyz/mcp)
 
   Chains: every chain the API serves (routerhouse chains), by short name, full name or id.
   Tokens: a symbol (${FALLBACK_CHAINS.map((c) => `${c.name}: ${tokensFor(c.chainId).map((t) => t.symbol).join('/')}`).join('; ')}),
@@ -63,7 +64,7 @@ const usage = () => `Usage: routerhouse <command> [options]   (short name: rh)
   Docs: https://docs.routerhouse.xyz
   routerhouse never signs or sends. Fees and the fill router: https://docs.routerhouse.xyz/fees/`;
 
-const BOOL_FLAGS = new Set(['json', 'help', 'version', 'dry-run', 'raw', 'no-color']);
+const BOOL_FLAGS = new Set(['json', 'help', 'version', 'dry-run', 'raw', 'no-color', 'http']);
 
 export function parseArgs(argv: string[]): { cmd: string; pos: string[]; f: Record<string, string | true> } {
   const f: Record<string, string | true> = {};
@@ -139,6 +140,9 @@ async function readStdin(): Promise<string> {
   return Buffer.concat(chunks).toString('utf8');
 }
 
+/** run() answers this for `mcp`: the server keeps running, so the caller must not exit. */
+export const MCP_RUNNING = -1;
+
 /** Runs one command and returns the exit code. run(argv, out, client) (0.1 form) still works. */
 export async function run(argv: string[], outOrEnv?: ((s: string) => void) | RunEnv, legacyClient?: RouterHouse): Promise<number> {
   const re: RunEnv = typeof outOrEnv === 'function' ? { out: outOrEnv, client: legacyClient } : (outOrEnv ?? {});
@@ -164,6 +168,13 @@ export async function run(argv: string[], outOrEnv?: ((s: string) => void) | Run
   if (f.chain === undefined && settings.chain && cmd !== 'init') f.chain = settings.chain;
   let rh: RouterHouse;
   try { rh = re.client ?? new RouterHouse({ apiKey: key, baseUrl, fetch: re.fetch }); } catch (e) { out(`error: ${scrub((e as Error).message, key)}`); return 1; }
+  if (cmd === 'mcp') {
+    // The RouterHouse MCP server (stdio by default; --http for a local HTTP endpoint). stdout belongs to the protocol:
+    // nothing else is printed. Same tools as the hosted https://mcp.routerhouse.xyz/mcp. Never signs.
+    const { runMcpCli } = await import('@routerhouse/mcp');
+    await runMcpCli(argv.slice(argv.indexOf('mcp') + 1), { ...env, ROUTERHOUSE_API_KEY: key, ROUTERHOUSE_BASE_URL: baseUrl });
+    return MCP_RUNNING;
+  }
   const head = () => { if (!json && st.color) out(header(st)); };
   let chainsMemo: readonly ChainIdentity[] | null = null;
   // EVM chains for name lookups (Solana is chain "solana", handled on its own)
@@ -400,4 +411,4 @@ export function isMainModule(argv1: string | undefined, selfUrl: string): boolea
   try { if (realpathSync(argv1) === realpathSync(fileURLToPath(selfUrl))) return true; } catch { /* fall through */ }
   return /(?:^|[\\/])(rh|routerhouse|cli\.js)$/.test(argv1);
 }
-if (typeof process !== 'undefined' && isMainModule(process.argv[1], import.meta.url)) run(process.argv.slice(2)).then((c) => process.exit(c));
+if (typeof process !== 'undefined' && isMainModule(process.argv[1], import.meta.url)) run(process.argv.slice(2)).then((c) => { if (c !== MCP_RUNNING) process.exit(c); });

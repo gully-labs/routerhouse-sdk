@@ -1,7 +1,7 @@
 {
   "name": "routerhouse",
   "version": "0.1.0",
-  "description": "routerhouse (short name rh): the RouterHouse by Gully Core command line. Quote, order --dry-run, venues, status, chains, keys, doctor. Never signs.",
+  "description": "routerhouse (short name rh): the RouterHouse by Gully Core command line. Quote, order --dry-run, venues, status, chains, keys, doctor, mcp (the RouterHouse MCP server on stdio). Never signs.",
   "keywords": [
     "routerhouse",
     "gully-core",
@@ -45,7 +45,8 @@
     "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
-    "@routerhouse/sdk": "0.1.0"
+    "@routerhouse/sdk": "0.1.0",
+    "@routerhouse/mcp": "0.1.0"
   },
   "engines": {
     "node": ">=18"

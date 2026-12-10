@@ -1,17 +1,28 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-09-29/server.schema.json",
-  "name": "io.github.gully-labs/gully-mcp",
-  "description": "Read-only chain, token and Gully Core data, plus RouterHouse swap quotes and unsigned orders for AI agents.",
-  "repository": { "url": "https://github.com/gully-labs/gully-mcp", "source": "github" },
-  "version": "0.2.0",
+  "name": "io.github.gully-labs/routerhouse",
+  "title": "RouterHouse",
+  "description": "Swap quotes with the venue comparison, venues, status and unsigned orders on Base, BNB, Robinhood, Elysium, Anubis and Solana. Never signs.",
+  "websiteUrl": "https://docs.routerhouse.xyz/mcp/",
+  "repository": { "url": "https://github.com/gully-labs/routerhouse-sdk", "source": "github", "subfolder": "packages/mcp" },
+  "version": "0.1.0",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://mcp.routerhouse.xyz/mcp",
+      "headers": [
+        { "name": "X-API-Key", "description": "Optional Gully RPC key for your plan's limits (without one a small per-IP limit applies).", "isRequired": false, "isSecret": true }
+      ]
+    }
+  ],
   "packages": [
     {
       "registryType": "npm",
-      "identifier": "@gullylabs/mcp",
-      "version": "0.2.0",
+      "identifier": "@routerhouse/mcp",
+      "version": "0.1.0",
       "transport": { "type": "stdio" },
       "environmentVariables": [
-        { "name": "GULLY_API_KEY", "description": "Optional Gully RPC key for higher limits. Sent only to the Gully RPC host.", "isRequired": false, "isSecret": true }
+        { "name": "ROUTERHOUSE_API_KEY", "description": "Optional Gully RPC key for your plan's limits. Sent only to api.routerhouse.xyz.", "isRequired": false, "isSecret": true }
       ]
     }
   ]

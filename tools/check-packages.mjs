@@ -14,6 +14,7 @@ const PKGS = [
   // ./script and ./kit-script are IIFE files for <script> tags (unpkg/jsdelivr), not modules to import: attw skips them.
   { dir: 'packages/widget', attw: true, attwArgs: ['--exclude-entrypoints', './script', './kit-script'] },
   { dir: 'packages/react-native', attw: true },
+  { dir: 'packages/mcp', attw: false },
   { dir: 'packages/cli', attw: false },
   { dir: 'packages/create-routerhouse', attw: false },
 ];

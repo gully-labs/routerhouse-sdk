@@ -43,7 +43,7 @@ Build on it anywhere:
 | WordPress | [`integrations/wordpress`](integrations/wordpress): a swap block and a shortcode |
 | Postman, Bruno | [`collections/`](collections), generated from the live OpenAPI spec |
 | Integration kits | [`docs/distribution/kits`](docs/distribution/kits): wallets, price comparers, trading bots, launchpads, portfolio apps |
-| AI agents | [`docs/distribution/mcp`](docs/distribution/mcp): RouterHouse as MCP tools (Gully MCP server) |
+| AI agents | [`packages/mcp`](packages/mcp): the RouterHouse MCP server (hosted https://mcp.routerhouse.xyz/mcp, or `npx routerhouse mcp`) |
 | Moving from Odos | [`docs/distribution/migrating-from-odos.md`](docs/distribution/migrating-from-odos.md) |
 | DefiLlama | [`integrations/defillama`](integrations/defillama): aggregator adapter, prepared |
 
