@@ -292,3 +292,31 @@ test('Solana: quote/order with chainId "solana" send base58 mints, dexes, taker;
   assert.equal(resolveSolanaToken('deep').decimals, 6);
   assert.ok(FALLBACK_CHAINS.every((c) => typeof c.chainId === 'number'));
 });
+
+test('streamQuotes: reads quote, busy and end events from one connection, key in a header', async () => {
+  const enc = new TextEncoder();
+  const calls = [];
+  const fetch = async (url, init) => {
+    calls.push({ url: String(url), init });
+    const parts = [': hello\n\n', 'event: quote\nid: 1\ndata: {"outAmount":"10","blockNumber":"1"}\n\n', 'event: busy\ndata: {"code":"BUSY","message":"busy","retryAfter":3}\n\nevent: quote\nid: 2\n', 'data: {"outAmount":"11","blockNumber":"2"}\n\n', 'event: end\ndata: {"reason":"max-seconds"}\n\n'];
+    const body = new ReadableStream({ start(c) { for (const p of parts) c.enqueue(enc.encode(p)); c.close(); } });
+    return new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+  };
+  const rh = new RouterHouse({ fetch, apiKey: 'rk_x' });
+  const got = []; const busy = []; let end = null;
+  const s = rh.streamQuotes({ chainId: 8453, inputToken: NATIVE, outputToken: USDC, amount: 10n ** 15n }, { onQuote: (q) => got.push(q.outAmount), onBusy: (b) => busy.push(b.retryAfter), onEnd: (r) => (end = r) }, { reconnect: false });
+  await s.done;
+  assert.deepEqual(got, ['10', '11']);
+  assert.deepEqual(busy, [3]);
+  assert.equal(end, 'max-seconds');
+  assert.equal(new URL(calls[0].url).pathname, '/v1/quote/stream');
+  assert.equal(calls[0].init.headers['x-api-key'], 'rk_x');
+});
+
+test('streamQuotes: a refused stream calls onError with the API code', async () => {
+  const fetch = async () => new Response(JSON.stringify({ error: { code: 'STREAM_OFF', message: 'off' } }), { status: 404, headers: { 'content-type': 'application/json' } });
+  const rh = new RouterHouse({ fetch });
+  let err = null;
+  await rh.streamQuotes({ chainId: 8453, inputToken: NATIVE, outputToken: USDC, amount: 1n }, { onQuote: () => {}, onError: (e) => (err = e) }).done;
+  assert.equal(err.code, 'STREAM_OFF');
+});

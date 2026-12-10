@@ -203,6 +203,83 @@ export class RouterHouse {
     resend: (deliveryId: string, signal?: AbortSignal): Promise<{ queued: boolean }> => this.get(`/v1/webhooks/deliveries/${encodeURIComponent(deliveryId)}/resend`, signal, 'POST'),
   };
 
+  /**
+   * A live quote: one at once, then a fresh one for every new block of the chain, pushed by RouterHouse over one
+   * connection (Server-Sent Events) instead of a request per refresh. Same parameters as quote(). Stops when `signal`
+   * aborts, when close() is called, or when RouterHouse ends the stream (time limit: reconnect with `reconnect: true`,
+   * the default). `busy` = RouterHouse skipped a block because it is busy (the next block is offered again); `error` =
+   * a request error (the stream ends unless it is NO_ROUTE). Uses fetch, so the API key travels in a header as with
+   * every other call; works in browsers, Node 18+, Bun, Deno and edge runtimes. EVM chains only.
+   */
+  streamQuotes(
+    params: QuoteParams,
+    handlers: { onQuote: (q: Quote) => void; onBusy?: (e: { code: string; message: string; retryAfter?: number }) => void; onError?: (e: RouterHouseError) => void; onEnd?: (reason: string) => void },
+    opts: { signal?: AbortSignal; reconnect?: boolean } = {},
+  ): { close(): void; done: Promise<void> } {
+    const ac = new AbortController();
+    const outer = opts.signal;
+    const stop = () => ac.abort();
+    outer?.addEventListener('abort', stop, { once: true });
+    const reconnect = opts.reconnect !== false;
+    const run = async (): Promise<void> => {
+      let attempt = 0;
+      while (!ac.signal.aborted) {
+        let res: Response;
+        try {
+          res = await this.fetchFn(`${this.baseUrl}/v1/quote/stream?${query(params)}`, { headers: { accept: 'text/event-stream', ...(this.apiKey ? { 'x-api-key': this.apiKey } : {}) }, signal: ac.signal });
+        } catch (e) {
+          if (ac.signal.aborted) return;
+          if (++attempt > 5) { handlers.onError?.(new RouterHouseError('Could not reach RouterHouse', 'NETWORK', 0)); return; }
+          await sleep(1000 * 2 ** attempt, ac.signal).catch(() => undefined);
+          continue;
+        }
+        if (!res.ok || !res.body) {
+          let body: { error?: { code?: string; message?: string } } | null = null;
+          try { body = await res.json(); } catch { /* */ }
+          handlers.onError?.(new RouterHouseError(body?.error?.message ?? `HTTP ${res.status}`, body?.error?.code ?? 'INTERNAL', res.status));
+          return;
+        }
+        attempt = 0;
+        let ended = '';
+        const reader = res.body.getReader();
+        const dec = new TextDecoder();
+        let buf = '';
+        try {
+          for (;;) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buf += dec.decode(value, { stream: true });
+            let i: number;
+            while ((i = buf.indexOf('\n\n')) >= 0) {
+              const block = buf.slice(0, i);
+              buf = buf.slice(i + 2);
+              let event = 'message';
+              let data = '';
+              for (const line of block.split('\n')) {
+                if (line.startsWith('event: ')) event = line.slice(7).trim();
+                else if (line.startsWith('data: ')) data += line.slice(6);
+              }
+              if (!data) continue;
+              let v: unknown;
+              try { v = JSON.parse(data); } catch { continue; }
+              if (event === 'quote') handlers.onQuote(v as Quote);
+              else if (event === 'busy') handlers.onBusy?.(v as { code: string; message: string; retryAfter?: number });
+              else if (event === 'error') { const e = v as { code?: string; message?: string }; handlers.onError?.(new RouterHouseError(e.message ?? 'error', e.code ?? 'INTERNAL', 0)); }
+              else if (event === 'end') ended = String((v as { reason?: string }).reason ?? 'end');
+            }
+          }
+        } catch {
+          if (ac.signal.aborted) return;
+        }
+        handlers.onEnd?.(ended || 'closed');
+        if (!reconnect || ac.signal.aborted) return;
+        await sleep(1000, ac.signal).catch(() => undefined);
+      }
+    };
+    const done = run().finally(() => outer?.removeEventListener('abort', stop));
+    return { close: stop, done };
+  }
+
   /** Polls status() until the transaction is mined (success or reverted) or the timeout passes. */
   async waitForStatus(tx: Hex, chainId: number, { intervalMs = 2000, timeoutMs = 120000, signal }: { intervalMs?: number; timeoutMs?: number; signal?: AbortSignal } = {}): Promise<TxStatus> {
     const end = Date.now() + timeoutMs;
