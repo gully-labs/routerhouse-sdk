@@ -52,3 +52,27 @@ Any other wallet works through a `TransactionSender` (`sendTransaction({ to, dat
   says which venues a chain has.
 
 MIT.
+
+## Cross-chain orders (opens when RouterHouse switches cross-chain on)
+
+Not open yet: until RouterHouse switches cross-chain on, the API answers 404 for every `/v1/xchain` path and these
+helpers reject with that error. Between Base, BNB Chain, Robinhood Chain and Kinetiq Elysium: the user locks funds on
+one chain, a solver pays the exact fill on the other, a Hyperlane proof repays the solver, and a lock with no fill can be
+refunded after its deadline by anyone, to the refund address only.
+
+```ts
+import { executeXchainOrder, waitForXchain, eip1193Sender } from '@routerhouse/sdk';
+
+const q = await rh.xchain.quote({ from: 8453, to: 4663, tokenIn: usdc.address, amountIn: 10_000_000n, tokenOut: '0x0000000000000000000000000000000000000000' });
+console.log(q.fill.amountHuman, q.fill.symbol, q.fees, q.refund.text);
+
+const { orderId } = await executeXchainOrder(rh, eip1193Sender(window.ethereum), { from: 8453, to: 4663, tokenIn: usdc.address, amountIn: 10_000_000n, tokenOut: '0x0000000000000000000000000000000000000000', sender: account });
+console.log(await waitForXchain(rh, orderId, 8453, 4663));
+```
+
+`executeXchainOrder` checks every step before the wallet signs (`checkXchainOrder`): all steps on the origin chain and
+for the sender; the lock approval is an exact ERC-20 approve to the order settler; `open()` is the last step, goes to the
+order settler, and its calldata carries exactly the terms the API returned (recipient = the sender unless
+`allowOtherRecipient`, refund address, amounts, destination, deadline). The destination swap (when the token you want is
+not a fill asset) is not sent here: after the fill arrives the recipient runs it with `executeOrder` on the destination
+chain (`order.destinationSwap.after`). Also: `rh.xchain.pairs()`, `rh.xchain.status(id, from, to)`.

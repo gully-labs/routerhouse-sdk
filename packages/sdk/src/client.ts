@@ -1,5 +1,7 @@
 import { RouterHouseError } from './errors.js';
 import { FALLBACK_CHAINS } from './chains.generated.js';
+import { xchainQuery, xchainBody } from './xchain.js';
+import type { XchainPairs, XchainQuote, XchainQuoteParams, XchainOrder, XchainOrderParams, XchainStatus, XchainChainId } from './xchain.js';
 import type { SolanaOrder, SolanaOrderParams, SolanaQuote, SolanaQuoteParams, Chain, Order, OrderParams, Quote, QuoteParams, StockList, StockQuote, StockQuoteParams, RateLimitInfo, TxStatus, VenueList, Hex, Transaction, Address, ApprovalStep, OrderState, WebhookEndpoint, WebhookEndpointWithSecret, WebhookDelivery, WebhookEventType } from './types.js';
 
 export const DEFAULT_BASE_URL = 'https://api.routerhouse.xyz';
@@ -201,6 +203,19 @@ export class RouterHouse {
       return this.get(`/v1/webhooks/deliveries${s ? `?${s}` : ''}`, signal);
     },
     resend: (deliveryId: string, signal?: AbortSignal): Promise<{ queued: boolean }> => this.get(`/v1/webhooks/deliveries/${encodeURIComponent(deliveryId)}/resend`, signal, 'POST'),
+  };
+
+  /**
+   * Cross-chain orders between Base, BNB Chain, Robinhood Chain and Kinetiq Elysium. Opens when RouterHouse switches
+   * cross-chain on: until then the API answers 404 for every /v1/xchain path. order() returns UNSIGNED steps; run them
+   * with executeXchainOrder() so each is checked and signed in the user's own wallet.
+   */
+  readonly xchain = {
+    pairs: (signal?: AbortSignal): Promise<XchainPairs> => this.get('/v1/xchain/pairs', signal),
+    quote: (params: XchainQuoteParams, signal?: AbortSignal): Promise<XchainQuote> => this.get(`/v1/xchain/quote?${xchainQuery(params)}`, signal),
+    order: (params: XchainOrderParams, signal?: AbortSignal): Promise<XchainOrder> => this.get('/v1/xchain/order', signal, 'POST', xchainBody(params)),
+    status: (orderId: string, from: XchainChainId, to: XchainChainId, signal?: AbortSignal): Promise<XchainStatus> =>
+      this.get(`/v1/xchain/orders/${encodeURIComponent(orderId)}?from=${encodeURIComponent(String(from))}&to=${encodeURIComponent(String(to))}`, signal),
   };
 
   /** Polls status() until the transaction is mined (success or reverted) or the timeout passes. */
