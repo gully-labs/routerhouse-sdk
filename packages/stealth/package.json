@@ -1,13 +1,37 @@
 {
   "name": "@routerhouse/stealth",
-  "version": "0.0.1-experimental",
-  "private": true,
-  "description": "EXPERIMENTAL, off: ERC-5564 stealth addresses (scheme 1, secp256k1 with view tags) and the ERC-6538 registry for RouterHouse orders. Not published, not wired into any app.",
+  "version": "0.2.0-experimental.0",
+  "description": "EXPERIMENTAL and switched off (STEALTH_ENABLED = false): ERC-5564 stealth addresses (scheme 1, secp256k1 with view tags) and the ERC-6538 registry. Not open yet on RouterHouse; nothing in the RouterHouse app, widget or client uses it.",
   "license": "MIT",
   "type": "module",
   "main": "./src/index.js",
-  "exports": { ".": "./src/index.js" },
-  "scripts": { "test": "node --test test/*.test.mjs" },
-  "engines": { "node": ">=18" },
-  "dependencies": { "@noble/curves": "1.9.7", "@noble/hashes": "1.8.0" }
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@noble/curves": "1.9.7",
+    "@noble/hashes": "1.8.0"
+  },
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "tag": "experimental"
+  },
+  "keywords": [
+    "routerhouse",
+    "stealth",
+    "erc-5564",
+    "erc-6538",
+    "experimental"
+  ]
 }

@@ -11,6 +11,8 @@ import { keccak_256 } from '@noble/hashes/sha3';
 import { bytesToHex, hexToBytes, concatBytes } from '@noble/hashes/utils';
 
 export const STEALTH_ENABLED = false;
+/** Built but not open yet on RouterHouse: experimental, switched off. */
+export const notOpenYet = true;
 export const SCHEME_ID = 1;
 
 /** Canonical CREATE2 deployments (same bytecode), read with eth_getCode on 2026-12-08. */

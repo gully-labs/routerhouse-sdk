@@ -1,4 +1,7 @@
-# @routerhouse/stealth (experimental, off, not published)
+# @routerhouse/stealth (experimental, off, NOT OPEN YET)
+
+Published under the npm dist-tag `experimental` only (`npm i @routerhouse/stealth@experimental`); `npm i @routerhouse/stealth`
+without the tag installs nothing until it opens. `STEALTH_ENABLED` is `false` and `assertEnabled()` throws.
 
 Fresh receive addresses for RouterHouse orders: ERC-5564 stealth addresses (scheme 1, secp256k1 with view tags) and the
 ERC-6538 registry. `STEALTH_ENABLED` is `false`; nothing in the RouterHouse app, widget or client uses this package.

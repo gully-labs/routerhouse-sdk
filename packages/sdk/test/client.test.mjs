@@ -146,9 +146,9 @@ test('price check: a minimum more than 5 % under a fresh quote is refused before
   await assert.rejects(executeOrder(new RouterHouse({ fetch: f.fetch }), sender, { chainId: 8453, inputToken: USDC, outputToken: NATIVE, amount: '1000000', taker: TAKER }), (e) => e.code === 'PRICE_MOVED');
 });
 
-test('integrator fee is passed through so the API refusal is visible, never dropped', async () => {
+test('EVM integrator fee (not open yet) is passed through so the refusal is visible as NOT_OPEN_YET, never dropped', async () => {
   const f = fake((u) => (u.searchParams.get('platformFeeBps') === '25' ? { status: 422, body: { error: { code: 'NOT_SUPPORTED_YET', message: 'Integrator fees are not supported yet.' } } } : { body: {} }));
-  await assert.rejects(new RouterHouse({ fetch: f.fetch }).quote({ chainId: 8453, inputToken: NATIVE, outputToken: USDC, amount: '1', platformFeeBps: 25 }), (e) => e.code === 'NOT_SUPPORTED_YET' && e.status === 422 && !e.retryable);
+  await assert.rejects(new RouterHouse({ fetch: f.fetch }).quote({ chainId: 8453, inputToken: NATIVE, outputToken: USDC, amount: '1', platformFeeBps: 25 }), (e) => e.code === 'NOT_OPEN_YET' && e.details.apiCode === 'NOT_SUPPORTED_YET' && e.status === 422 && !e.retryable);
 });
 
 test('integrator fee: integratorFeeBps + integrator go out as the API names platformFeeBps + feeRecipient', async () => {

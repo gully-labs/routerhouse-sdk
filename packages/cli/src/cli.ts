@@ -55,9 +55,9 @@ const usage = () => `Usage: routerhouse <command> [options]   (short name: rh)
   stocks  quote --chain robinhood --token NVDA [--side buy|sell] [--usd 100]
   venue check --chain elysium --address 0x...  venue checks (open with the venue registry)
   mcp     [--http [--port 3333]]               the RouterHouse MCP server for AI agents (stdio; hosted: https://mcp.routerhouse.xyz/mcp)
-  orders  status <lim_...|dca_...>             a signed limit order or DCA schedule (not open yet) (status, fills, cancel tx)
-  orders  list --chain <name> --maker 0x... [--dca]   your key's signed orders for a maker
-  orders  typed-data --chain <name>            what a wallet signs for a limit order (signing stays in your wallet)
+  orders  status <lim_...|dca_...>             NOT OPEN YET: a signed limit order or DCA schedule (status, fills, cancel tx)
+  orders  list --chain <name> --maker 0x... [--dca]   NOT OPEN YET: your key's signed orders for a maker
+  orders  typed-data --chain <name>            NOT OPEN YET: what a wallet signs for a limit order
 
   Chains: every chain the API serves (routerhouse chains), by short name, full name or id.
   Tokens: a symbol (${FALLBACK_CHAINS.map((c) => `${c.name}: ${tokensFor(c.chainId).map((t) => t.symbol).join('/')}`).join('; ')}),
@@ -390,6 +390,7 @@ export async function run(argv: string[], outOrEnv?: ((s: string) => void) | Run
       throw new Usage(`unknown stocks command "${sub}" (list, quote)`);
     }
     if (cmd === 'orders') {
+      // Signed limit orders and DCA are NOT OPEN YET: every call ends in NOT_OPEN_YET (printed as "not open yet").
       const so = new SignedOrders({ apiKey: key, baseUrl, fetch: re.fetch });
       const sub = pos[0] ?? 'help';
       let body: any;
@@ -428,6 +429,7 @@ export async function run(argv: string[], outOrEnv?: ((s: string) => void) | Run
     return 2;
   } catch (e) {
     if (e instanceof Usage) { out(`error: ${e.message}`); return 2; }
+    if (e instanceof RouterHouseError && e.code === 'NOT_OPEN_YET') { const m = scrub(e.message, key); out(json ? JSON.stringify({ error: { code: e.code, message: m, details: e.details } }) : `not open yet: ${m}`); return 1; }
     if (e instanceof RouterHouseError) { const m = scrub(e.message, key); out(json ? JSON.stringify({ error: { code: e.code, message: m, details: e.details } }) : `error ${e.code}: ${m}`); return e.retryable ? 75 : 1; }
     out(`error: ${scrub((e as Error).message, key)}`);
     return 1;

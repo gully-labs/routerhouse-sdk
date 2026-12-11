@@ -1,7 +1,7 @@
 # RouterHouse SDK
 
-Developer kit for **RouterHouse by Gully Core**: one swap API for Base, BNB Chain, Robinhood Chain, Kinetiq Elysium and
-Anubis. Free to integrate. Every quote lists the venues it compared. RouterHouse never signs: transactions go to your
+Developer kit for **RouterHouse by Gully Core**: one swap API for Base, BNB Chain, Robinhood Chain, Kinetiq Elysium,
+Anubis and Solana. Free to integrate. Every quote lists the venues it compared. RouterHouse never signs: transactions go to your
 user's own wallet.
 
 | Package | What |
@@ -50,8 +50,11 @@ Build on it anywhere:
 Plain facts:
 - Routes at outside venues pass through the GullyCoreFillRouter contract (see https://docs.routerhouse.xyz/fees/). Gully
   Core pool routes do not use it and pay no router fee.
-- Integrator fees are **not supported yet** (they need the next fill router contract). The API refuses a fee request
-  rather than ignoring it.
+- The router fee is 0.15 % on routes at outside venues, 0 on Gully Core pools. Integrator fees work on Solana today; on
+  EVM chains they are **not open yet** (they need RouterHouse FillRouter v2): the SDK throws `NOT_OPEN_YET` rather than
+  dropping the fee.
+- Built but **not open yet** (each call ends in `NOT_OPEN_YET`): signed limit orders and DCA, cross-chain orders, the EVM
+  integrator fee, Solana `closeInputAccount`, stealth addresses (experimental). See [packages/sdk](packages/sdk#not-open-yet).
 - Kinetiq Elysium routes through outside venues as well as Gully Core pools; Anubis through Gully Core pools only. Solana
   quotes and orders use mints (`chainId=solana`); Orca is not offered there.
 

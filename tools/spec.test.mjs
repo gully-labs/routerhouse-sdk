@@ -37,14 +37,76 @@ test('every response field in the spec is typed in the SDK', () => {
   }
 });
 
-test('every path in the spec has a client method, and the client calls no path the spec lacks', () => {
-  const want = { '/v1/chains': 'chains(', '/v1/chains/{chainId}/venues': 'venues(', '/v1/quote': 'quote(', '/v1/order': 'order(', '/v1/stocks': 'stocks(', '/v1/stocks/quote': 'stockQuote(', '/v1/status/{tx}': 'status(',
-    '/v1/orders/{orderId}': 'orderState(', '/v1/public/{figure}': 'publicFigure(', '/v1/webhooks': "'/v1/webhooks'", '/v1/webhooks/{id}': 'update:', '/v1/webhooks/{id}/rotate-secret': 'rotate-secret', '/v1/webhooks/{id}/test': '/test`',
-    '/v1/webhooks/{id}/deliveries': '/deliveries$', '/v1/webhooks/deliveries': '/v1/webhooks/deliveries$', '/v1/webhooks/deliveries/{deliveryId}/resend': '/resend`',
-    '/v1/tokens/{chainId}/{address}': 'tokenFacts(', '/v1/prices': 'prices(', '/v1/portfolio/{address}': 'portfolio(', '/v1/safety/{chainId}/{token}': 'tokenChecks(', '/v1/alerts': "'/v1/alerts'", '/v1/alerts/{id}': '/v1/alerts/${',
-    '/v1/follows': "'/v1/follows'", '/v1/follows/{id}': '/v1/follows/${', '/v1/wallets/{address}/swaps': 'walletSwaps(', '/v1/leaderboard': 'leaderboard(' };
-  assert.deepEqual(Object.keys(spec.paths).sort(), Object.keys(want).sort(), 'the spec paths changed: add a client method');
-  for (const m of Object.values(want)) assert.ok(client.includes(m), `client.ts lacks ${m}`);
+// Every operation (path + method) of the spec -> the code in client.ts that calls it. A new path or method in the
+// spec fails here until the SDK has a client method for it.
+const OPS = {
+  getChains: 'chains(', getVenues: 'venues(', getQuote: '/v1/quote?', getOrder: '/v1/order?', getStocks: 'stocks(', getStockQuote: 'stockQuote(',
+  getTokenFacts: 'tokenFacts(', getPublicFigure: 'publicFigure(', getStatus: 'status(', getPrices: 'prices(', getPortfolio: 'portfolio(',
+  getTokenChecks: 'tokenChecks(', listAlerts: "this.get('/v1/alerts', signal)", createAlert: "this.get('/v1/alerts', signal, 'POST'",
+  getAlert: "get: (id: string, signal?: AbortSignal): Promise<PriceAlert", updateAlert: "/v1/alerts/${encodeURIComponent(id)}`, signal, 'PATCH'",
+  deleteAlert: "/v1/alerts/${encodeURIComponent(id)}`, signal, 'DELETE'", listFollows: "this.get('/v1/follows', signal)", followWallet: "this.get('/v1/follows', signal, 'POST'",
+  unfollowWallet: "/v1/follows/${encodeURIComponent(id)}`, signal, 'DELETE'", getWalletSwaps: 'walletSwaps(', getLeaderboard: 'leaderboard(', getTrackedOrder: 'orderState(',
+  listWebhooks: "'/v1/webhooks'", createWebhook: "'/v1/webhooks'", getWebhook: 'update:', updateWebhook: 'update:', deleteWebhook: 'update:',
+  rotateWebhookSecret: 'rotate-secret', testWebhook: '/test`', listWebhookDeliveries: '/deliveries$', listAllWebhookDeliveries: '/v1/webhooks/deliveries$',
+  resendWebhookDelivery: '/resend`',
+};
+
+// Built but NOT OPEN YET: paths the SDK calls that the live spec does not list (yet). Each must still be ABSENT from the
+// spec: when the API opens one, this test fails so the feature moves out of "not open yet" (README, types, errors).
+const NOT_OPEN_PATHS = ['/v1/xchain/pairs', '/v1/xchain/quote', '/v1/xchain/order', '/v1/xchain/orders/', '/v1/orders/limit', '/v1/orders/dca', '/v1/orders/typed-data'];
+const NOT_OPEN_PARAMS = ['closeInputAccount'];
+const signedOrders = readFileSync(new URL('../packages/sdk/src/signedOrders.ts', import.meta.url), 'utf8');
+
+test('every operation in the spec has a client method', () => {
+  const ops = [];
+  for (const [path, o] of Object.entries(spec.paths)) for (const [m, op] of Object.entries(o)) if (m !== 'parameters') ops.push([op.operationId, `${m.toUpperCase()} ${path}`]);
+  assert.ok(ops.length >= 30, 'the scan found the operations');
+  for (const [id, where] of ops) {
+    assert.ok(OPS[id], `${where} (${id}) is in the spec but has no client method: add one and map it in OPS`);
+    assert.ok(client.includes(OPS[id]), `client.ts lacks ${OPS[id]} for ${id}`);
+  }
+  for (const id of Object.keys(OPS)) assert.ok(ops.some(([o]) => o === id), `${id} left the spec: drop it from OPS and the client`);
+});
+
+test('the client calls no path the spec lacks, except the features that are not open yet', () => {
+  const tmpl = (p) => p.replace(/\{[^}]+\}/g, '');
+  const known = Object.keys(spec.paths).map(tmpl);
+  const called = [...`${client}\n${signedOrders}`.matchAll(/['\`](\/v1\/[a-z0-9/-]*)/g)].map((m) => m[1]);
+  for (const c of new Set(called)) {
+    if (NOT_OPEN_PATHS.some((n) => c.startsWith(n))) continue;
+    assert.ok(known.some((k) => k === c || k.startsWith(c) || c.startsWith(k.replace(/\/$/, '') + '/') || c === k.replace(/\/$/, '')), `client calls ${c}, which the spec does not list (and it is not in NOT_OPEN_PATHS)`);
+  }
+  for (const n of NOT_OPEN_PATHS) assert.ok(!known.some((k) => k.startsWith(n)), `${n} is in the live spec now: the feature opened, move it out of NOT_OPEN_PATHS and "Not open yet"`);
+  const params = new Set(Object.values(spec.paths).flatMap((o) => Object.values(o).flatMap((x) => x.parameters ?? []).map((x) => x.name)));
+  for (const n of NOT_OPEN_PARAMS) assert.ok(!params.has(n), `?${n} is in the live spec now: it opened, move it out of NOT_OPEN_PARAMS and "Not open yet"`);
+  assert.ok(errors.includes("'NOT_OPEN_YET'") && signedOrders.includes("rethrowNotOpenYet('signedOrders'") && client.includes("rethrowNotOpenYet('crossChain'") && client.includes("rethrowNotOpenYet('evmIntegratorFee'") && client.includes("notOpenYet('closeInputAccount')"), 'every not-open feature maps to NOT_OPEN_YET');
+});
+
+test('every query parameter of every operation is sent by the SDK', () => {
+  const sentAll = new Set([...`${client}\n${signedOrders}`.matchAll(/q\.set\('(\w+)'/g)].map((m) => m[1]).concat([...client.matchAll(/[?&](\w+)=\$\{/g)].map((m) => m[1])));
+  for (const [path, o] of Object.entries(spec.paths)) for (const [m, op] of Object.entries(o)) {
+    if (m === 'parameters') continue;
+    for (const par of [...(o.parameters ?? []), ...(op.parameters ?? [])]) {
+      // ?endpointId on /v1/webhooks/deliveries: the SDK asks the same list as /v1/webhooks/{id}/deliveries.
+      if (par.in === 'query' && !(path === '/v1/webhooks/deliveries' && par.name === 'endpointId')) assert.ok(sentAll.has(par.name), `${m.toUpperCase()} ${path} ?${par.name} is not sent by the SDK`);
+    }
+  }
+});
+
+test('every component schema of the spec is typed (or listed here with the reason it is not)', () => {
+  const NOT_TYPED = { Error: 'RouterHouseError carries it', PaymentRequired: 'x402: surfaced as RouterHouseError PAYMENT', ChainList: 'wrapper { chains: Chain[] }, read by chains()', WebhookEndpointWithSecret: 'interface extends WebhookEndpoint (checked via WebhookEndpoint)' };
+  const checked = new Set([...Object.keys(MAP), 'SolanaQuote', 'SolanaOrder']);
+  for (const name of Object.keys(spec.components.schemas)) assert.ok(checked.has(name) || NOT_TYPED[name], `schema ${name} is in the spec but the SDK does not type it`);
+  for (const name of ['SolanaQuote', 'SolanaOrder']) {
+    const have = new Set([...fields(name), ...(name === 'SolanaOrder' ? fields('SolanaQuote') : [])]);
+    for (const f of props(spec.components.schemas[name])) assert.ok(have.has(f), `${name}.${f} is in the spec but not in types.ts`);
+  }
+});
+
+test('LIVE=1: this spec file is the live API spec', { skip: !process.env.LIVE }, async () => {
+  const live = await (await fetch((process.env.ROUTERHOUSE_BASE_URL || 'https://api.routerhouse.xyz') + '/openapi.json', { signal: AbortSignal.timeout(20000) })).json();
+  assert.deepEqual(Object.keys(live.paths).sort(), Object.keys(spec.paths).sort(), 'live paths differ: refresh openapi/openapi.json');
+  assert.equal(JSON.stringify(live), JSON.stringify(spec), 'openapi/openapi.json differs from the live spec: refresh it');
 });
 
 test('every query parameter in the spec is sent by the SDK', () => {
