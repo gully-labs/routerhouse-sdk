@@ -1,33 +1,49 @@
-// node --test: the adapter's router table is well formed; LIVE=1 also checks it against the live API.
+// node --test: the DefiLlama adapter is well formed; LIVE=1 also checks the router on every listed chain.
 // Submit only per README.md (DefiLlama turns away adapters with no real activity).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const src = readFileSync(new URL('./routerhouse.ts', import.meta.url), 'utf8');
-const CHAIN_IDS = { BASE: 8453, BSC: 56, ROBINHOOD: 4663, ELYSIUM: 99901 };
-const rows = [...src.matchAll(/\[CHAIN\.([A-Z_]+)\]: \{ router: "(0x[0-9a-fA-F]{40})"(?:, start: "(\d{4}-\d{2}-\d{2})")? \}/g)].map((m) => ({
-  key: m[1],
-  chainId: CHAIN_IDS[m[1]],
-  router: m[2],
-  start: m[3],
-}));
+const ROUTER_V2 = '0xCAdD4bCB372a721f71244908c0a1DB9F490C5263';
+const V1 = '0x7577aEcB9862a7a6022Dcf1D3a3623ED91EdD9c6';
+// Deploy records (gully-ops l3/routerhouse/deployments/fill-router-v2-<chainId>.json).
+const DEPLOYS = {
+  ROBINHOOD: { chainId: 4663, block: 135756605, rpc: 'https://robinhood-rpc.publicnode.com' },
+  ELYSIUM: { chainId: 99901, block: 22637819, rpc: 'https://rpc.gullyrpc.xyz/gullychain/evm/99901' },
+  BASE: { chainId: 8453, block: 69131930, rpc: 'https://base-rpc.publicnode.com' },
+  BSC: { chainId: 56, block: 138777501, rpc: 'https://bsc-rpc.publicnode.com' },
+  ARBITRUM: { chainId: 42161, block: 532449456, rpc: 'https://arbitrum-one-rpc.publicnode.com' },
+  ETHEREUM: { chainId: 1, block: 26609112, rpc: 'https://ethereum-rpc.publicnode.com' },
+};
+const rows = [...src.matchAll(/\[CHAIN\.([A-Z_]+)\]: \{ start: "(\d{4}-\d{2}-\d{2})" \}/g)].map((m) => ({ key: m[1], start: m[2] }));
 
-test('router table: known chains, addresses, Filled event, v2 + pullHourly + breakdown', () => {
-  assert.ok(rows.length >= 2, 'router rows parsed');
-  for (const r of rows) assert.ok(r.chainId, `known chain key ${r.key}`);
+test('adapter: v2 router only, every listed chain has a deploy record, required dimensions and labels', () => {
+  assert.ok(src.includes(`const ROUTER = "${ROUTER_V2}"`), 'router v2 address');
+  assert.ok(!src.includes(V1), 'v1 (Gully Core fill router) is not counted: its fills cannot be attributed to RouterHouse on chain');
+  assert.ok(rows.length >= 1, 'chain rows parsed');
+  for (const r of rows) {
+    assert.ok(DEPLOYS[r.key], `deploy record for ${r.key}`);
+    assert.equal(r.start, '2026-12-11', `start = deploy day on ${r.key}`);
+  }
   assert.match(src, /event Filled\(address indexed payer, address indexed target, address indexed recipient, address currencyIn, address currencyOut, uint256 amountIn, uint256 spent, uint256 feeAmount, uint256 amountOut, uint256 refund\)/);
+  assert.match(src, /event IntegratorFeeCharged\(address indexed integrator, address indexed currency, uint256 amount, uint16 bps, bool paid\)/);
+  assert.match(src, /BigInt\(log\.amountIn\) - BigInt\(log\.refund\)/, 'volume = amountIn - refund');
+  for (const k of ['dailyVolume', 'dailyFees', 'dailyRevenue', 'dailyProtocolRevenue', 'dailySupplySideRevenue']) assert.match(src, new RegExp(`return \\{[^}]*${k}`));
+  for (const k of ['Volume:', 'Fees:', 'Revenue:', 'ProtocolRevenue:', 'SupplySideRevenue:']) assert.ok(src.includes(k), `methodology ${k}`);
+  // Every label used in .add() appears in breakdownMethodology.
+  const labels = [...src.matchAll(/LABELS\.([A-Z_]+)\)/g)].map((m) => m[1]);
+  for (const l of new Set(labels)) assert.ok(src.includes(`[LABELS.${l}]:`), `breakdown for ${l}`);
   assert.match(src, /version: 2,/);
   assert.match(src, /pullHourly: true,/);
-  assert.match(src, /breakdownMethodology:/);
-  assert.doesNotMatch(src, /noTarget/);
+  assert.doesNotMatch(src, /noTarget|best price|audit/i);
 });
 
-test('routers equal the live API', { skip: !process.env.LIVE && 'set LIVE=1' }, async () => {
-  const { chains } = await (await fetch('https://api.routerhouse.xyz/v1/chains')).json();
+test('router v2 has code on every listed chain', { skip: !process.env.LIVE && 'set LIVE=1' }, async () => {
   for (const r of rows) {
-    const c = chains.find((x) => x.chainId === r.chainId);
-    assert.ok(c, `chain ${r.chainId} is served`);
-    assert.equal(c.fillRouter.address.toLowerCase(), r.router.toLowerCase(), `fill router on ${r.chainId}`);
+    const d = DEPLOYS[r.key];
+    const res = await fetch(d.rpc, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_getCode', params: [ROUTER_V2, 'latest'] }) });
+    const { result } = await res.json();
+    assert.ok(result && result.length > 2, `router v2 code on ${r.key}`);
   }
 });
