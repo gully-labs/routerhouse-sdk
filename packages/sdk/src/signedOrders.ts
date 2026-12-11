@@ -39,6 +39,8 @@ const FIELDS: [keyof GullyOrder, string][] = [
 /** A random Permit2 nonce (unordered: any unused value works; 248 random bits avoid clashes). */
 export function randomNonce(): bigint {
   const b = new Uint8Array(31);
+  // Web Crypto is a global in browsers and Node 19+; on Node 18 pass `nonce` yourself (or set globalThis.crypto).
+  if (!globalThis.crypto?.getRandomValues) throw new Error('randomNonce needs Web Crypto (globalThis.crypto): on Node 18 pass `nonce` or set globalThis.crypto = require("node:crypto").webcrypto');
   globalThis.crypto.getRandomValues(b);
   return BigInt('0x' + Array.from(b, (x) => x.toString(16).padStart(2, '0')).join(''));
 }

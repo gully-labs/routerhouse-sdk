@@ -1,5 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+// Node 18 has no Web Crypto global (the SDK then asks for an explicit nonce); the tests give it one
+if (!globalThis.crypto) globalThis.crypto = (await import('node:crypto')).webcrypto;
 const viem = await import('viem').catch(() => null);
 import { buildLimitOrder, buildDcaSlices, signedOrderTypedData, typedDataJson, approvalTotal, orderJson, SignedOrders, cancelMessage } from '../dist/index.js';
 
