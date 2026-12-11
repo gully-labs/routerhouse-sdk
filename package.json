@@ -24,7 +24,11 @@
     "build:hosted": "node tools/build-hosted.mjs",
     "check:hosted": "node tools/build-hosted.mjs && node tools/hosted-pins.mjs --check",
     "gen:collections": "node tools/gen-collections.mjs",
-    "build:wordpress": "node integrations/wordpress/build.mjs"
+    "build:wordpress": "node integrations/wordpress/build.mjs",
+    "demos:build": "node tools/build-demos.mjs",
+    "demos:serve": "node tools/serve-demos.mjs",
+    "demos:check": "node tools/demos-check.mjs",
+    "demos:prove-fee": "node examples/demos/prove-solana-fee.mjs"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.5",

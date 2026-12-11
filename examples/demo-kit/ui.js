@@ -1,0 +1,409 @@
+// RouterHouse demo kit, the shared screen parts: top bar, wallet and token pickers, the venue table, the checks,
+// the fee lines and the review sheet every demo opens before a swap is signed.
+// Plain DOM. API and wallet strings always go in as text nodes, never as markup.
+import { CHAINS, KIT, REPO, chainOf, tokensOf, tokenByAddress, fmt, pct, short, txUrl, shareLink, toDemoError, liveChains, rh } from './core.js';
+import { discover, listWallets, connect, disconnect, connection, onWallets, send } from './wallet.js';
+import { DEMOS } from './demos.js';
+
+// ---------- DOM ----------
+export function h(tag, attrs = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs ?? {})) {
+    if (v === false || v === null || v === undefined) continue;
+    if (k === 'class') e.className = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k === 'text') e.textContent = v; else if (k === 'style') e.style.cssText = v; else e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of kids.flat(Infinity)) if (c !== null && c !== undefined && c !== false && c !== '') e.append(c.nodeType ? c : document.createTextNode(String(c)));
+  return e;
+}
+/** replaceChildren that skips null, false and '' (the native one would print "null"). */
+export const put = (el, ...kids) => el.replaceChildren(...kids.flat(Infinity).filter((k) => k !== null && k !== undefined && k !== false && k !== ''));
+// Icons: Lucide (ISC licence, lucide.dev), the paths of the icons these pages use.
+const P = {
+  swap: 'M8 3 4 7l4 4M4 7h16M16 21l4-4-4-4M20 17H4', route: 'M6 17V9a4 4 0 0 1 4-4h6M18 7v8a4 4 0 0 1-4 4H8|c6,19,2|c18,5,2', wallet: 'M19 7V5a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1M3 6v12a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-2',
+  sun: 'M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4|c12,12,4', moon: 'M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z', code: 'm16 18 6-6-6-6M8 6l-6 6 6 6', copy: 'M4 16V5a1 1 0 0 1 1-1h11|r8,8,13,13,2',
+  check: 'm5 12 5 5L20 7', x: 'M18 6 6 18M6 6l12 12', shield: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10M9 12l2 2 4-4', alert: 'm21.7 18-8-14a2 2 0 0 0-3.4 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3M12 9v4M12 17h.01',
+  ext: 'M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6', down: 'm6 9 6 6 6-6', send: 'm22 2-7 20-4-9-9-4zM22 2 11 13', bot: 'M12 8V4H8M2 14h2M20 14h2M15 13v2M9 13v2|r4,8,16,12,2',
+  chart: 'M3 3v18h18M7 15l4-4 3 3 5-6', clock: 'M12 7v5l3 2|c12,12,9', layers: 'm12 2 9 5-9 5-9-5zM3 12l9 5 9-5M3 17l9 5 9-5', refresh: 'M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5M21 12a9 9 0 0 1-15 6.7L3 16M3 21v-5h5',
+  share: 'M8.6 13.5l6.8 4M15.4 6.5l-6.8 4|c18,5,3|c6,12,3|c18,19,3', info: 'M12 16v-4M12 8h.01|c12,12,9', terminal: 'm4 17 6-6-6-6M12 19h8', repeat: 'm17 2 4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3',
+  chat: 'M7.9 20A9 9 0 1 0 4 16.1L2 22Z', hash: 'M4 9h16M4 15h16M10 3 8 21M16 3l-2 18', play: 'm7 4 13 8-13 8z', grid: 'r3,3,7,7,1|r14,3,7,7,1|r3,14,7,7,1|r14,14,7,7,1', search: 'm21 21-4.3-4.3|c11,11,7', plus: 'M12 5v14M5 12h14', trash: 'M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6',
+  sparkle: 'M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6', flip: 'm3 16 4 4 4-4M7 20V4M21 8l-4-4-4 4M17 4v16', arrow: 'M5 12h14M13 6l6 6-6 6', pie: 'M21 12A9 9 0 1 1 12 3v9zM15 3.5A9 9 0 0 1 20.5 9H15z', zap: 'M13 2 4 14h7l-1 8 9-12h-7z', lock: 'M7 11V7a5 5 0 0 1 10 0v4|r4,11,16,10,2', file: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6', home: 'M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z',
+};
+const NS = 'http://www.w3.org/2000/svg';
+export function icon(name, size = 16) {
+  const s = document.createElementNS(NS, 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'ic'); s.setAttribute('width', size); s.setAttribute('height', size); s.setAttribute('aria-hidden', 'true');
+  for (const part of (P[name] ?? '').split('|')) {
+    let el;
+    if (part[0] === 'c' && /^c[\d.,]+$/.test(part)) { const [cx, cy, r] = part.slice(1).split(','); el = document.createElementNS(NS, 'circle'); el.setAttribute('cx', cx); el.setAttribute('cy', cy); el.setAttribute('r', r); }
+    else if (part[0] === 'r' && /^r[\d.,]+$/.test(part)) { const [x, y, w, hh, rx] = part.slice(1).split(','); el = document.createElementNS(NS, 'rect'); el.setAttribute('x', x); el.setAttribute('y', y); el.setAttribute('width', w); el.setAttribute('height', hh); el.setAttribute('rx', rx); }
+    else { el = document.createElementNS(NS, 'path'); el.setAttribute('d', part); }
+    s.append(el);
+  }
+  return s;
+}
+export function mark(size = 28) {
+  const s = document.createElementNS(NS, 'svg'); s.setAttribute('viewBox', '0 0 64 64'); s.setAttribute('width', size); s.setAttribute('height', size); s.setAttribute('aria-hidden', 'true'); s.setAttribute('class', 'rh-mark');
+  const g = document.createElementNS(NS, 'g'); g.setAttribute('fill', 'none'); g.setAttribute('stroke', 'currentColor'); g.setAttribute('stroke-linecap', 'round'); g.setAttribute('stroke-linejoin', 'round');
+  for (const [d, w] of [['M10 29 32 11l22 18', 6], ['M15 52l17-21 17 21M32 52V31', 4]]) { const p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); p.setAttribute('stroke-width', w); g.append(p); }
+  s.append(g);
+  for (const [cx, cy, r, f] of [[15, 52, 5, 'currentColor'], [32, 52, 5, 'currentColor'], [49, 52, 5, 'currentColor'], [32, 31, 6.5, 'var(--rh-accent)']]) { const c = document.createElementNS(NS, 'circle'); c.setAttribute('cx', cx); c.setAttribute('cy', cy); c.setAttribute('r', r); c.setAttribute('fill', f); s.append(c); }
+  return s;
+}
+export const img = (src, size = 20, alt = '') => h('img', { src, width: size, height: size, alt, class: 'im', loading: 'lazy', decoding: 'async' });
+export const tokenMark = (t, size = 24) => (t?.mark ? img(t.mark, size) : h('i', { class: 'dot', style: `width:${size}px;height:${size}px` }));
+export const chainMark = (c, size = 20) => img(`${KIT}marks/chains/${c.mark}`, size);
+const VENUE_MARK = [[/uniswap/i, 'uniswap.svg'], [/pancake/i, 'pancakeswap.svg'], [/aerodrome|slipstream/i, 'aerodrome.png'], [/ramses/i, 'ramses.png'], [/gully/i, 'gully-core.svg'], [/peddle/i, 'peddleswap.png'], [/elyspump/i, 'elyspump.svg'], [/deep/i, 'deep.png'], [/raydium/i, 'raydium.png'], [/meteora/i, 'meteora.svg']];
+export const venueMark = (name, size = 16) => img(`${KIT}marks/venues/${(VENUE_MARK.find(([re]) => re.test(name)) ?? [0, 'venue.svg'])[1]}`, size);
+
+// ---------- theme, toast, dialog ----------
+const root = document.documentElement;
+const qs = new URLSearchParams(location.search);
+root.dataset.theme = qs.get('theme') === 'light' || (!qs.get('theme') && localStorage.getItem('rh-demo-theme') === 'light') ? 'light' : 'dark';
+export function toast(text, kind = '') {
+  let box = document.getElementById('toasts');
+  if (!box) { box = h('div', { id: 'toasts', class: 'toasts', role: 'status', 'aria-live': 'polite' }); document.body.append(box); }
+  const t = h('div', { class: `toast ${kind}` }, icon(kind === 'bad' ? 'alert' : kind === 'ok' ? 'check' : 'info'), h('span', {}, text));
+  box.append(t); while (box.children.length > 3) box.firstChild.remove();
+  setTimeout(() => t.remove(), 6000);
+}
+export function sheet(title, body, { wide = false } = {}) {
+  const d = h('dialog', { class: `sheet${wide ? ' wide' : ''}`, 'aria-label': title });
+  const close = () => { d.close(); };
+  d.append(h('div', { class: 'sheet-h' }, h('h2', {}, title), h('button', { class: 'ib', type: 'button', 'aria-label': 'Close', onclick: close }, icon('x', 20))), h('div', { class: 'sheet-b' }, body));
+  d.addEventListener('close', () => d.remove());
+  d.addEventListener('click', (e) => { if (e.target === d) close(); });
+  document.body.append(d); d.showModal();
+  return { el: d, close };
+}
+export async function copy(text, label = 'Copied') {
+  try { await navigator.clipboard.writeText(text); toast(label, 'ok'); } catch { toast('Could not copy. Select the text and copy it by hand.', 'bad'); }
+}
+
+// ---------- app shell ----------
+const state = { chain: null, subs: new Set() };
+export const onChain = (f) => { state.subs.add(f); return () => state.subs.delete(f); };
+export const currentChain = () => state.chain;
+export function setChain(id) {
+  const c = chainOf(id); if (!c || c === state.chain) return;
+  state.chain = c; const u = new URL(location.href); u.searchParams.set('chain', c.key); history.replaceState(null, '', u);
+  state.subs.forEach((f) => f(c));
+}
+const THEMES = ['dark', 'light'];
+
+/**
+ * The app shell of every demo: header (Roofline mark, "RouterHouse demo", demo switcher, chain, wallet, theme),
+ * the "API not reachable" notice and the footer. `demo` = { id (or name + folder + run), chains?, wallet?, home? }.
+ */
+export function shell(demo) {
+  discover();
+  demo = { ...(DEMOS.find((d) => d.id === demo.id) ?? {}), ...demo };
+  const home = demo.home ?? '../';
+  const offered = CHAINS.filter((c) => !demo.chains || demo.chains.includes(c.id));
+  state.chain = offered.find((c) => c.key === qs.get('chain')) ?? offered[0];
+  const chainBtn = h('button', { class: 'hb chainb', type: 'button', 'aria-haspopup': 'dialog', onclick: () => pickChain(offered) });
+  const walletBtn = h('button', { class: 'hb', type: 'button', onclick: () => walletSheet(state.chain.family) });
+  const paint = () => {
+    put(chainBtn, chainMark(state.chain, 20), h('span', { class: 'hide-s' }, state.chain.name), icon('down', 14));
+    chainBtn.setAttribute('aria-label', `Chain: ${state.chain.name}. Change`);
+    const c = connection(state.chain.family);
+    put(walletBtn, c?.icon ? img(c.icon, 20) : icon('wallet'), h('span', {}, c ? short(c.address) : 'Connect'));
+    walletBtn.classList.toggle('p', !c);
+    walletBtn.setAttribute('aria-label', c ? `Wallet ${short(c.address)}` : 'Connect wallet');
+  };
+  onChain(paint); onWallets(paint); paint();
+  const themeIcon = () => icon(root.dataset.theme === 'light' ? 'sun' : 'moon', 20);
+  const themeBtn = h('button', { class: 'ib', type: 'button', 'aria-label': 'Theme: dark or light', onclick: () => { root.dataset.theme = THEMES[(THEMES.indexOf(root.dataset.theme) + 1) % 2]; localStorage.setItem('rh-demo-theme', root.dataset.theme); put(themeBtn, themeIcon()); } }, themeIcon());
+  const switchBtn = h('button', { class: 'hb sw', type: 'button', 'aria-haspopup': 'dialog', 'aria-label': `Demo: ${demo.name}. Switch demo`, onclick: () => pickDemo(demo, home) }, icon(demo.icon ?? 'grid', 18), h('span', {}, demo.name), icon('down', 14));
+  const top = h('header', { class: 'top' },
+    h('a', { class: 'brand', href: home, 'aria-label': 'RouterHouse demo: all demos' }, mark(32), h('span', { class: 'brand-t' }, h('b', {}, 'RouterHouse'), h('i', {}, 'demo'))),
+    switchBtn, h('span', { class: 'sp' }),
+    offered.length > 1 || demo.showChain ? chainBtn : null, demo.wallet === false ? null : walletBtn, themeBtn);
+  const down = h('div', { class: 'apidown', hidden: true, role: 'alert' }, icon('alert', 20), h('span', {}, h('b', {}, 'API not reachable. '), 'The RouterHouse servers do not answer right now. Live quotes come back by themselves; until then a quote is shown only where one was recorded, and it is labelled Recorded.'), h('button', { class: 'btn s', type: 'button', onclick: () => checkApi(true) }, icon('refresh'), 'Try again'));
+  document.body.prepend(top, down);
+  const fl = (ic, text, href, ext) => h('a', { class: 'fl', href, ...(ext ? { target: '_blank', rel: 'noopener' } : {}) }, icon(ic), text);
+  const foot = h('footer', { class: 'foot' },
+    h('nav', { class: 'foot-n', 'aria-label': 'This demo' }, fl('grid', 'All demos', home), demo.folder ? fl('code', 'View code', `${REPO}/tree/main/examples/${demo.folder}`, true) : null,
+      demo.folder ? h('button', { class: 'fl', type: 'button', onclick: () => useTemplate(demo) }, icon('layers'), 'Use this template') : null, fl('file', 'Docs', 'https://docs.routerhouse.xyz/', true), fl('home', 'routerhouse.xyz', 'https://routerhouse.xyz/', true)),
+    h('p', { class: 'foot-r' }, icon('shield', 14), 'Real quotes and real swaps on mainnets. Router fee 0.15 % on venues outside Gully Core pools; demo fee 0.10 % on Solana. You sign in your own wallet; RouterHouse never holds a key. Swaps can lose money.'));
+  document.body.append(foot);
+  document.body.classList.add('rh-ready');
+  let timer;
+  const setDown = (v) => { down.hidden = !v; document.body.classList.toggle('is-offline', v); clearTimeout(timer); if (v) timer = setTimeout(() => checkApi(true), 15000); };
+  async function checkApi(force) {
+    const list = await liveChains(force);
+    setDown(!list);
+    if (list && force) state.subs.forEach((f) => f(state.chain));
+    return Boolean(list);
+  }
+  checkApi(false);
+  return { chain: () => state.chain, demo, apiDown: setDown };
+}
+function pickChain(offered) {
+  const s = sheet('Chain', h('ul', { class: 'pick' }, offered.map((c) => h('li', {}, h('button', { type: 'button', class: c === state.chain ? 'on' : '', onclick: () => { setChain(c.id); s.close(); } }, chainMark(c, 24), h('span', {}, c.name), c.family === 'solana' ? h('span', { class: 'muted' }, 'demo fee 0.10 %') : null, c === state.chain ? icon('check') : null)))));
+}
+function pickDemo(cur, home) {
+  sheet('Demos', h('ul', { class: 'pick demos' }, DEMOS.map((d) => h('li', {}, h('a', { href: `${home}${d.id}/`, class: d.id === cur.id ? 'on' : '', 'aria-current': d.id === cur.id ? 'page' : null }, icon(d.icon, 20), h('span', {}, d.name, h('small', {}, d.stack)), d.id === cur.id ? icon('check') : icon('arrow')))),
+    h('li', {}, h('a', { href: home }, icon('grid', 20), h('span', {}, 'All demos', h('small', {}, 'The gallery')), icon('arrow')))));
+}
+export function templateLines(demo) { return `git clone ${REPO}.git\ncd routerhouse-sdk/examples/${demo.folder}\n${demo.run}`; }
+function useTemplate(demo) {
+  const lines = templateLines(demo);
+  sheet('Use this template', h('div', { class: 'stack' },
+    h('p', { class: 'muted' }, 'The code of this page is one folder in the public RouterHouse SDK repo (MIT). Copy it, change it, ship it. It is free to integrate; you can add your own fee where the chain supports one.'),
+    codeBox(lines, 'Commands'),
+    h('a', { class: 'btn', href: `${REPO}/tree/main/examples/${demo.folder}`, target: '_blank', rel: 'noopener' }, icon('code'), 'Open the folder on GitHub')));
+}
+/**
+ * A picker instead of a native <select>: `btn` is a <button>; a press opens a sheet with the options (searchable when
+ * there are many). The button keeps `.value` and fires 'change', so the rest of the page reads it like a select.
+ * options: [{ value, label, mark? }]
+ */
+export function choice(btn, options, title, value) {
+  btn.type = 'button'; btn.classList.add('choice'); btn.setAttribute('aria-haspopup', 'dialog');
+  const set = (v, fire) => { const o = options.find((x) => x.value === v) ?? options[0]; btn.value = o?.value ?? ''; put(btn, o?.mark?.() ?? null, h('span', {}, o?.label ?? ''), icon('down', 14)); btn.setAttribute('aria-label', `${title}: ${o?.label ?? ''}. Change`); if (fire) btn.dispatchEvent(new Event('change')); };
+  btn.onclick = () => {
+    const list = h('ul', { class: 'pick' });
+    const inp = options.length > 6 ? h('input', { class: 'inp search', type: 'search', placeholder: 'Search', 'aria-label': `Search: ${title}`, autocomplete: 'off' }) : null;
+    const paint = () => { const f = inp?.value.trim().toLowerCase() ?? ''; put(list, options.filter((o) => !f || o.label.toLowerCase().includes(f)).map((o) => h('li', {}, h('button', { type: 'button', class: o.value === btn.value ? 'on' : '', onclick: () => { s.close(); set(o.value, true); } }, o.mark?.() ?? null, h('span', {}, o.label), o.value === btn.value ? icon('check') : null)))); };
+    inp?.addEventListener('input', paint);
+    const s = sheet(title, h('div', { class: 'stack' }, inp ? h('div', { class: 'searchrow' }, icon('search'), inp) : null, list)); paint();
+  };
+  set(value ?? options[0]?.value, false);
+  return btn;
+}
+
+/** A code box with a copy button. */
+export function codeBox(text, label = 'Code') {
+  return h('div', { class: 'codebox' }, h('div', { class: 'codebox-h' }, h('span', {}, label), h('button', { class: 'btn s g', type: 'button', onclick: () => copy(text, `${label} copied`) }, icon('copy'), 'Copy')), h('pre', { class: 'code', tabindex: '0' }, h('code', {}, text)));
+}
+
+/** Wallet picker for one chain family. Resolves with the connection, or null when closed. */
+export function walletSheet(family) {
+  return new Promise((resolve) => {
+    const body = h('div', { class: 'stack' });
+    const s = sheet(family === 'solana' ? 'Solana wallet' : 'Wallet', body);
+    const paint = () => {
+      const c = connection(family); const list = listWallets(family);
+      put(body, 
+        c ? h('div', { class: 'conn' }, c.icon ? img(c.icon, 24) : icon('wallet', 20), h('span', { class: 'mono' }, short(c.address)), h('span', { class: 'muted' }, c.name), h('span', { class: 'sp' }), h('button', { class: 'btn s', type: 'button', onclick: () => { disconnect(family); } }, 'Disconnect')) : null,
+        list.length ? h('ul', { class: 'pick' }, list.map((w) => h('li', {}, h('button', { type: 'button', onclick: async () => { try { const r = await connect(family, w.id); s.close(); resolve(r); } catch (e) { toast(toDemoError(e).message, 'bad'); } } }, w.icon ? img(w.icon, 24) : icon('wallet', 20), h('span', {}, w.name), icon('arrow')))))
+          : h('p', { class: 'muted' }, family === 'solana' ? 'No Solana wallet found in this browser. Install one (Phantom, Solflare or Backpack), then open this page again. On a phone, open this page in your wallet app\'s browser.' : 'No wallet found in this browser. Install one (any EIP-6963 wallet: MetaMask, Rabby, Coinbase Wallet and others), then open this page again. On a phone, open this page in your wallet app\'s browser.'),
+        h('p', { class: 'risk' }, 'The page asks the wallet for your address only. Every swap opens in the wallet for you to check and sign.'));
+    };
+    const off = onWallets(paint); paint();
+    s.el.addEventListener('close', () => { off(); resolve(connection(family)); });
+  });
+}
+
+/** Token picker (a bottom sheet on phones): search by name, or paste any EVM token address. Resolves with a token or null. */
+export function tokenSheet(chain, { exclude } = {}) {
+  return new Promise((resolve) => {
+    let done = false; const finish = (t) => { if (!done) { done = true; resolve(t); } };
+    const all = tokensOf(chain.id).filter((t) => t.id !== exclude?.id);
+    const list = h('ul', { class: 'pick' });
+    const msg = h('p', { class: 'risk', 'aria-live': 'polite' });
+    const inp = h('input', { class: 'inp search', type: 'search', placeholder: chain.family === 'evm' ? 'Search, or paste a token address' : 'Search', 'aria-label': 'Search tokens', spellcheck: 'false', autocomplete: 'off' });
+    const base = chain.family === 'evm' ? 'Any other token on this chain: paste its address. Its name and decimals are read from the API.' : 'The short list for Solana. More tokens come with the token list.';
+    const paint = () => {
+      const v = inp.value.trim().toLowerCase();
+      const rows = all.filter((t) => !v || t.symbol.toLowerCase().includes(v) || t.id.toLowerCase() === v);
+      put(list, rows.map((t) => h('li', {}, h('button', { type: 'button', onclick: () => { finish(t); s.close(); } }, tokenMark(t, 28), h('span', {}, t.symbol), h('span', { class: 'muted mono' }, t.native ? 'native coin' : short(t.id))))));
+      msg.textContent = rows.length || /^0x[0-9a-f]{40}$/.test(v) ? base : 'No token in the short list matches.';
+    };
+    inp.addEventListener('input', async () => {
+      paint(); const v = inp.value.trim(); if (chain.family !== 'evm' || !/^0x[0-9a-fA-F]{40}$/.test(v)) return;
+      msg.textContent = 'Reading the token…';
+      try { const t = await tokenByAddress(chain.id, v); if (!t) { msg.textContent = 'The API has no facts for that address on this chain.'; return; } finish(t); s.close(); }
+      catch (e) { msg.textContent = toDemoError(e).message; }
+    });
+    const s = sheet(`Token on ${chain.name}`, h('div', { class: 'stack' }, h('div', { class: 'searchrow' }, icon('search'), inp), list, msg));
+    paint();
+    s.el.addEventListener('close', () => finish(null));
+  });
+}
+
+// ---------- quote parts ----------
+export const tag = (kind, text) => h('span', { class: `tag ${kind}` }, text);
+export const skeleton = (n = 3, cls = '') => h('div', { class: `skel ${cls}`, 'aria-hidden': 'true' }, Array.from({ length: n }, () => h('i')));
+export const empty = (iconName, title, text) => h('div', { class: 'empty' }, icon(iconName, 24), h('b', {}, title), text ? h('span', {}, text) : null);
+
+/** Every venue the router compared, after the network fee. Solana shows the route it picked, leg by leg. */
+export function venueTable(q, { max = 8 } = {}) {
+  if (q.family === 'solana') {
+    return h('div', { class: 'vt' }, h('div', { class: 'vt-h' }, h('span', {}, 'Route'), h('span', {}, `${q.legs.length} step${q.legs.length === 1 ? '' : 's'}`)),
+      h('ol', { class: 'legs' }, q.legs.map((l) => h('li', {}, venueMark(l, 20), h('span', {}, l)))),
+      h('p', { class: 'risk' }, 'The Solana router answers with the route it picked. It does not list the venues it scored.'));
+  }
+  const rows = q.venues.slice(0, max);
+  return h('div', { class: 'vt' },
+    h('div', { class: 'vt-h' }, h('span', {}, `${q.venues.length} route${q.venues.length === 1 ? '' : 's'} compared`), h('span', {}, 'after network fee')),
+    h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', {}, h('tr', {}, h('th', {}, 'Venue'), h('th', { class: 'r' }, `You get, ${q.tout.symbol}`), h('th', { class: 'r' }, 'vs the pick'))),
+      h('tbody', {}, rows.map((v) => h('tr', { class: v.chosen ? 'on' : '' }, h('td', {}, h('span', { class: 'vn' }, venueMark(v.name, 20), v.name)), h('td', { class: 'r' }, fmt(v.net, q.tout.decimals)), h('td', { class: 'r' }, v.chosen ? tag('ok', 'Picked') : v.vs === null ? '' : pct(v.vs))))))),
+    q.rankingText ? h('p', { class: 'risk' }, 'Ranked on what you get after each route\'s network fee, so a venue with a higher raw amount can still rank lower.') : null);
+}
+
+/** Fair price, pre-sign checks and stock notes, in the API's own words. Never says "safe". */
+export function checks(q) {
+  const out = [];
+  if (q.fair) {
+    const k = q.fair.verdict === 'ok' ? 'ok' : q.fair.verdict === 'warn' ? 'warn' : q.fair.verdict === 'refuse' ? 'bad' : 'mute';
+    out.push(h('li', { class: k }, icon(k === 'ok' ? 'shield' : k === 'mute' ? 'info' : 'alert'), h('div', {}, h('b', {}, k === 'ok' ? 'Fair price: within the limit' : k === 'warn' ? 'Fair price: worse than the reference' : k === 'bad' ? 'Fair price: refused' : 'Fair price: no reference'), h('span', {}, q.fair.text))));
+  } else {
+    out.push(h('li', { class: 'mute' }, icon('info'), h('div', {}, h('b', {}, 'Fair price: not checked'), h('span', {}, q.family === 'solana' ? 'Solana routes carry no independent price check yet. Compare the amount with a price you trust.' : 'This answer carries no independent price check.'))));
+  }
+  if (q.safety) {
+    const s = q.safety.summary; const k = s === 'risk' ? 'bad' : s === 'caution' ? 'warn' : s === 'not-checked' ? 'mute' : 'ok';
+    out.push(h('li', { class: k }, icon(k === 'ok' ? 'check' : k === 'mute' ? 'info' : 'alert'), h('div', {}, h('b', {}, s === 'risk' ? 'Token checks: risk found' : s === 'caution' ? 'Token checks: caution' : s === 'not-checked' ? 'Token checks: not run' : s === 'reference-token' ? 'Token checks: well-known token' : 'Token checks: no red flags found'), h('span', {}, q.safety.text), q.safety.risks.slice(0, 3).map((r) => h('span', { class: 'sub' }, r.text)))));
+  } else if (q.family === 'solana') {
+    out.push(h('li', { class: 'mute' }, icon('info'), h('div', {}, h('b', {}, 'Token checks: not run'), h('span', {}, 'The automatic token checks cover EVM chains today.'))));
+  }
+  if (q.stock) out.push(h('li', { class: 'warn' }, icon('alert'), h('div', {}, h('b', {}, 'Stock-linked token'), h('span', {}, q.stock))));
+  if (!q.tradable) out.push(h('li', { class: 'bad' }, icon('lock'), h('div', {}, h('b', {}, 'Not tradable right now'), h('span', {}, q.reason ?? 'RouterHouse builds no transaction for this route.'))));
+  return h('ul', { class: 'checks' }, out);
+}
+
+/** The fee lines of one swap: router fee, RouterHouse's demo fee, network fee. */
+export function feeLines(q) {
+  const rf = q.routerFee; const df = q.demoFee;
+  const row = (k, v, note) => [h('dt', {}, k), h('dd', {}, v, note ? h('small', {}, note) : null)];
+  return h('dl', { class: 'kv fees' },
+    row('Router fee', rf.amount && rf.bps !== null ? `${pct(rf.bps)} · ${fmt(rf.amount, rf.token.decimals)} ${rf.token.symbol}` : rf.bps === 0 ? 'None on this route' : 'None', rf.amount ? 'RouterHouse, on venues outside Gully Core pools' : rf.note),
+    row(df.kind === 'charged' ? `Demo fee ${pct(df.bps)}` : 'Demo fee', df.kind === 'charged' ? `${fmt(df.amount, df.token.decimals)} ${df.token.symbol}` : 'Not charged', df.kind === 'charged' ? `This demo's own integrator fee, to RouterHouse (${short(df.to)})` : df.text),
+    q.network ? row('Network fee', `about ${fmt(q.network.amount, q.network.decimals)} ${q.network.symbol}`, 'Paid to the chain from your wallet') : row('Network fee', 'Shown by your wallet', 'Paid to the chain from your wallet'));
+}
+
+/** The amounts block: pay, get, at least, price protection. */
+export function amounts(q) {
+  return h('dl', { class: 'kv' },
+    h('dt', {}, 'You pay'), h('dd', {}, `${fmt(q.inAmount, q.tin.decimals)} ${q.tin.symbol}`),
+    h('dt', {}, 'You get'), h('dd', { class: 'big' }, `${fmt(q.outAmount, q.tout.decimals)} ${q.tout.symbol}`),
+    h('dt', {}, 'At least'), h('dd', {}, `${fmt(q.minOut, q.tout.decimals)} ${q.tout.symbol}`),
+    h('dt', {}, 'Price protection'), h('dd', {}, pct(q.slippageBps), q.impactBps !== null ? h('small', {}, `Price impact ${pct(q.impactBps)}`) : null),
+    h('dt', {}, 'Route'), h('dd', {}, q.chosen || 'RouterHouse'));
+}
+
+/** Where a quote came from: "Live quote", or "Recorded <date>" while the API is unreachable. */
+export function srcTag(q, extra = '') {
+  if (q.recorded) return tag('warn', `Recorded ${new Date(q.recorded.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`);
+  return tag('live', `Live quote${extra}`);
+}
+/** One line for a recorded quote (the page shows it under the amounts). */
+export const recordedNote = (q) => `Recorded quote for ${fmt(q.inAmount, q.tin.decimals)} ${q.tin.symbol}, not a live price. Signing opens again when the API answers.`;
+
+/**
+ * The route as a picture: your token on the left, every venue the router scored in the middle (the pick lit, with a
+ * moving beam), what you get on the right. Solana shows the steps of the picked route.
+ */
+export function routeBeams(q) {
+  const venues = q.family === 'solana' ? q.legs.map((name) => ({ name, chosen: true })) : q.venues.slice(0, 5);
+  const n = Math.max(venues.length, 1); const H = n * 44;
+  const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', `0 0 100 ${H}`); svg.setAttribute('preserveAspectRatio', 'none'); svg.setAttribute('class', 'beams'); svg.setAttribute('aria-hidden', 'true');
+  venues.forEach((v, i) => {
+    const y = i * 44 + 22;
+    for (const d of [`M0 ${H / 2} C 12 ${H / 2}, 12 ${y}, 24 ${y}`, `M76 ${y} C 88 ${y}, 88 ${H / 2}, 100 ${H / 2}`]) { const p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); p.setAttribute('class', v.chosen ? 'bm on' : 'bm'); svg.append(p); }
+  });
+  const node = (t, amount, lbl) => h('div', { class: 'bnode' }, tokenMark(t, 28), h('b', {}, t.symbol), h('span', { class: 'num' }, amount), h('small', {}, lbl));
+  return h('div', { class: 'route', role: 'img', 'aria-label': `Route: ${q.tin.symbol} to ${q.tout.symbol} through ${q.chosen}` },
+    node(q.tin, fmt(q.inAmount, q.tin.decimals), 'you pay'),
+    h('div', { class: 'bmid', style: `height:${H}px` }, svg, h('ul', {}, venues.map((v) => h('li', { class: v.chosen ? 'on' : '' }, venueMark(v.name, 16), h('span', {}, v.name), v.chosen && q.family !== 'solana' ? tag('ok', 'Picked') : null)))),
+    node(q.tout, fmt(q.outAmount, q.tout.decimals), 'you get'));
+}
+
+/** The last few quotes of this page, newest first. keep(q) adds one; el is the list to place. */
+export function recentQuotes(max = 6) {
+  const items = []; const el = h('ol', { class: 'recent', 'aria-label': 'Recent quotes' });
+  const paint = () => put(el, items.length ? items.map((q) => h('li', {}, h('span', { class: 'num muted' }, new Date(q.at).toLocaleTimeString('en-GB')), h('span', {}, `${fmt(q.inAmount, q.tin.decimals)} ${q.tin.symbol}`), icon('arrow', 14), h('b', { class: 'num' }, `${fmt(q.outAmount, q.tout.decimals)} ${q.tout.symbol}`), h('span', { class: 'muted rv' }, venueMark(q.chosen, 14), q.chosen), q.recorded ? tag('warn', 'Recorded') : h('span', { class: 'num muted' }, `${q.ms} ms`)))
+    : h('li', { class: 'muted' }, 'Quotes you ask for show here.'));
+  paint();
+  return { el, keep(q) { if (items[0] && items[0].inAmount === q.inAmount && items[0].outAmount === q.outAmount && items[0].tin.id === q.tin.id && items[0].tout.id === q.tout.id) { items[0] = q; } else { items.unshift(q); if (items.length > max) items.pop(); } paint(); } };
+}
+
+/** "What this template includes": the points, the start commands and a piece of its code, each with a copy button. */
+export function includesPanel(demo, snippet) {
+  // two columns when the panel is full width (the words left, the code right); one column in a narrow column
+  return h('section', { class: 'panel pb inc', 'aria-label': 'What this template includes' },
+    h('div', { class: 'stack inc-a' },
+      h('div', { class: 'row' }, icon(demo.icon ?? 'layers', 20), h('h3', {}, 'What this template includes'), h('span', { class: 'sp' }), h('span', { class: 'chip' }, demo.stack)),
+      h('p', { class: 'muted' }, demo.what),
+      h('ul', { class: 'ticks' }, (demo.points ?? []).map((p) => h('li', {}, icon('check'), h('span', {}, p)))),
+      h('a', { class: 'fl', href: `${REPO}/tree/main/examples/${demo.folder}`, target: '_blank', rel: 'noopener' }, icon('code'), 'View the code on GitHub')),
+    h('div', { class: 'stack inc-b' },
+      snippet ? codeBox(snippet.code, snippet.label) : null,
+      codeBox(templateLines(demo), 'Start from this template')));
+}
+
+// ---------- review and sign ----------
+const sent = [];
+/** Swaps sent from this tab (kept for the page's lifetime only). */
+export const sentSwaps = () => sent.slice();
+const sentSubs = new Set();
+export const onSent = (f) => { sentSubs.add(f); return () => sentSubs.delete(f); };
+
+/**
+ * The review sheet. `getQuote(taker)` returns a fresh core.quote() for the review (called on open and on Refresh).
+ * The swap is only ever sent by the visitor's wallet, after this sheet has shown the amounts, the checks and the fees.
+ */
+export function review(getQuote, { title = 'Review the swap' } = {}) {
+  const body = h('div', { class: 'stack rv' });
+  const s = sheet(title, body, { wide: true });
+  let q = null; let busy = false; let closed = false;
+  s.el.addEventListener('close', () => { closed = true; });
+  const load = async () => {
+    put(body, skeleton(6, 'tall'));
+    const fam = currentChain().family; const c = connection(fam);
+    try { q = await getQuote(c?.address ?? null); } catch (e) { const d = toDemoError(e); put(body, empty('alert', d.offline ? 'API not reachable' : 'No quote', d.message), h('button', { class: 'btn', type: 'button', onclick: load }, icon('refresh'), 'Try again')); return; }
+    if (!closed) paint();
+  };
+  const paint = (steps = null, result = null) => {
+    const c = connection(q.chain.family);
+    const share = shareLink(q);
+    const action = result ? null
+      : !c ? h('button', { class: 'btn p big', type: 'button', onclick: async () => { await walletSheet(q.chain.family); if (connection(q.chain.family)) load(); } }, icon('wallet'), q.chain.family === 'solana' ? 'Connect a Solana wallet' : 'Connect a wallet')
+        : h('button', { class: 'btn p big', type: 'button', disabled: !q.tradable || busy, onclick: sign }, icon('lock'), busy ? 'Waiting for your wallet…' : 'Sign in my wallet');
+    put(body, 
+      h('div', { class: 'rv-g' },
+        h('section', { class: 'panel pb stack' }, h('div', { class: 'rv-h' }, chainMark(q.chain, 20), h('b', {}, q.chain.name), h('span', { class: 'sp' }), srcTag(q), h('button', { class: 'ib', type: 'button', 'aria-label': 'Refresh the quote', disabled: busy, onclick: load }, icon('refresh'))), amounts(q), h('h3', {}, 'Fees'), feeLines(q)),
+        h('section', { class: 'stack' }, h('div', { class: 'panel pb stack' }, h('h3', {}, 'Checks'), checks(q)), h('div', { class: 'panel' }, venueTable(q, { max: 5 })))),
+      steps ? h('ol', { class: 'steps' }, steps.map((st) => h('li', { class: st.state }, icon(st.state === 'done' ? 'check' : st.state === 'bad' ? 'x' : 'clock'), h('span', {}, st.text), st.href ? h('a', { href: st.href, target: '_blank', rel: 'noopener' }, 'Explorer', icon('ext', 14)) : null))) : null,
+      result ? h('div', { class: 'row' }, h('a', { class: 'btn p', href: txUrl(q.chain, result.hash), target: '_blank', rel: 'noopener' }, icon('ext'), 'Open in the explorer'), share ? h('a', { class: 'btn', href: share, target: '_blank', rel: 'noopener' }, icon('share'), 'Share card') : null, h('button', { class: 'btn', type: 'button', onclick: () => s.close() }, 'Done')) : null,
+      action,
+      h('p', { class: 'risk' }, c ? `Signing wallet ${short(c.address)} (${c.name}). The output goes to the same account. ` : '', 'The order is built again for your wallet right before you sign, and the SDK refuses it if an approval or the swap points anywhere but the route\'s contract. Swaps can lose money.'));
+  };
+  async function sign() {
+    if (busy) return; busy = true;
+    const steps = [{ text: 'Building the order for your wallet', state: 'now' }];
+    paint(steps);
+    try {
+      const r = await send(q, { onStep: (st) => {
+        if (st.kind === 'approval') { steps[steps.length - 1].state = 'done'; steps.push({ text: 'Approve this exact amount in your wallet (one time for this swap)', state: 'now' }); }
+        else if (st.kind === 'approval-sent') { steps[steps.length - 1].state = 'done'; steps[steps.length - 1].href = txUrl(q.chain, st.hash); steps.push({ text: 'Waiting for the approval to be included', state: 'now' }); }
+        else if (st.kind === 'swap') { steps[steps.length - 1].state = 'done'; steps.push({ text: 'Check and sign the swap in your wallet', state: 'now' }); }
+        if (!closed) paint(steps);
+      } });
+      steps[steps.length - 1].state = 'done';
+      const rec = { hash: r.hash, chain: q.chain, tin: q.tin, tout: q.tout, inAmount: q.inAmount, outAmount: r.order?.outAmount ?? q.outAmount, at: Date.now(), status: 'sent' };
+      sent.unshift(rec); sentSubs.forEach((f) => f());
+      steps.push({ text: q.chain.family === 'solana' ? 'Sent. Solana confirms in a few seconds: check it in the explorer.' : 'Sent. Waiting for the chain to include it', state: q.chain.family === 'solana' ? 'done' : 'now', href: txUrl(q.chain, r.hash) });
+      busy = false; if (!closed) paint(steps, r);
+      toast('Swap sent from your wallet.', 'ok');
+      if (q.chain.family === 'evm') {
+        rh.waitForStatus(r.hash, q.chain.id).then((st) => {
+          rec.status = st.status; sentSubs.forEach((f) => f());
+          steps[steps.length - 1] = { text: st.status === 'success' ? 'Included. The swap is done.' : 'The transaction failed on chain. Nothing was swapped.', state: st.status === 'success' ? 'done' : 'bad', href: txUrl(q.chain, r.hash) };
+          if (!closed) paint(steps, r);
+        }).catch(() => { /* the explorer link stays */ });
+      }
+    } catch (e) {
+      busy = false; const d = toDemoError(e);
+      steps[steps.length - 1].state = 'bad'; steps.push({ text: d.message, state: 'bad' });
+      if (!closed) paint(steps); toast(d.message, 'bad');
+    }
+  }
+  load();
+  return s;
+}
+
+/** A tiny debounced runner: the newest call wins, older answers are dropped. */
+export function latest(fn, wait = 350) {
+  let t; let ac;
+  return (...a) => { clearTimeout(t); ac?.abort(); ac = new AbortController(); const mine = ac; t = setTimeout(() => fn(mine.signal, ...a), wait); };
+}

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RouterHouse live demos</title>
+  <meta name="description" content="Every RouterHouse example and template, running live: real quotes from the Order API, real swaps signed in your own wallet, the code one click away.">
+  <meta property="og:title" content="RouterHouse live demos">
+  <meta property="og:description" content="Every example and template, running live. Real quotes, your own wallet signs, the code one click away.">
+  <link rel="icon" href="./demo-kit/favicon.svg">
+  <link rel="stylesheet" href="./demo-kit/demo.css">
+  <link rel="stylesheet" href="./gallery.css">
+</head>
+<body>
+  <main class="wrap">
+    <div class="hero">
+      <div>
+        <h1>Live demos</h1>
+        <p class="muted">Every RouterHouse example, running. Real quotes, real swaps signed in your own wallet, and the code one click away.</p>
+      </div>
+      <div class="panel pb livebox" id="live" aria-live="polite"></div>
+    </div>
+    <div class="work">
+      <nav class="list" id="list" aria-label="Demos"></nav>
+      <section class="panel open" id="open" aria-live="polite"></section>
+    </div>
+  </main>
+  <script type="module" src="./gallery.js"></script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+.lay{display:grid;gap:16px;grid-template-columns:minmax(0,1fr);align-items:start}
+.col{display:grid;gap:16px;min-width:0;align-content:start}
+@media (min-width:960px){.lay{grid-template-columns:minmax(0,460px) minmax(0,1fr);gap:24px}}
+.form{gap:12px}
+.sum{min-height:196px;display:grid;gap:12px;align-content:start}
+.routebox{min-height:132px}
+#venues{min-height:200px}#checks{min-height:140px}#recent{min-height:40px}
+.chartwrap{position:relative;height:200px;margin:12px}
+#chart{position:absolute;inset:0}
+.cnote{padding:0 12px 12px}
+.wbox{display:grid;gap:12px;min-width:0;justify-items:stretch}
+.wbox routerhouse-swap{max-width:none;min-height:420px;display:block}
+.wbox .feesum{margin:0}
+.lay>.full{grid-column:1/-1;min-width:0}

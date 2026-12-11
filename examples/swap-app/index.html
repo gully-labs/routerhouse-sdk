@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Swap app · RouterHouse demo</title>
+  <meta name="description" content="A full swap page on the RouterHouse Order API: live quotes, every venue compared after the network fee, the visitor's own wallet signs.">
+  <link rel="icon" href="../demo-kit/favicon.svg">
+  <link rel="stylesheet" href="../demo-kit/demo.css">
+  <link rel="stylesheet" href="./swap.css">
+</head>
+<body>
+  <main class="wrap lay">
+    <div class="col">
+      <section class="panel pb stack form" aria-label="Swap">
+        <div class="field"><div class="balrow"><label for="amt">You pay</label><span id="bal" class="risk"></span></div><div class="frow"><input id="amt" inputmode="decimal" autocomplete="off" value="0.1" aria-describedby="hint"><button class="tok" id="tin" type="button" aria-label="Token you pay"></button></div><div class="usd" id="usd-in"></div></div>
+        <button class="ib flipb" id="flip" type="button" aria-label="Swap the two tokens"></button>
+        <div class="field"><span class="lb">You get</span><div class="frow"><output id="out" for="amt" aria-live="polite">0</output><button class="tok" id="tout" type="button" aria-label="Token you get"></button></div><div class="usd" id="usd-out"></div></div>
+        <p class="risk" id="hint" aria-live="polite">&nbsp;</p>
+        <div id="sum" class="sum"></div>
+        <button class="btn p big" id="go" type="button" disabled>Review swap</button>
+        <p class="risk">You sign in your own wallet. RouterHouse never holds a key. Swaps can lose money.</p>
+      </section>
+      <section class="panel" aria-label="Price">
+        <div class="ph"><h3 id="chart-t">Price</h3><span id="chart-s"></span></div>
+        <div class="chartwrap"><div id="chart"></div></div>
+        <p class="risk cnote" id="chart-n">&nbsp;</p>
+      </section>
+    </div>
+    <div class="col">
+      <section class="panel" aria-label="Route"><div class="ph"><h3>Route</h3><span id="route-s"></span></div><div id="route" class="routebox"></div></section>
+      <section class="panel" id="venues" aria-label="Venues compared"></section>
+      <section class="panel pb stack" id="checks" aria-label="Checks"></section>
+      <section class="panel" aria-label="Recent quotes"><div class="ph"><h3>Recent quotes</h3></div><div id="recent"></div></section>
+    </div>
+    <div id="inc" class="full"></div>
+  </main>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

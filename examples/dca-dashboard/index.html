@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DCA dashboard · RouterHouse demo</title>
+  <meta name="description" content="Recurring buy plans on the RouterHouse Order API. Each plan is priced now with a real quote; scheduled buys are coming, so a plan here is a preview and every buy is one you sign.">
+  <link rel="icon" href="../demo-kit/favicon.svg">
+  <link rel="stylesheet" href="../demo-kit/demo.css">
+  <link rel="stylesheet" href="./dca.css">
+</head>
+<body>
+  <main class="wrap stack">
+    <div class="note"><span class="tag soon">Soon</span><span><b>Plan preview.</b> Scheduled buys open with RouterHouse signed orders. Until then a plan is kept in this browser and never buys on its own. The prices are real quotes, and "Buy now" is a real swap you sign yourself.</span></div>
+    <div class="grid">
+      <section class="panel" aria-label="Plans">
+        <div class="ph"><h3>Plans</h3><span id="pstate"></span></div>
+        <div class="tw"><table class="t plans"><thead><tr><th>Plan</th><th class="r">Each buy</th><th>Every</th><th class="r">Gets now</th><th>Route</th><th></th></tr></thead><tbody id="plans"></tbody></table></div>
+        <form class="add" id="add" aria-label="New plan">
+          <label>Buy<button id="f-buy" class="inp" type="button"></button></label>
+          <label>With<input id="f-amt" class="inp" inputmode="decimal" value="25" autocomplete="off"></label>
+          <label>Paid in<button id="f-pay" class="inp" type="button"></button></label>
+          <label>Every<button id="f-every" class="inp" type="button"></button></label>
+          <button class="btn p" type="submit">Add plan</button>
+        </form>
+      </section>
+      <section class="panel pb stack" aria-label="Allocation">
+        <h3>What a month buys</h3>
+        <div class="donutrow"><div id="donut" class="donut" role="img" aria-label="Share of the monthly spend by token"></div><ul id="legend" class="legend"></ul></div>
+        <p class="risk" id="month">&nbsp;</p>
+      </section>
+    </div>
+    <section class="panel" aria-label="Buys">
+      <div class="ph"><h3>Buys from this tab</h3></div>
+      <div id="runs"></div>
+    </section>
+  </main>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
