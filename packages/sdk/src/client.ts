@@ -422,7 +422,8 @@ export interface TransactionSender {
   sendCalls?(calls: WalletCall[], ctx: { chainId: number; account: Address }): Promise<Hex[] | null>;
 }
 
-type Eip1193 = { request(a: { method: string; params?: unknown[] }): Promise<unknown> };
+/** Any EIP-1193 provider (window.ethereum, the Gully Wallet, WalletConnect). */
+export type Eip1193 = { request(a: { method: string; params?: unknown[] }): Promise<unknown> };
 
 const UNSUPPORTED = new Set([4200, -32601, -32602]);
 function unsupported(e: unknown): boolean {

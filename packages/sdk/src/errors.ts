@@ -64,7 +64,8 @@ export class RefusedBySdkError extends RouterHouseError { override readonly name
 /** x402: the call needs a payment (PAYMENT). */
 export class PaymentRequiredError extends RouterHouseError { override readonly name: string = 'PaymentRequiredError'; }
 
-type ErrorClass = new (message: string, code: RouterHouseErrorCode, status: number, details?: Record<string, unknown>, retryAfter?: number) => RouterHouseError;
+/** The constructor of an error class in ERROR_CLASSES. */
+export type ErrorClass = new (message: string, code: RouterHouseErrorCode, status: number, details?: Record<string, unknown>, retryAfter?: number) => RouterHouseError;
 
 /** Every code the API (and this SDK) uses, and the class its errors carry. A code not listed here gets the base class. */
 export const ERROR_CLASSES: Readonly<Record<string, ErrorClass>> = {
