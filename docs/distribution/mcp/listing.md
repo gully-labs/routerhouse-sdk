@@ -1,5 +1,8 @@
 # Listing text (draft)
 
+> **Hold (2026-12-11):** `mcp.routerhouse.xyz` is not deployed yet (no answer). Do not submit this listing, and do not
+> name the hosted address anywhere public, until `https://mcp.routerhouse.xyz/mcp` answers. Local stdio works today.
+
 **Name:** RouterHouse
 
 **One line:** Swap quotes with the venue comparison and unsigned orders for AI agents, on Base, BNB Chain, Robinhood

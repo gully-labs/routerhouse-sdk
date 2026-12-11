@@ -1,16 +1,25 @@
 {
   "name": "@routerhouse/react",
   "version": "0.2.0",
-  "description": "React hooks for RouterHouse by Gully Core: useQuote, useOrder.",
+  "description": "React hooks for RouterHouse by Gully Core: useQuote, useOrder, useChains.",
   "keywords": [
     "routerhouse",
-    "gully-core",
     "swap",
+    "dex",
+    "dex-aggregator",
+    "aggregator",
+    "router",
+    "defi",
+    "web3",
     "react",
     "hooks",
-    "dex"
+    "react-hooks",
+    "typescript",
+    "base",
+    "bnb",
+    "solana"
   ],
-  "homepage": "https://docs.routerhouse.xyz/",
+  "homepage": "https://docs.routerhouse.xyz/sdks/",
   "bugs": {
     "url": "https://github.com/routerhouse/routerhouse-sdk/issues"
   },

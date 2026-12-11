@@ -8,10 +8,9 @@ const HELP = `routerhouse mcp ${VERSION}: the RouterHouse MCP server (quotes, ve
   routerhouse mcp --http [--port 3333] [--host 127.0.0.1]
                                            Streamable HTTP at /mcp (stateless), localhost by default
 
-  No install needed for most agents: add the hosted server https://mcp.routerhouse.xyz/mcp
   Environment (optional): ROUTERHOUSE_API_KEY or GULLY_RPC_KEY (your plan's limits; never logged),
   ROUTERHOUSE_BASE_URL, ROUTERHOUSE_RPC_TEMPLATE, ROUTERHOUSE_LISTING_URL (or "off").
-  Docs: https://docs.routerhouse.xyz/mcp/`;
+  Docs: https://docs.routerhouse.xyz/ai-agents/`;
 
 /** `routerhouse mcp ...` and the `routerhouse-mcp` bin. Hosted-only switches come from the environment, never flags. */
 export async function runMcpCli(argv: string[], env: Record<string, string | undefined> = process.env): Promise<void> {

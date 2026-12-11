@@ -1,17 +1,44 @@
+<!-- rh:head (shared: edit tools/readmes.mjs, then node tools/readmes.mjs) -->
+<p align="center">
+  <a href="https://routerhouse.xyz"><img src="https://routerhouse.xyz/brand/npm/widget.gif" width="960" alt="RouterHouse by Gully Core: @routerhouse/widget. A swap box for any page: one script tag or React."></a>
+</p>
+<p align="center">
+  <a href="https://www.npmjs.com/package/@routerhouse/widget"><img alt="npm" src="https://img.shields.io/npm/v/%40routerhouse%2Fwidget?label=npm&color=FD7716"></a>
+  <a href="https://github.com/routerhouse/routerhouse-sdk/blob/main/LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-0F0E0B"></a>
+  <a href="https://github.com/routerhouse/routerhouse-sdk/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/gully-labs/routerhouse-sdk/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://status.routerhouse.xyz"><img alt="Status page" src="https://img.shields.io/badge/status-status.routerhouse.xyz-0F0E0B"></a>
+</p>
+<!-- /rh:head -->
+
 # @routerhouse/widget
 
-A swap box for any page. Before anything is signed it shows the fair-price verdict and the safety checks; a route the
-API marks not tradable (fair price refused, or a tokenised stock) keeps the Swap button off and says why. It never signs: it lists the visitor's wallets (EIP-6963, the Gully Wallet first; or
-`window.ethereum`) and every transaction is confirmed in that wallet.
+A swap box for any page: one script tag (or a React component), every venue compared, and the visitor's own wallet signs.
 
-```sh
-npm install @routerhouse/widget     # or the script tag below, no install
-```
+<!-- rh:whats-new -->
+**New in 0.2.0:** `<routerhouse-buy>`, a locked coin swap box with coin facts, themes and the Kit parts. See the [changelog](CHANGELOG.md).
+<!-- /rh:whats-new -->
+
+## Quickstart (30 seconds)
+
+Paste into any HTML page:
 
 ```html
-<script src="https://unpkg.com/@routerhouse/widget@0.1/dist/routerhouse-widget.js"></script>
+<script src="https://unpkg.com/@routerhouse/widget@0.2.0/dist/routerhouse-widget.js" defer></script>
 <routerhouse-swap chain="8453" sell="ETH" buy="USDC" theme="dark"></routerhouse-swap>
 ```
+
+Or with npm: `npm install @routerhouse/widget`, then `import '@routerhouse/widget'` (or
+`import { RouterHouseSwap } from '@routerhouse/widget/react'`).
+
+## What you get
+
+- A swap box for any page. Before anything is signed it shows the fair-price verdict and the safety checks; a route the API marks not tradable (fair price refused, or a tokenised stock) keeps the Swap button off and says why. It never signs: it lists the visitor's wallets (EIP-6963, the Gully Wallet first; or `window.ethereum`) and every transaction is confirmed in that wallet.
+- Chains from the API (`/v1/chains`); tokens by symbol or any address.
+- `<routerhouse-buy>` and `lock="buy"` for a coin's own Buy button, themes (`@routerhouse/widget/theme`), Kit parts
+  (`@routerhouse/widget/kit`).
+- About 15 KB gzip, no dependencies in the script bundle.
+
+## Guide
 
 Attributes: `chain` (a chain id; the chain menu lists every chain the API serves, read from `/v1/chains`), `sell`, `buy` (symbol or address from the token list), `amount`,
 `api-key` (a Gully RPC key), `base-url`, `theme` (`dark` | `light`), `accent` (`ember` | `lime` | `rail`). Property
@@ -46,7 +73,7 @@ exact approval (taker = recipient, approvals before the swap, Permit2 expiry at 
 way. It renders on the server without errors (`@routerhouse/widget/react` in Next.js) and defines the element in the browser.
 CSP: `connect-src https://api.routerhouse.xyz`.
 Outside venues pass through the fill router contract (https://docs.routerhouse.xyz/fees/). Script bundle about 15 KB gzip (0.2.0: 44 KB raw). Colours are the RouterHouse
-kit tokens (a proposal until the brand kit is approved). MIT.
+kit tokens.
 
 ## Themes (`@routerhouse/widget/theme`)
 
@@ -68,7 +95,7 @@ The swap parts beside `<routerhouse-swap>`, themed by the same tokens (`themeSty
 respected. One import or one script tag defines all five:
 
 ```html
-<script src="https://unpkg.com/@routerhouse/widget@0.1/dist/routerhouse-kit.js"></script>
+<script src="https://unpkg.com/@routerhouse/widget@0.2.0/dist/routerhouse-kit.js"></script>
 ```
 
 | Element | React (`@routerhouse/widget/kit/react`) | What it does |
@@ -90,6 +117,36 @@ configureIcons({ token: (chainId, address) => `https://your.cdn/${chainId}/${add
 Only `https:` and `data:image/...` URLs are loaded; a token's own `logoURI` wins. Vue, Svelte and plain HTML render the
 elements as they are (Vue: mark tags starting with `routerhouse-` as custom elements).
 
----
 
-[routerhouse.xyz](https://routerhouse.xyz) · [Docs](https://docs.routerhouse.xyz) · [X](https://x.com/RouterHouse) · [Telegram](https://t.me/Router_House) · [GitHub](https://github.com/routerhouse)
+<!-- rh:foot (shared: edit tools/readmes.mjs, then node tools/readmes.mjs) -->
+## For AI agents
+
+- Build **unsigned** orders only. The user's own wallet signs and sends. RouterHouse never signs, and nothing here holds a key.
+- Never ask for, store or print a private key, seed phrase or wallet password.
+- Before the user signs, show the minimum out, the router fee, the fair-price verdict and the safety checks. Never
+  call a route the cheapest or the top price: say it is the route RouterHouse chose from the venues it compared.
+- A feature that is not open yet answers `NOT_OPEN_YET`. Report it; do not work around it.
+- Agent skill: `npx skills add docs.routerhouse.xyz` (the same file is in the repo: [`skills/routerhouse`](https://github.com/routerhouse/routerhouse-sdk/tree/main/skills/routerhouse)).
+- Rules for agents in this repo: [AGENTS.md](https://github.com/routerhouse/routerhouse-sdk/blob/main/AGENTS.md). Plain-text docs for models: https://docs.routerhouse.xyz/llms.txt
+- MCP server on your own computer (stdio): `npx routerhouse mcp` ([`@routerhouse/mcp`](https://www.npmjs.com/package/@routerhouse/mcp)).
+
+## Links
+
+<p>
+  <a href="https://routerhouse.xyz"><img src="https://routerhouse.xyz/kit/mark/mark-roofline-on-light.svg" height="16" alt=""> Website</a> ·
+  <a href="https://docs.routerhouse.xyz/sdks/">Docs</a> ·
+  <a href="https://docs.routerhouse.xyz/api-reference/">API reference</a> ·
+  <a href="https://status.routerhouse.xyz">Status</a> ·
+  <a href="https://x.com/RouterHouse"><img src="https://routerhouse.xyz/marks/social/x-black.png" height="14" alt=""> X</a> ·
+  <a href="https://t.me/Router_House"><img src="https://routerhouse.xyz/marks/social/telegram.svg" height="14" alt=""> Telegram</a> ·
+  <a href="https://t.me/routerhousebot"><img src="https://routerhouse.xyz/marks/social/telegram.svg" height="14" alt=""> Bot</a> ·
+  <a href="https://github.com/routerhouse"><img src="https://routerhouse.xyz/marks/social/github-black.svg" height="14" alt=""> GitHub</a>
+</p>
+
+## Support and security
+
+Questions: the [Telegram channel](https://t.me/Router_House) or a [GitHub issue](https://github.com/routerhouse/routerhouse-sdk/issues). Security problems:
+write to team@gullylabs.xyz, not a public issue. Service health: https://status.routerhouse.xyz.
+
+MIT. RouterHouse by Gully Core.
+<!-- /rh:foot -->

@@ -4,12 +4,19 @@
   "description": "RouterHouse by Gully Core for React Native: the SDK plus a native swap sheet. Never signs for the user.",
   "keywords": [
     "routerhouse",
-    "gully-core",
     "swap",
+    "dex",
+    "dex-aggregator",
+    "aggregator",
+    "router",
+    "defi",
+    "web3",
     "react-native",
-    "dex"
+    "mobile",
+    "swap-sheet",
+    "typescript"
   ],
-  "homepage": "https://docs.routerhouse.xyz/",
+  "homepage": "https://docs.routerhouse.xyz/sdks/",
   "bugs": {
     "url": "https://github.com/routerhouse/routerhouse-sdk/issues"
   },

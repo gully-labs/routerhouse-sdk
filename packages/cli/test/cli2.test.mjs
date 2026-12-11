@@ -19,15 +19,29 @@ test('version comes from package.json', () => {
   assert.equal(VERSION, JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version);
 });
 
-test('help shows the Roofline banner; plain without a TTY, coloured with FORCE_COLOR', async () => {
+test('bare routerhouse shows the welcome screen (mark, what it does, every link); --help stays compact', async () => {
   const a = capture();
-  assert.equal(await run(['--help'], { out: a.out, env: { ROUTERHOUSE_CONFIG: cfg() }, isTTY: false }), 0);
-  assert.match(a.text(), /RouterHouse/);
-  assert.match(a.text(), /by Gully Core/);
-  assert.doesNotMatch(a.text(), /\x1b\[/);
+  assert.equal(await run([], { out: a.out, env: { ROUTERHOUSE_CONFIG: cfg() }, isTTY: false }), 0);
+  assert.match(a.text(), /RouterHouse by Gully Core/);
+  assert.match(a.text(), /every venue on a chain compared/);
+  for (const u of ['https://routerhouse.xyz', 'https://docs.routerhouse.xyz', 'https://status.routerhouse.xyz', 'https://x.com/RouterHouse', 'https://t.me/Router_House', 'https://t.me/routerhousebot', 'https://github.com/routerhouse']) assert.ok(a.text().includes(u), u);
+  assert.doesNotMatch(a.text(), /\x1b\[/); // plain without a TTY
+  const h = capture();
+  assert.equal(await run(['--help'], { out: h.out, env: { ROUTERHOUSE_CONFIG: cfg() }, isTTY: false }), 0);
+  assert.match(h.text(), /^╱╲ RouterHouse v/);
+  assert.doesNotMatch(h.text(), /t\.me\/routerhousebot/); // the welcome links are not in --help
   const b = capture();
   await run([], { out: b.out, env: { ROUTERHOUSE_CONFIG: cfg(), FORCE_COLOR: '1' }, isTTY: false });
   assert.match(b.text(), /\x1b\[1;38;2;253;119;22m/); // ember #FD7716 from the kit tokens
+  const j = capture();
+  await run(['--json'], { out: j.out, env: { ROUTERHOUSE_CONFIG: cfg() } });
+  assert.doesNotThrow(() => JSON.parse(j.text())); // --json: no welcome screen
+});
+
+test('no hosted MCP address is named while mcp.routerhouse.xyz is not deployed', async () => {
+  const h = capture();
+  await run(['--help'], { out: h.out, env: { ROUTERHOUSE_CONFIG: cfg() }, isTTY: false });
+  assert.doesNotMatch(h.text(), /mcp\.routerhouse\.xyz/);
 });
 
 test('NO_COLOR and --json win over a TTY', () => {

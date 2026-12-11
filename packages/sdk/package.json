@@ -1,23 +1,37 @@
 {
   "name": "@routerhouse/sdk",
   "version": "0.2.0",
-  "description": "RouterHouse by Gully Core: one swap API for Base, BNB Chain, Robinhood Chain, Kinetiq Elysium and Anubis. Quotes with the venue comparison, ready-to-sign orders, status.",
+  "description": "RouterHouse by Gully Core: one swap API for Base, BNB Chain, Robinhood Chain, Kinetiq Elysium, Anubis and Solana. Quotes with every venue compared, ready-to-sign orders for the user's own wallet, status. No dependencies.",
   "keywords": [
     "routerhouse",
-    "gully-core",
     "swap",
     "dex",
+    "dex-aggregator",
     "aggregator",
     "router",
-    "evm",
+    "defi",
+    "web3",
+    "sdk",
+    "typescript",
+    "api-client",
     "base",
     "bnb",
-    "robinhood-chain",
+    "bsc",
+    "solana",
     "elysium",
+    "kinetiq",
+    "robinhood-chain",
     "anubis",
-    "solana"
+    "evm",
+    "uniswap",
+    "raydium",
+    "token-swap",
+    "ai",
+    "agents",
+    "mcp",
+    "llm"
   ],
-  "homepage": "https://docs.routerhouse.xyz/",
+  "homepage": "https://docs.routerhouse.xyz/sdks/",
   "bugs": {
     "url": "https://github.com/routerhouse/routerhouse-sdk/issues"
   },
@@ -48,6 +62,7 @@
   },
   "files": [
     "dist",
+    "skills",
     "README.md",
     "CHANGELOG.md",
     "LICENSE"

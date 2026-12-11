@@ -50,3 +50,47 @@ export function header(st: Style): string {
 export function hint(st: Style, s: string): string {
   return muted(st, `next: ${s}`);
 }
+
+/** The places RouterHouse lives (all answer today). Shown on the welcome screen. */
+export const LINKS: ReadonlyArray<readonly [string, string]> = [
+  ['Website', 'https://routerhouse.xyz'],
+  ['Docs', 'https://docs.routerhouse.xyz'],
+  ['Status', 'https://status.routerhouse.xyz'],
+  ['X', 'https://x.com/RouterHouse'],
+  ['Telegram', 'https://t.me/Router_House'],
+  ['Bot', 'https://t.me/routerhousebot'],
+  ['GitHub', 'https://github.com/routerhouse'],
+];
+
+/**
+ * The welcome screen (bare `routerhouse`, `init`, `doctor`): the Roofline mark drawn large in kit colours (roof,
+ * branches and venue dots in cream, the route dot in ember, as in the kit file), one line on what it does, the links.
+ * Plain text with no colour codes on NO_COLOR, pipes and --no-color; never printed with --json.
+ */
+export function welcome(st: Style, version: string): string {
+  const c = (s: string) => ink(st, s, true);
+  const dot = accent(st, '●', true);
+  const mark = [
+    `      ${c('╱╲')}`,
+    `    ${c('╱    ╲')}`,
+    `  ${c('╱        ╲')}`,
+    `       ${dot}`,
+    `     ${c('╱ │ ╲')}`,
+    `    ${c('╱  │  ╲')}`,
+    `   ${c('●   ●   ●')}`,
+  ];
+  const side = [
+    '',
+    `${ink(st, 'Router', true)}${accent(st, 'House', true)} ${muted(st, `by Gully Core · v${version}`)}`,
+    '',
+    'One swap API: every venue on a chain compared,',
+    'one order back for the user\'s own wallet to sign.',
+    muted(st, 'This CLI reads only. It never signs or holds a key.'),
+    '',
+  ];
+  const w = 16;
+  const plainLen = (s: string) => s.replace(/\x1b\[[0-9;]*m/g, '').length;
+  const top = mark.map((m, i) => `${m}${' '.repeat(Math.max(1, w - plainLen(m)))}${side[i]}`.trimEnd());
+  const links = LINKS.map(([k, u]) => `  ${muted(st, k.padEnd(9))}${accent(st, u)}`);
+  return [...top, '', ...links].join('\n');
+}

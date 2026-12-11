@@ -1,5 +1,8 @@
 # MCP registry listing drafts (not submitted)
 
+> **Hold (2026-12-11):** `mcp.routerhouse.xyz` is not deployed yet (no answer). Do not submit this listing, and do not
+> name the hosted address anywhere public, until `https://mcp.routerhouse.xyz/mcp` answers. Local stdio works today.
+
 RouterHouse has its own MCP server (`@routerhouse/mcp`, `packages/mcp` in this repo; also `npx routerhouse mcp`), hosted
 at `https://mcp.routerhouse.xyz/mcp` (Streamable HTTP, stateless, no install). Tools: `chains`, `venues`, `quote`,
 `explain_route`, `build_order` (UNSIGNED), `order_status`, `parse_order`. Nothing signs or sends, and no wallet key is
