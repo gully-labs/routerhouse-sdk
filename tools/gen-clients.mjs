@@ -19,7 +19,7 @@ function ops() {
     for (const [method, op] of Object.entries(item)) {
       const params = (op.parameters ?? []).map((p) => ({ ...p }));
       const ok = op.responses?.['200']?.content?.['application/json']?.schema?.$ref;
-      out.push({ path, method: method.toUpperCase(), id: op.operationId, summary: op.summary ?? '', description: op.description ?? '', params, result: ok ? refName(ok) : null });
+      out.push({ path, method: method.toUpperCase(), id: op.operationId, summary: op.summary ?? '', description: op.description ?? '', params, result: ok ? refName(ok) : null, body: !!op.requestBody, bodyRequired: !!op.requestBody?.required });
     }
   }
   return out;
@@ -58,12 +58,13 @@ function python() {
     'class RouterHouse:', '    """RouterHouse by Gully Core. api_key = a Gully RPC key (optional; without one a small per-IP limit applies).', '    The client never signs: an order\'s transaction goes to the user\'s own wallet."""', '',
     '    def __init__(self, api_key: Optional[str] = None, base_url: str = DEFAULT_BASE_URL, timeout: float = 20.0):',
     '        self.api_key = api_key', '        self.base_url = base_url.rstrip("/")', '        self.timeout = timeout', '        self.last_rate_limit: Dict[str, Optional[str]] = {}', '',
-    '    def _get(self, path: str, query: Dict[str, Any]) -> Any:',
+    '    def _get(self, path: str, query: Dict[str, Any], method: str = "GET", body: Any = None) -> Any:',
     '        q = {k: (",".join(v) if isinstance(v, (list, tuple)) else str(v)) for k, v in query.items() if v is not None}',
     '        url = self.base_url + path + ("?" + urllib.parse.urlencode(q) if q else "")',
     '        headers = {"accept": "application/json", "user-agent": "routerhouse-python/" + API_VERSION}',
     '        if self.api_key:', '            headers["x-api-key"] = self.api_key',
-    '        req = urllib.request.Request(url, headers=headers, method="GET")', '        try:',
+    '        data = None', '        if body is not None:', '            data = json.dumps(body).encode("utf-8")', '            headers["content-type"] = "application/json"',
+    '        req = urllib.request.Request(url, data=data, headers=headers, method=method)', '        try:',
     '            with urllib.request.urlopen(req, timeout=self.timeout) as r:',
     '                self.last_rate_limit = {k: r.headers.get("x-ratelimit-" + k) for k in ("limit", "remaining", "tier")}',
     '                return json.loads(r.read().decode("utf-8"))',
@@ -77,13 +78,15 @@ function python() {
     const query = o.params.filter((p) => p.in === 'query');
     const req = query.filter((p) => p.required); const opt = query.filter((p) => !p.required);
     const args = ['self', ...path.map((p) => `${snake(p.name)}: ${pyType(p.schema)}`), ...req.filter((p) => !path.find((x) => x.name === p.name)).map((p) => `${snake(p.name)}: ${p.name === 'amount' ? 'Union[int, str]' : pyType(p.schema)}`),
-      ...opt.map((p) => `${snake(p.name)}: Optional[${p.name === 'venues' || p.name === 'excludeVenues' ? 'List[str]' : pyType(p.schema)}] = None`)];
+      ...(o.body && o.bodyRequired ? ['body: Dict[str, Any]'] : []),
+      ...opt.map((p) => `${snake(p.name)}: Optional[${p.name === 'venues' || p.name === 'excludeVenues' ? 'List[str]' : pyType(p.schema)}] = None`),
+      ...(o.body && !o.bodyRequired ? ['body: Optional[Dict[str, Any]] = None'] : [])];
     const ret = o.result ?? 'Any';
     L.push(`    def ${snake(o.id)}(${args.join(', ')}) -> ${o.result ? `"${ret}"` : 'Any'}:`);
     L.push(`        """${o.summary}.${o.description ? ' ' + o.description : ''}"""`);
     let p = JSON.stringify(o.path);
     for (const x of path) p = p.replace(`{${x.name}}`, `" + urllib.parse.quote(str(${snake(x.name)}), safe="") + "`);
-    L.push(`        return self._get(${p}, {${query.filter((q) => !path.find((x) => x.name === q.name)).map((q) => `"${q.name}": ${snake(q.name)}`).join(', ')}})`);
+    L.push(`        return self._get(${p}, {${query.filter((q) => !path.find((x) => x.name === q.name)).map((q) => `"${q.name}": ${snake(q.name)}`).join(', ')}}${o.method !== 'GET' || o.body ? `, "${o.method}"${o.body ? ', body' : ''}` : ''})`);
     L.push('');
   }
   L.push('', '__all__ = ["RouterHouse", "RouterHouseError", "DEFAULT_BASE_URL"' + Object.keys(spec.components.schemas).filter((k) => k !== 'Error' && (spec.components.schemas[k].properties || spec.components.schemas[k].allOf)).map((k) => `, "${k}"`).join('') + ']', '');
@@ -123,7 +126,7 @@ function goStruct(name, s) {
 
 function go() {
   const L = [`// Package routerhouse is the RouterHouse Order API client for Go (standard library only).`, `// ${HEADER}`, '//', `// ${spec.info.description}`, 'package routerhouse', '', 'import (',
-    '\t"context"', '\t"encoding/json"', '\t"fmt"', '\t"net/http"', '\t"net/url"', '\t"strconv"', '\t"strings"', '\t"time"', ')', '',
+    '\t"bytes"', '\t"context"', '\t"encoding/json"', '\t"fmt"', '\t"io"', '\t"net/http"', '\t"net/url"', '\t"strconv"', '\t"strings"', '\t"time"', ')', '',
     `// DefaultBaseURL is the public RouterHouse Order API.`, `const DefaultBaseURL = "${spec.servers[0].url}"`, '', `// APIVersion is the spec version this client was generated from.`, `const APIVersion = "${spec.info.version}"`, ''];
   for (const [name, s] of Object.entries(spec.components.schemas)) if (name !== 'Error' && (s.properties || s.allOf)) L.push(goStruct(name, s));
   L.push('// Error is any non-2xx answer. Code is the API\'s error code.', 'type Error struct {', '\tStatus     int', '\tCode       string', '\tMessage    string', '\tDetails    map[string]json.RawMessage', '\tRetryAfter time.Duration', '}', '',
@@ -131,8 +134,10 @@ function go() {
     '// Retryable is true for rate limits, busy answers and network failures.', 'func (e *Error) Retryable() bool { return e.Status == 429 || e.Status == 503 || e.Code == "NETWORK" }', '',
     '// Client calls the RouterHouse Order API. APIKey is a Gully RPC key (optional). It never signs anything.', 'type Client struct {', '\tBaseURL    string', '\tAPIKey     string', '\tHTTPClient *http.Client', '}', '',
     '// New returns a client for the public API.', 'func New(apiKey string) *Client {', '\treturn &Client{BaseURL: DefaultBaseURL, APIKey: apiKey, HTTPClient: &http.Client{Timeout: 20 * time.Second}}', '}', '',
-    'func (c *Client) get(ctx context.Context, path string, q url.Values, out any) error {', '\tu := strings.TrimRight(c.BaseURL, "/") + path', '\tif len(q) > 0 {', '\t\tu += "?" + q.Encode()', '\t}',
-    '\treq, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)', '\tif err != nil {', '\t\treturn err', '\t}', '\treq.Header.Set("Accept", "application/json")', '\treq.Header.Set("User-Agent", "routerhouse-go/"+APIVersion)',
+    'func (c *Client) get(ctx context.Context, path string, q url.Values, out any) error {', '\treturn c.do(ctx, http.MethodGet, path, q, nil, out)', '}', '',
+    '// do sends one request; body (when not nil) goes as JSON.', 'func (c *Client) do(ctx context.Context, method, path string, q url.Values, body any, out any) error {', '\tu := strings.TrimRight(c.BaseURL, "/") + path', '\tif len(q) > 0 {', '\t\tu += "?" + q.Encode()', '\t}',
+    '\tvar rd io.Reader', '\tif body != nil {', '\t\tb, err := json.Marshal(body)', '\t\tif err != nil {', '\t\t\treturn err', '\t\t}', '\t\trd = bytes.NewReader(b)', '\t}',
+    '\treq, err := http.NewRequestWithContext(ctx, method, u, rd)', '\tif err != nil {', '\t\treturn err', '\t}', '\treq.Header.Set("Accept", "application/json")', '\tif body != nil {', '\t\treq.Header.Set("Content-Type", "application/json")', '\t}', '\treq.Header.Set("User-Agent", "routerhouse-go/"+APIVersion)',
     '\tif c.APIKey != "" {', '\t\treq.Header.Set("X-API-Key", c.APIKey)', '\t}', '\thc := c.HTTPClient', '\tif hc == nil {', '\t\thc = http.DefaultClient', '\t}',
     '\tres, err := hc.Do(req)', '\tif err != nil {', '\t\treturn &Error{Code: "NETWORK", Message: err.Error()}', '\t}', '\tdefer res.Body.Close()',
     '\tif res.StatusCode >= 300 {', '\t\tvar body struct {', '\t\t\tError struct {', '\t\t\t\tCode    string                     `json:"code"`', '\t\t\t\tMessage string                     `json:"message"`', '\t\t\t\tDetails map[string]json.RawMessage `json:"details"`', '\t\t\t} `json:"error"`', '\t\t}',
@@ -155,12 +160,14 @@ function go() {
       }
       L.push('\treturn q', '}', '');
     }
-    const args = ['ctx context.Context', ...path.map((p) => `${p.name} string`), ...(query.length ? [`p ${pstruct}`] : [])];
+    const args = ['ctx context.Context', ...path.map((p) => `${p.name} string`), ...(query.length ? [`p ${pstruct}`] : []), ...(o.body ? ['body any'] : [])];
+    const res = o.result ?? 'json.RawMessage';
+    const verb = { GET: 'http.MethodGet', POST: 'http.MethodPost', PATCH: 'http.MethodPatch', DELETE: 'http.MethodDelete', PUT: 'http.MethodPut' }[o.method];
     let pathExpr = JSON.stringify(o.path);
     for (const x of path) pathExpr = pathExpr.replace(`{${x.name}}`, `"+url.PathEscape(${x.name})+"`);
     pathExpr = pathExpr.replace(/\+""$/, '');
-    L.push(`// ${name}: ${o.summary}.${o.description ? ' ' + o.description : ''}`, `func (c *Client) ${name}(${args.join(', ')}) (*${o.result}, error) {`, `\tvar out ${o.result}`,
-      `\tif err := c.get(ctx, ${pathExpr}, ${query.length ? 'p.values()' : 'nil'}, &out); err != nil {`, '\t\treturn nil, err', '\t}', '\treturn &out, nil', '}', '');
+    L.push(`// ${name}: ${o.summary}.${o.description ? ' ' + o.description : ''}`, `func (c *Client) ${name}(${args.join(', ')}) (*${res}, error) {`, `\tvar out ${res}`,
+      `\tif err := c.do(ctx, ${verb}, ${pathExpr}, ${query.length ? 'p.values()' : 'nil'}, ${o.body ? 'body' : 'nil'}, &out); err != nil {`, '\t\treturn nil, err', '\t}', '\treturn &out, nil', '}', '');
   }
   return L.join('\n');
 }

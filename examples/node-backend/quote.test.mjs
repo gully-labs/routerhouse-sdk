@@ -26,3 +26,17 @@ test('backend: /quote and webhooks', { skip: !process.env.LIVE && 'set LIVE=1 to
   assert.equal(bad.status, 401, 'the vector is older than 5 minutes, so it is refused live');
   server.close();
 });
+
+test('Solana: quote and order ask chainId=solana with mints and a taker; nothing is signed here', async () => {
+  const seen = [];
+  const real = globalThis.fetch;
+  globalThis.fetch = async (u) => { seen.push(String(u)); return { ok: true, status: 200, json: async () => ({ outAmount: '592187', minOutAmount: '590410', routePlan: [{ venue: 'Raydium CLMM' }], transaction: 'AQAB' }) }; };
+  try {
+    const { solanaQuote, solanaOrder, SOL, USDC } = await import('./solana.mjs');
+    const q = await solanaQuote({ amount: 10000000 });
+    assert.equal(q.outAmount, '592187');
+    await solanaOrder({ amount: 10000000, taker: 'BVdhH5HXyVSiV8pGBn5gTpmhexWq1y7mKbBbrqh2Gf7t' });
+    assert.match(seen[0], new RegExp(`/v1/quote\\?chainId=solana&inputMint=${SOL}&outputMint=${USDC}&amount=10000000`));
+    assert.match(seen[1], /\/v1\/order\?chainId=solana&.*taker=BVdh/);
+  } finally { globalThis.fetch = real; }
+});

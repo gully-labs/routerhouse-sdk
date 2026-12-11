@@ -468,13 +468,17 @@ class RouterHouse:
         self.timeout = timeout
         self.last_rate_limit: Dict[str, Optional[str]] = {}
 
-    def _get(self, path: str, query: Dict[str, Any]) -> Any:
+    def _get(self, path: str, query: Dict[str, Any], method: str = "GET", body: Any = None) -> Any:
         q = {k: (",".join(v) if isinstance(v, (list, tuple)) else str(v)) for k, v in query.items() if v is not None}
         url = self.base_url + path + ("?" + urllib.parse.urlencode(q) if q else "")
         headers = {"accept": "application/json", "user-agent": "routerhouse-python/" + API_VERSION}
         if self.api_key:
             headers["x-api-key"] = self.api_key
-        req = urllib.request.Request(url, headers=headers, method="GET")
+        data = None
+        if body is not None:
+            data = json.dumps(body).encode("utf-8")
+            headers["content-type"] = "application/json"
+        req = urllib.request.Request(url, data=data, headers=headers, method=method)
         try:
             with urllib.request.urlopen(req, timeout=self.timeout) as r:
                 self.last_rate_limit = {k: r.headers.get("x-ratelimit-" + k) for k in ("limit", "remaining", "tier")}
@@ -542,33 +546,33 @@ class RouterHouse:
         """Price alerts of your key."""
         return self._get("/v1/alerts", {})
 
-    def create_alert(self) -> Any:
+    def create_alert(self, body: Dict[str, Any]) -> Any:
         """Add a price alert (delivered as a signed price.alert webhook). type above / below a USD price (usd), or move: pct percent within windowMin minutes (15, 60, 240, 1440), direction up / down / either. repeat: true fires again after the price has gone 1 % back across the line (above / below); a move alert waits one window between firings. At most 100 per key. Checked once a minute; a stale price never fires. Add an endpoint with the price.alert event to receive them. Gully ID accounts use the RouterHouse app (/v1/account/alerts) and get them in the RouterHouse bot."""
-        return self._get("/v1/alerts", {})
+        return self._get("/v1/alerts", {}, "POST", body)
 
     def get_alert(self, id: str) -> Any:
         """One alert and its last firings."""
         return self._get("/v1/alerts/" + urllib.parse.quote(str(id), safe="") + "", {})
 
-    def update_alert(self, id: str) -> "PriceAlert":
+    def update_alert(self, id: str, body: Optional[Dict[str, Any]] = None) -> "PriceAlert":
         """Pause or resume (state), or change the note."""
-        return self._get("/v1/alerts/" + urllib.parse.quote(str(id), safe="") + "", {})
+        return self._get("/v1/alerts/" + urllib.parse.quote(str(id), safe="") + "", {}, "PATCH", body)
 
     def delete_alert(self, id: str) -> Any:
         """."""
-        return self._get("/v1/alerts/" + urllib.parse.quote(str(id), safe="") + "", {})
+        return self._get("/v1/alerts/" + urllib.parse.quote(str(id), safe="") + "", {}, "DELETE")
 
     def list_follows(self) -> Any:
         """Wallets your key follows."""
         return self._get("/v1/follows", {})
 
-    def follow_wallet(self) -> Any:
+    def follow_wallet(self, body: Dict[str, Any]) -> Any:
         """Follow a wallet: its swaps on any venue arrive as signed wallet.swap webhooks, each with a copy you confirm yourself. chainId, address, optional nickname (yours, never shown as who owns it), sizing { mode: usd, value } or { mode: pct, value } (a share of your own balance: give wallet), slippageBps (10..1000, default 100). At most 10 wallets per chain, 100 per key, 20 alerts an hour. Swaps are read from chain data (EVM: the wallet's token transfers per transaction; Solana: its parsed transactions through the public Solana RPC). Each event carries copy: a link to app.routerhouse.xyz with the pair and amount filled in, and unsigned /v1/order parameters. Nothing trades by itself; no session key."""
-        return self._get("/v1/follows", {})
+        return self._get("/v1/follows", {}, "POST", body)
 
     def unfollow_wallet(self, id: str) -> Any:
         """."""
-        return self._get("/v1/follows/" + urllib.parse.quote(str(id), safe="") + "", {})
+        return self._get("/v1/follows/" + urllib.parse.quote(str(id), safe="") + "", {}, "DELETE")
 
     def get_wallet_swaps(self, address: Union[str, str], chain_id: Optional[Union[int, str]] = None, hours: Optional[int] = None) -> Any:
         """A wallet's recent swaps on any venue, read from chain data. EVM: the last hours (1..72, at most about 20,000 blocks) of the wallet's token transfers grouped per transaction; Solana: its last 25 transactions. USD at today's price when this answer was read (said in usdBasis). Public; cached a minute; its own per-address limit."""
@@ -586,29 +590,29 @@ class RouterHouse:
         """Webhook endpoints of your key."""
         return self._get("/v1/webhooks", {})
 
-    def create_webhook(self) -> Any:
+    def create_webhook(self, body: Dict[str, Any]) -> Any:
         """Add an endpoint (the signing secret is answered once). Public https URLs only; at most 5 per key. Events default to all five (order.filled, order.failed, order.expired, price.alert, wallet.swap)."""
-        return self._get("/v1/webhooks", {})
+        return self._get("/v1/webhooks", {}, "POST", body)
 
     def get_webhook(self, id: str) -> "WebhookEndpoint":
         """."""
         return self._get("/v1/webhooks/" + urllib.parse.quote(str(id), safe="") + "", {})
 
-    def update_webhook(self, id: str) -> "WebhookEndpoint":
+    def update_webhook(self, id: str, body: Optional[Dict[str, Any]] = None) -> "WebhookEndpoint":
         """Change events or pause (active: false)."""
-        return self._get("/v1/webhooks/" + urllib.parse.quote(str(id), safe="") + "", {})
+        return self._get("/v1/webhooks/" + urllib.parse.quote(str(id), safe="") + "", {}, "PATCH", body)
 
     def delete_webhook(self, id: str) -> Any:
         """."""
-        return self._get("/v1/webhooks/" + urllib.parse.quote(str(id), safe="") + "", {})
+        return self._get("/v1/webhooks/" + urllib.parse.quote(str(id), safe="") + "", {}, "DELETE")
 
     def rotate_webhook_secret(self, id: str) -> "WebhookEndpointWithSecret":
         """New signing secret (answered once; the old one stops at once)."""
-        return self._get("/v1/webhooks/" + urllib.parse.quote(str(id), safe="") + "/rotate-secret", {})
+        return self._get("/v1/webhooks/" + urllib.parse.quote(str(id), safe="") + "/rotate-secret", {}, "POST")
 
     def test_webhook(self, id: str) -> Any:
         """Send one webhook.test event now."""
-        return self._get("/v1/webhooks/" + urllib.parse.quote(str(id), safe="") + "/test", {})
+        return self._get("/v1/webhooks/" + urllib.parse.quote(str(id), safe="") + "/test", {}, "POST")
 
     def list_webhook_deliveries(self, id: str, limit: Optional[int] = None) -> Any:
         """."""
@@ -620,7 +624,7 @@ class RouterHouse:
 
     def resend_webhook_delivery(self, delivery_id: str) -> Any:
         """Queue the same event again (same event id)."""
-        return self._get("/v1/webhooks/deliveries/" + urllib.parse.quote(str(delivery_id), safe="") + "/resend", {})
+        return self._get("/v1/webhooks/deliveries/" + urllib.parse.quote(str(delivery_id), safe="") + "/resend", {}, "POST")
 
 
 __all__ = ["RouterHouse", "RouterHouseError", "DEFAULT_BASE_URL", "WebhookEndpoint", "WebhookEndpointWithSecret", "WebhookDelivery", "WebhookEvent", "OrderState", "PaymentRequired", "VenueQuote", "Transaction", "Quote", "Order", "Approval", "Status", "FairPrice", "ReferenceSide", "Safety", "WrapperFacts", "StockList", "StockQuote", "Chain", "ChainList", "SolanaQuote", "SolanaOrder", "Price", "PriceAlertInput", "PriceAlert", "Portfolio", "TokenChecks", "TokenFacts", "Venue", "VenueList"]

@@ -1,0 +1,36 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { usd, pct, shareUrl, readFacts } from '../dist/index.js';
+
+test('usd: compact for big figures, 4 significant digits for small prices, empty for unread', () => {
+  assert.equal(usd(19970000, { compact: true }), '$19.97M');
+  assert.equal(usd(10000, { compact: true }), '$10K');
+  assert.equal(usd(312, { compact: true }), '$312');
+  assert.equal(usd(12.345, { compact: true }), '$12.35');
+  assert.equal(usd(0.01997), '$0.01997');
+  assert.equal(usd(0.000012346), '$0.00001235');
+  assert.equal(usd(1234.5), '$1,234.50');
+  assert.equal(usd(null), '');
+  assert.equal(usd(NaN), '');
+});
+
+test('pct: sign and two decimals', () => {
+  assert.equal(pct(12.5), '+12.50%');
+  assert.equal(pct(-3), '-3.00%');
+  assert.equal(pct(null), '');
+});
+
+test('shareUrl: the card link on the API host, lock buy or pair only', () => {
+  assert.equal(shareUrl('https://api.routerhouse.xyz/', 8453, '0xabc', 'pair'), 'https://api.routerhouse.xyz/s/swap?chain=8453&buy=0xabc&lock=pair');
+  assert.equal(shareUrl('https://api.routerhouse.xyz', 56, '0xabc', 'weird'), 'https://api.routerhouse.xyz/s/swap?chain=56&buy=0xabc&lock=buy');
+});
+
+test('readFacts: one request per token for 30 s; a failed read is null (never a made-up figure)', async () => {
+  let n = 0;
+  const ok = async () => { n++; return { ok: true, json: async () => ({ symbol: 'X', decimals: 18 }) }; };
+  const a = await readFacts('https://t1', null, 8453, '0x1', ok);
+  const b = await readFacts('https://t1', null, 8453, '0x1', ok);
+  assert.equal(a.symbol, 'X'); assert.equal(b.symbol, 'X'); assert.equal(n, 1);
+  assert.equal(await readFacts('https://t2', 'k', 8453, '0x2', async () => ({ ok: false, json: async () => ({}) })), null);
+  assert.equal(await readFacts('https://t3', 'k', 8453, '0x2', async () => { throw new Error('net'); }), null);
+});

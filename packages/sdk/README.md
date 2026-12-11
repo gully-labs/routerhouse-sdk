@@ -46,16 +46,56 @@ Any other wallet works through a `TransactionSender` (`sendTransaction({ to, dat
 - **Stocks:** `stocks(chainId)` lists tokenised stocks with the issuer's rules and says whether stock orders are open on
   that chain right now (`tradable`); `stockQuote({ chainId, token, side, amountUsd })` compares a dollar amount against a
   reference price. Orders go through `order()` and are judged against the stock's reference.
-- **Coin facts, prices, portfolio, token checks, alerts, follows:** typed (`TokenFacts`, `Price`, `Portfolio`,
-  `TokenChecks`, `PriceAlert`); the client methods come with the next SDK version. Until then call the paths with `fetch`
-  (see `examples/node-backend/routerhouse.mjs`).
+- **Coin facts and more reads:** `tokenFacts(chainId, address)` (USD price, market cap, pool depth with `thin` under $500,
+  a 24 h series), `prices()`, `portfolio()`, `tokenChecks()`, `walletSwaps()`, `leaderboard()`; with your key on a
+  server: `alerts.*` and `follows.*`.
 - **Private mode:** `private: true` on a quote or order (the call is counted with no chain or dollar figure, never cached).
-- **Integrator fees are not supported yet**: the API refuses `platformFeeBps` > 0 with `NOT_SUPPORTED_YET`, and the SDK
-  shows that refusal rather than dropping the field.
+- **Integrator fees:** on Solana, `platformFeeBps` + `feeAccount` work today. On EVM chains they are **not open yet** (they
+  need RouterHouse FillRouter v2): the SDK throws `NOT_OPEN_YET` rather than dropping the field. See "Not open yet".
 - Outside venues pass through the fill router contract (https://docs.routerhouse.xyz/fees/); `GET /v1/chains/<id>/venues`
   says which venues a chain has.
 
 MIT.
+
+## Not open yet
+
+These ship in 0.2.0 so their types are ready, but RouterHouse has not opened them. Every call ends in a
+`RouterHouseError` with code `NOT_OPEN_YET` (`details.feature`, and `details.apiCode` = the API's own answer), never a
+silent failure. Nothing here works today; the starters and the widget do not show them.
+
+| Feature | In the SDK | Today |
+|---|---|---|
+| Signed limit orders and DCA | `SignedOrders` (`notOpenYet: true`), CLI `routerhouse orders` | the order book is not live: `NOT_OPEN_YET` (or `KEY_REQUIRED` without a key) |
+| Cross-chain orders | `rh.xchain.*` (`notOpenYet: true`), `executeXchainOrder` | cross-chain is switched off: `NOT_OPEN_YET` |
+| Integrator fee on EVM chains | `integratorFeeBps` / `integrator` (sent as the API's `platformFeeBps` / `feeRecipient`) | needs RouterHouse FillRouter v2, not live: `NOT_OPEN_YET`. Solana integrator fees (`platformFeeBps` + `feeAccount`) work today |
+| Solana sell all and reclaim the deposit | `closeInputAccount` on a Solana `order()` | the API does not close the account yet: `NOT_OPEN_YET` when the answer has no `closeAccount`; leave it out to get the order |
+| Stealth receive addresses | `@routerhouse/stealth` (npm tag `experimental` only) | experimental, switched off (`STEALTH_ENABLED = false`) |
+
+`NOT_OPEN_YET` lists the exact wording per feature: `import { NOT_OPEN_YET } from '@routerhouse/sdk'`.
+
+## Cross-chain orders (NOT OPEN YET)
+
+Not open yet: until RouterHouse switches cross-chain on, every `rh.xchain` call and these helpers reject with
+`NOT_OPEN_YET`. When it opens: Between Base, BNB Chain, Robinhood Chain and Kinetiq Elysium: the user locks funds on
+one chain, a solver pays the exact fill on the other, a Hyperlane proof repays the solver, and a lock with no fill can be
+refunded after its deadline by anyone, to the refund address only.
+
+```ts
+import { executeXchainOrder, waitForXchain, eip1193Sender } from '@routerhouse/sdk';
+
+const q = await rh.xchain.quote({ from: 8453, to: 4663, tokenIn: usdc.address, amountIn: 10_000_000n, tokenOut: '0x0000000000000000000000000000000000000000' });
+console.log(q.fill.amountHuman, q.fill.symbol, q.fees, q.refund.text);
+
+const { orderId } = await executeXchainOrder(rh, eip1193Sender(window.ethereum), { from: 8453, to: 4663, tokenIn: usdc.address, amountIn: 10_000_000n, tokenOut: '0x0000000000000000000000000000000000000000', sender: account });
+console.log(await waitForXchain(rh, orderId, 8453, 4663));
+```
+
+`executeXchainOrder` checks every step before the wallet signs (`checkXchainOrder`): all steps on the origin chain and
+for the sender; the lock approval is an exact ERC-20 approve to the order settler; `open()` is the last step, goes to the
+order settler, and its calldata carries exactly the terms the API returned (recipient = the sender unless
+`allowOtherRecipient`, refund address, amounts, destination, deadline). The destination swap (when the token you want is
+not a fill asset) is not sent here: after the fill arrives the recipient runs it with `executeOrder` on the destination
+chain (`order.destinationSwap.after`). Also: `rh.xchain.pairs()`, `rh.xchain.status(id, from, to)`.
 
 ---
 

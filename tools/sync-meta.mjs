@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = new URL('../', import.meta.url);
-export const PACKAGES = ['packages/sdk', 'packages/react', 'packages/widget', 'packages/react-native', 'packages/cli', 'packages/create-routerhouse'];
+export const PACKAGES = ['packages/sdk', 'packages/react', 'packages/widget', 'packages/react-native', 'packages/cli', 'packages/create-routerhouse', 'packages/mcp', 'packages/stealth'];
 
 export function expected(dir, pkg, meta = JSON.parse(readFileSync(new URL('tools/package-meta.json', ROOT), 'utf8'))) {
   const out = { ...pkg };
@@ -13,7 +13,7 @@ export function expected(dir, pkg, meta = JSON.parse(readFileSync(new URL('tools
   out.homepage = meta.homepage[dir];
   out.bugs = { url: `${meta.repository}/issues` };
   out.repository = { type: 'git', url: `git+${meta.repository}.git`, directory: dir };
-  out.engines = { ...(pkg.engines ?? {}), ...meta.engines };
+  out.engines = { ...(pkg.engines ?? {}), ...(meta.enginesFor?.[dir] ?? meta.engines) };
   out.keywords = meta.keywords[dir];
   return out;
 }

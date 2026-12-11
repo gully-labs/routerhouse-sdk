@@ -1,30 +1,56 @@
 {
   "name": "@routerhouse/mcp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "RouterHouse MCP server: swap quotes with the venue comparison, venues, status and UNSIGNED orders for AI agents. Hosted at https://mcp.routerhouse.xyz/mcp or local over stdio. Never signs.",
-  "keywords": ["routerhouse", "mcp", "model-context-protocol", "ai-agents", "swap", "dex", "aggregator"],
+  "keywords": [
+    "routerhouse",
+    "mcp",
+    "model-context-protocol",
+    "ai-agents",
+    "swap",
+    "dex",
+    "aggregator"
+  ],
   "homepage": "https://docs.routerhouse.xyz/mcp/",
-  "bugs": { "url": "https://github.com/routerhouse/routerhouse-sdk/issues" },
-  "repository": { "type": "git", "url": "git+https://github.com/routerhouse/routerhouse-sdk.git", "directory": "packages/mcp" },
+  "bugs": {
+    "url": "https://github.com/routerhouse/routerhouse-sdk/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/routerhouse/routerhouse-sdk.git",
+    "directory": "packages/mcp"
+  },
   "license": "MIT",
   "author": "Gully Labs <team@gullylabs.xyz> (https://gullylabs.xyz)",
   "type": "module",
-  "bin": { "routerhouse-mcp": "dist/cli.js" },
+  "bin": {
+    "routerhouse-mcp": "dist/cli.js"
+  },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
-    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
     "./package.json": "./package.json"
   },
-  "files": ["dist", "README.md", "CHANGELOG.md", "LICENSE"],
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
-    "@routerhouse/sdk": "0.1.0",
+    "@routerhouse/sdk": "0.2.0",
     "zod": "4.6.7"
   },
-  "engines": { "node": ">=20" }
+  "engines": {
+    "node": ">=20"
+  }
 }

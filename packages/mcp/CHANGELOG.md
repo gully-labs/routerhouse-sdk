@@ -1,6 +1,10 @@
 # Changelog: @routerhouse/mcp
 
-## 0.1.0 (unreleased)
+## 0.2.0 (first upload to npm; 0.1.0 was never published)
+
+- Released together with @routerhouse/sdk 0.2.0 (every live API path).
+
+## 0.1.0 (never published)
 
 First release: tools chains, venues, quote, explain_route, build_order (unsigned), order_status, parse_order over
 stdio (`routerhouse mcp`) and Streamable HTTP (hosted at https://mcp.routerhouse.xyz/mcp). The order parser moved

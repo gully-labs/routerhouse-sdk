@@ -8,7 +8,7 @@ Add "swap this" to a balance row, and exit quotes to a portfolio.
 - **Swap from a row:** open the widget prefilled (`sell`, `buy`, `amount` attributes), or build the order yourself and
   pass it to the user's connected wallet.
 - **History:** `GET /v1/status/{tx}?chainId=` decodes a RouterHouse swap by transaction hash.
-- **Stocks (quotes only):** `GET /v1/stocks?chainId=` and `/v1/stocks/quote` on chains that list tokenised stocks.
+- **Stocks:** read `tradable` before offering a stock order; `GET /v1/stocks?chainId=` and `/v1/stocks/quote` on chains that list tokenised stocks.
 - **Public figures for your own charts:** `GET /v1/public/{improvement|routes|venues|pairs|proof}`.
 
 Use a key on your server for portfolio refreshes (many quotes at once); never ship it in the app.

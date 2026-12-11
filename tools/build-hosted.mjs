@@ -59,6 +59,8 @@ export function manifest(files) {
     files: files.map(entry),
     snippets: {
       widget: `<script src="${ORIGIN}/${w.path}" integrity="${sri(w.bytes)}" crossorigin="anonymous" defer></script>\n<routerhouse-swap chain="8453" sell="ETH" buy="USDC"></routerhouse-swap>`,
+      coin: `<script src="${ORIGIN}/${w.path}" integrity="${sri(w.bytes)}" crossorigin="anonymous" defer></script>\n<routerhouse-swap chain="8453" buy="0xYourToken" lock="buy"></routerhouse-swap>`,
+      buy: `<script src="${ORIGIN}/${w.path}" integrity="${sri(w.bytes)}" crossorigin="anonymous" defer></script>\n<routerhouse-buy chain="8453" buy="0xYourToken"></routerhouse-buy>`,
       sdk: `<script type="module">\n  import { RouterHouse } from '${ORIGIN}/${s.path}';\n  const rh = new RouterHouse();\n</script>`,
     },
   };

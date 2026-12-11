@@ -6,18 +6,28 @@ import {
   type Quote, type TokenInfo, type Address, type ChainIdentity,
 } from '@routerhouse/sdk';
 import { CSS } from './styles.js';
+import { readFacts, factsCard, shareUrl, FACTS_CSS, type CoinFacts } from './facts.js';
 
 interface Eip1193 { request(a: { method: string; params?: unknown[] }): Promise<unknown> }
 interface WalletEntry { name: string; icon: string | null; rdns: string; provider: Eip1193 }
 
 const GULLY_RDNS = 'xyz.gullyid.wallet';
+const ZERO = '0x0000000000000000000000000000000000000000';
+const isAddr = (v: string | null): v is string => !!v && /^0x[0-9a-fA-F]{40}$/.test(v);
+const SVGNS = 'http://www.w3.org/2000/svg';
+function lockIcon(): SVGElement {
+  const s = document.createElementNS(SVGNS, 'svg'); s.setAttribute('viewBox', '0 0 16 16'); s.setAttribute('width', '12'); s.setAttribute('height', '12'); s.setAttribute('aria-hidden', 'true');
+  const b = document.createElementNS(SVGNS, 'rect'); b.setAttribute('x', '3'); b.setAttribute('y', '7'); b.setAttribute('width', '10'); b.setAttribute('height', '7'); b.setAttribute('rx', '1.5'); b.setAttribute('fill', 'currentColor');
+  const a = document.createElementNS(SVGNS, 'path'); a.setAttribute('d', 'M5 7V5a3 3 0 0 1 6 0v2'); a.setAttribute('fill', 'none'); a.setAttribute('stroke', 'currentColor'); a.setAttribute('stroke-width', '1.5');
+  s.append(a, b); return s;
+}
 
 let shared: CSSStyleSheet | null | undefined;
 function sheet(): CSSStyleSheet | null {
   if (shared !== undefined) return shared;
   try {
     const s = new CSSStyleSheet();
-    s.replaceSync(CSS);
+    s.replaceSync(CSS + FACTS_CSS);
     shared = 'adoptedStyleSheets' in Document.prototype ? s : null;
   } catch { shared = null; }
   return shared;
@@ -34,6 +44,23 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string,
   }
   for (const c of kids) if (c !== null) e.append(c);
   return e;
+}
+
+const SVG = 'http://www.w3.org/2000/svg';
+const ICONS: Record<string, string[]> = {
+  down: ['m6 9 6 6 6-6'],
+  flip: ['m21 16-4 4-4-4', 'M17 20V4', 'm3 8 4-4 4 4', 'M7 4v16'],
+  check: ['M20 6 9 17l-5-5'],
+  book: ['M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20'],
+  out: ['M15 3h6v6', 'M10 14 21 3', 'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6'],
+  x: ['M18 6 6 18', 'm6 6 12 12'],
+};
+/** A small line icon (Lucide paths, ISC), drawn with DOM calls only. */
+function icon(name: keyof typeof ICONS | string, size = 16): SVGSVGElement {
+  const s = document.createElementNS(SVG, 'svg');
+  for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', width: String(size), height: String(size), fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' })) s.setAttribute(k, v);
+  for (const d of ICONS[name] ?? []) { const p = document.createElementNS(SVG, 'path'); p.setAttribute('d', d); s.append(p); }
+  return s;
 }
 
 /** Wallets announced through EIP-6963, the Gully Wallet first; window.ethereum when nothing announces. */
@@ -62,7 +89,7 @@ export function discoverWallets(win: Window = window, waitMs = 300): Promise<Wal
 const Base: typeof HTMLElement = typeof HTMLElement !== 'undefined' ? HTMLElement : (class {} as unknown as typeof HTMLElement);
 
 export class RouterHouseSwapElement extends Base {
-  static observedAttributes = ['chain', 'sell', 'buy', 'amount', 'api-key', 'base-url', 'theme', 'accent'];
+  static observedAttributes = ['chain', 'sell', 'buy', 'amount', 'api-key', 'base-url', 'theme', 'accent', 'lock', 'facts', 'fee-bps', 'fee-recipient', 'share'];
   /** Extra tokens per chain id, merged with the defaults. */
   tokens: Record<number, TokenInfo[]> = {};
   private root: ShadowRoot;
@@ -76,6 +103,11 @@ export class RouterHouseSwapElement extends Base {
   private ui!: Record<string, HTMLElement>;
   /** The chains to offer: the API's /v1/chains answer once it arrives, the built-in list until then. */
   private chains: readonly ChainIdentity[] = FALLBACK_CHAINS;
+  /** Tokens named by address in sell / buy, resolved through /v1/tokens (symbol, decimals, logo), per chain. */
+  private extra = new Map<string, TokenInfo & { logo?: string | null }>();
+  private resolving = new Set<string>();
+  private facts: CoinFacts | null = null;
+  private factsFor = '';
 
   constructor() {
     super();
@@ -86,6 +118,7 @@ export class RouterHouseSwapElement extends Base {
     this.client = new RouterHouse({ apiKey: this.getAttribute('api-key') ?? undefined, baseUrl: this.getAttribute('base-url') ?? undefined });
     this.render();
     this.ask();
+    this.loadFacts();
     this.loadChains();
   }
   private loadChains() {
@@ -102,32 +135,97 @@ export class RouterHouseSwapElement extends Base {
     if (!this.ui) return;
     if (name === 'api-key' || name === 'base-url') { this.client = new RouterHouse({ apiKey: this.getAttribute('api-key') ?? undefined, baseUrl: this.getAttribute('base-url') ?? undefined }); this.loadChains(); }
     if (name === 'theme' || name === 'accent') return;
+    if (name === 'fee-bps' || name === 'fee-recipient' || name === 'share' || name === 'facts') { this.render(); this.loadFacts(); return; }
     if (name === 'amount') {
       const i = this.ui.amount as HTMLInputElement;
       const v = this.getAttribute('amount') ?? '';
       if (i.value !== v) i.value = v;
     } else this.render();
     this.ask();
+    if (name === 'chain' || name === 'buy' || name === 'lock') this.loadFacts();
   }
 
   get chainId(): number {
     const n = Number(this.getAttribute('chain') ?? 8453);
     return this.chains.some((c) => c.chainId === n) ? n : (this.chains.find((c) => c.chainId === 8453) ?? this.chains[0])?.chainId ?? 8453;
   }
-  private list(): TokenInfo[] { return [...tokensFor(this.chainId, this.chains), ...(this.tokens[this.chainId] ?? [])]; }
+  /** lock="buy": the visitor cannot change the token bought (nor the chain); lock="pair": nor the token sold. */
+  get lock(): 'buy' | 'pair' | null { const v = this.getAttribute('lock'); return v === 'buy' || v === 'pair' ? v : null; }
+  private list(): TokenInfo[] {
+    const base = [...tokensFor(this.chainId, this.chains), ...(this.tokens[this.chainId] ?? [])];
+    for (const [k, t] of this.extra) if (k.startsWith(this.chainId + ':') && !base.some((b) => b.address.toLowerCase() === t.address.toLowerCase())) base.push(t);
+    return base;
+  }
+  /** True while sell / buy names a token address whose decimals are not known yet (no quote until it is). */
+  private unresolved(attr: 'sell' | 'buy'): boolean {
+    const v = this.getAttribute(attr);
+    return isAddr(v) && !this.list().some((t) => t.address.toLowerCase() === v.toLowerCase());
+  }
   private pick(attr: 'sell' | 'buy', fallbackIndex: number): TokenInfo {
     const v = this.getAttribute(attr);
     const l = this.list();
-    return l.find((t) => v && (t.symbol.toLowerCase() === v.toLowerCase() || t.address.toLowerCase() === v.toLowerCase())) ?? l[fallbackIndex] ?? l[0];
+    const hit = l.find((t) => v && (t.symbol.toLowerCase() === v.toLowerCase() || t.address.toLowerCase() === v.toLowerCase()));
+    if (hit) return hit;
+    if (isAddr(v)) { this.resolve(v); return { address: v as Address, symbol: v.slice(0, 6) + '…' + v.slice(-4), decimals: 18 }; }
+    return l[fallbackIndex] ?? l[0];
+  }
+  private apiKey(): string | null { return this.getAttribute('api-key'); }
+  private resolve(addr: string) {
+    const k = `${this.chainId}:${addr.toLowerCase()}`;
+    if (this.resolving.has(k) || this.extra.has(k)) return;
+    this.resolving.add(k);
+    readFacts(this.client.baseUrl, this.apiKey(), this.chainId, addr).then((f) => {
+      if (!f || typeof f.decimals !== 'number') { this.say('That token address was not found on this chain.', 'err'); return; }
+      this.extra.set(k, { address: addr as Address, symbol: f.symbol ?? addr.slice(0, 6), decimals: f.decimals, logo: f.logo });
+      if (this.ui) { this.render(); this.ask(); this.loadFacts(); }
+    }).finally(() => this.resolving.delete(k));
+  }
+  /** Coin facts for the bought token: shown with lock set or facts="on", hidden with facts="off". */
+  private factsOn(): boolean { const f = this.getAttribute('facts'); return f === 'off' ? false : f === 'on' || this.lock !== null; }
+  private loadFacts() {
+    if (!this.factsOn()) { this.facts = null; return; }
+    const buy = this.pick('buy', 1);
+    if (!buy || buy.address.toLowerCase() === ZERO || this.unresolved('buy')) return;
+    const k = `${this.chainId}:${buy.address.toLowerCase()}`;
+    if (this.factsFor === k && this.facts) return;
+    this.factsFor = k;
+    readFacts(this.client.baseUrl, this.apiKey(), this.chainId, buy.address).then((f) => {
+      if (this.factsFor !== k) return;
+      this.facts = f;
+      this.paintFacts();
+      if (f) this.dispatchEvent(new CustomEvent('routerhouse:facts', { detail: f, bubbles: true, composed: true }));
+    });
+  }
+  private paintFacts() {
+    const box = this.ui?.coin; if (!box) return;
+    box.replaceChildren();
+    const f = this.facts;
+    if (!f || !this.factsOn()) { box.hidden = true; return; }
+    box.hidden = false;
+    const canShare = this.getAttribute('share') !== 'off';
+    box.append(factsCard(el, f, canShare ? { share: () => this.share(f) } : {}));
+  }
+  private async share(f: CoinFacts): Promise<string> {
+    const url = shareUrl(this.client.baseUrl, this.chainId, f.address, this.lock ?? 'buy');
+    const title = `Buy $${f.symbol ?? ''} on ${chainName(this.chainId, this.chains)}`;
+    const nav = navigator as Navigator & { share?: (d: { title?: string; url?: string }) => Promise<void> };
+    try { if (nav.share) { await nav.share({ title, url }); return ''; } } catch { /* fall through to copy */ }
+    try { await navigator.clipboard.writeText(url); return 'Link copied'; } catch { return url; }
   }
 
   private render() {
     const sell = this.pick('sell', 0);
     const buy = this.pick('buy', 1);
-    const chainSel = el('select', { 'aria-label': 'Chain', onchange: (e: Event) => { this.setAttribute('chain', (e.target as HTMLSelectElement).value); this.removeAttribute('sell'); this.removeAttribute('buy'); } },
-      ...this.chains.map((c) => el('option', { value: String(c.chainId), selected: c.chainId === this.chainId }, c.name)));
-    const tokSel = (which: 'sell' | 'buy', cur: TokenInfo) => el('select', { 'aria-label': which === 'sell' ? 'Token you sell' : 'Token you buy', onchange: (e: Event) => this.setAttribute(which, (e.target as HTMLSelectElement).value) },
-      ...this.list().map((t) => el('option', { value: t.address, selected: t.address === cur.address }, t.symbol)));
+    const lock = this.lock;
+    // Pickers are buttons that open a list inside the card (a sheet over the card, with a search box): no native
+    // <select>, so they look the same in every browser and are easy to hit on a phone. A site lock keeps them fixed.
+    const chainSel = el('button', { class: 'pick', type: 'button', 'aria-haspopup': 'dialog', disabled: lock !== null, title: lock ? 'Set by this site' : undefined, 'aria-label': `Chain: ${chainName(this.chainId, this.chains)}. ${lock ? 'Set by this site' : 'Change'}`,
+      onclick: () => this.openSheet('Chain', this.chains.map((c) => ({ key: String(c.chainId), label: c.name, on: c.chainId === this.chainId })), (k) => { this.setAttribute('chain', k); this.removeAttribute('sell'); this.removeAttribute('buy'); }) },
+      el('span', {}, chainName(this.chainId, this.chains)), lock ? null : icon('down', 14));
+    const locked = (which: 'sell' | 'buy') => lock === 'pair' || (lock === 'buy' && which === 'buy');
+    const tokSel = (which: 'sell' | 'buy', cur: TokenInfo) => locked(which) ? this.lockedToken(which, cur) : el('button', { class: 'pick tok', type: 'button', 'aria-haspopup': 'dialog', 'aria-label': `${which === 'sell' ? 'Token you sell' : 'Token you buy'}: ${cur.symbol}. Change`,
+      onclick: () => this.openSheet(which === 'sell' ? 'Token you sell' : 'Token you buy', this.list().map((t) => ({ key: t.address, label: t.symbol, sub: /^0x0{40}$/.test(t.address) ? 'native coin' : `${t.address.slice(0, 6)}…${t.address.slice(-4)}`, on: t.address === cur.address })), (k) => this.setAttribute(which, k), true) },
+      el('span', {}, cur.symbol), icon('down', 14));
     const amount = el('input', { type: 'text', inputMode: 'decimal', autocomplete: 'off', placeholder: '0.0', 'aria-label': 'Amount you sell', value: this.getAttribute('amount') ?? '',
       oninput: (e: Event) => { this.setAttribute('amount', (e.target as HTMLInputElement).value); } });
     const out = el('div', { class: 'out', 'aria-live': 'polite' }, '0.0');
@@ -136,16 +234,24 @@ export class RouterHouseSwapElement extends Base {
     const msg = el('div', { role: 'status' });
     const go = el('button', { class: 'go', type: 'button', onclick: () => this.onGo() }, 'Connect wallet');
     const wallets = el('div', { class: 'wallets', hidden: true });
-    const flip = el('button', { class: 'flip', type: 'button', 'aria-label': 'Swap sell and buy', onclick: () => { this.setAttribute('sell', buy.address); this.setAttribute('buy', sell.address); } }, '↓');
-    this.ui = { amount, out, facts, venues, msg, go, wallets };
+    const fee = Number(this.getAttribute('fee-bps') ?? '');
+    const feeRow = Number.isFinite(fee) && fee > 0
+      ? el('div', { class: 'fee', 'data-fee': 'coming-soon' }, el('span', {}, `Site fee ${(fee / 100).toFixed(2).replace(/\.?0+$/, '')}%`), el('span', {}, 'Coming soon · not charged yet'))
+      : null;
+    const coin = el('div', { class: 'coinbox', hidden: true });
+    const flip = el('button', { class: 'flip', type: 'button', hidden: lock === 'buy', 'aria-label': 'Swap sell and buy', onclick: () => { this.setAttribute('sell', buy.address); this.setAttribute('buy', sell.address); } }, icon('flip', 16));
+    const sheetBox = el('div', { class: 'sheet', hidden: true, role: 'dialog', 'aria-modal': 'true' });
+    this.ui = { amount, out, facts, venues, msg, go, wallets, coin, sheet: sheetBox };
     const card = el('div', { class: 'card', part: 'card' },
-      el('div', { class: 'top' }, el('div', { class: 'brand' }, 'Swap ', el('small', {}, 'RouterHouse')), chainSel),
+      el('div', { class: 'top' }, el('div', { class: 'brand' }, lock ? `Buy $${buy.symbol}` : 'Swap'), chainSel),
+      coin,
       el('div', { class: 'side' }, el('label', {}, 'You sell'), el('div', { class: 'row' }, amount, tokSel('sell', sell))),
       flip,
       el('div', { class: 'side' }, el('label', {}, 'You get (about)'), el('div', { class: 'row' }, out, tokSel('buy', buy))),
-      facts, venues, wallets, go, msg,
-      el('div', { class: 'note' }, 'Routed by RouterHouse by Gully Core. Your wallet signs every step. ',
-        el('a', { href: 'https://docs.routerhouse.xyz/', target: '_blank', rel: 'noopener noreferrer' }, 'Docs')));
+      facts, feeRow, venues, wallets, go, msg,
+      el('div', { class: 'note' }, 'Routed by RouterHouse. Your own wallet signs every step.'),
+      el('a', { class: 'docs', href: 'https://docs.routerhouse.xyz/', target: '_blank', rel: 'noopener noreferrer' }, icon('book', 16), el('span', {}, 'RouterHouse docs'), icon('out', 14)),
+      sheetBox);
     // A constructed stylesheet works under a strict Content-Security-Policy (no 'unsafe-inline' for styles); a <style>
     // element is the fallback for browsers without adoptedStyleSheets.
     if (sheet()) {
@@ -153,15 +259,43 @@ export class RouterHouseSwapElement extends Base {
       this.root.replaceChildren(card);
     } else {
       const style = document.createElement('style');
-      style.textContent = CSS;
+      style.textContent = CSS + FACTS_CSS;
       this.root.replaceChildren(style, card);
     }
     this.updateButton();
+    this.paintFacts();
   }
+
+  private lockedToken(which: 'sell' | 'buy', t: TokenInfo & { logo?: string | null }): HTMLElement {
+    const logo = t.logo && /^https:\/\//.test(t.logo) ? el('img', { src: t.logo, alt: '', width: 20, height: 20, referrerPolicy: 'no-referrer' }) : null;
+    return el('span', { class: 'tok-locked', role: 'img', 'aria-label': `${which === 'sell' ? 'You sell' : 'You buy'} ${t.symbol}, set by this site`, title: 'Set by this site', 'data-locked': which }, logo, t.symbol, el('span', { class: 'lock' }, lockIcon()));
+  }
+
+  /** A list to pick from, over the card: rows are buttons, Escape or the close button dismisses it. */
+  private openSheet(title: string, rows: Array<{ key: string; label: string; sub?: string; on: boolean }>, choose: (key: string) => void, search = false) {
+    const box = this.ui.sheet;
+    const close = () => { box.hidden = true; box.replaceChildren(); };
+    const list = el('div', { class: 'rows' });
+    const paint = (f: string) => {
+      const hit = rows.filter((r) => !f || r.label.toLowerCase().includes(f) || r.key.toLowerCase() === f);
+      list.replaceChildren(...(hit.length ? hit.map((r) => el('button', { type: 'button', class: r.on ? 'on' : '', onclick: () => { close(); if (!r.on) choose(r.key); } },
+        el('span', { class: 'dot' }), el('span', { class: 'lb' }, r.label), r.sub ? el('span', { class: 'muted' }, r.sub) : null, r.on ? icon('check', 16) : null)) : [el('div', { class: 'muted none' }, 'Nothing matches.')]));
+    };
+    const find = search && rows.length > 5 ? el('input', { type: 'search', placeholder: 'Search', 'aria-label': `Search: ${title}`, autocomplete: 'off', oninput: (e: Event) => paint((e.target as HTMLInputElement).value.trim().toLowerCase()) }) : null;
+    const x = el('button', { class: 'x', type: 'button', 'aria-label': 'Close', onclick: close }, icon('x', 16));
+    box.setAttribute('aria-label', title);
+    box.replaceChildren(el('div', { class: 'sh' }, el('strong', {}, title), x), ...(find ? [find] : []), list);
+    box.onkeydown = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+    paint('');
+    box.hidden = false;
+    ((list.querySelector('button.on') ?? list.querySelector('button') ?? x) as HTMLElement).focus();
+  }
+
 
   private amountRaw(): bigint | null {
     const v = this.getAttribute('amount')?.trim();
     if (!v) return null;
+    if (this.unresolved('sell')) return null;
     try { const r = parseUnits(v, this.pick('sell', 0).decimals); return r > 0n ? r : null; } catch { return null; }
   }
 
@@ -172,7 +306,7 @@ export class RouterHouseSwapElement extends Base {
     this.showQuote();
     const raw = this.amountRaw();
     const sell = this.pick('sell', 0); const buy = this.pick('buy', 1);
-    if (!raw || sell.address === buy.address) return;
+    if (!raw || sell.address === buy.address || this.unresolved('buy')) return;
     this.timer = setTimeout(async () => {
       const ac = new AbortController(); this.ac = ac;
       this.say('Finding a route…', 'muted');
@@ -184,7 +318,10 @@ export class RouterHouseSwapElement extends Base {
         this.dispatchEvent(new CustomEvent('routerhouse:quote', { detail: q, bubbles: true, composed: true }));
       } catch (e) {
         if (ac.signal.aborted) return;
-        this.say(e instanceof RouterHouseError && e.code === 'NO_ROUTE' ? 'No route for this pair and amount.' : (e as Error).message, 'err');
+        const noRoute = e instanceof RouterHouseError && e.code === 'NO_ROUTE';
+        const curveNote = noRoute && this.facts?.curve && !this.facts.curve.onCurve && this.facts.curve.routing === 'not-listed'
+          ? ' If this coin is still on a launchpad curve, RouterHouse routes it once that launchpad is listed.' : '';
+        this.say(noRoute ? 'No route for this pair and amount.' + curveNote : (e as Error).message, 'err');
       }
     }, 400);
   }
@@ -203,6 +340,7 @@ export class RouterHouseSwapElement extends Base {
         row('Price protection', bps(q.slippageBps) + (q.slippageMode === 'auto' ? ' (auto)' : '')),
         row('Route', q.venues.find((v) => v.chosen)?.name ?? q.route.venue),
         row('Router fee', q.routerFee.bps === 0 ? 'none (Gully Core pools)' : bps(q.routerFee.bps)),
+        ...(q.platformFee.supported ? [row('App fee', bps(q.platformFee.bps))] : []),
       );
       // Shown before anything is signed: the fair-price verdict and the safety checks, in the API's own words.
       const fp = q.fairPrice;
@@ -214,8 +352,10 @@ export class RouterHouseSwapElement extends Base {
         for (const r of (sf.risks ?? []).slice(0, 3)) facts.append(el('div', { class: 'check ' + (r.level === 'risk' ? 'bad' : r.level === 'caution' ? 'warn' : 'ok'), 'data-check': 'risk' }, r.text));
       }
       if (q.tradable === false) facts.append(el('div', { class: 'check bad', 'data-check': 'not-tradable' }, el('strong', {}, 'Not tradable'), ' ', q.tradableReason ?? 'No transaction is built for this route.'));
+      // ranked on netOutAmount (the amount out minus that route's network fee), as the API ranks them
+      if (q.venues.length) venues.append(el('div', { class: 'v head muted' }, el('span', {}, 'Venues compared'), el('span', {}, 'after network fee'), el('span', {}, '')));
       for (const v of q.venues.slice(0, 4)) {
-        venues.append(el('div', { class: 'v' + (v.chosen ? ' on' : '') }, el('span', {}, v.name), el('span', {}, formatUnits(v.outAmount, buy.decimals, 4)), el('span', { class: 'muted' }, v.chosen ? 'route' : v.vsChosenBps === null ? '' : `${(v.vsChosenBps / 100).toFixed(2)}%`)));
+        venues.append(el('div', { class: 'v' + (v.chosen ? ' on' : '') }, el('span', {}, v.name), el('span', {}, formatUnits((v as { netOutAmount?: string }).netOutAmount ?? v.outAmount, buy.decimals, 4)), el('span', { class: 'muted' }, v.chosen ? 'route' : v.vsChosenBps === null ? '' : `${(v.vsChosenBps / 100).toFixed(2)}%`)));
       }
     }
     this.updateButton();

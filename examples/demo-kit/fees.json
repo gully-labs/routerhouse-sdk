@@ -1,0 +1,19 @@
+{
+  "note": "RouterHouse's own integrator fee on the live demos (demo.routerhouse.xyz). The router fee (0.15 % on outside venues, 0 on Gully Core pools) applies as always and is not set here.",
+  "bps": 10,
+  "label": "Demo fee 0.10 %",
+  "solana": {
+    "enabled": true,
+    "wallet": "7S9b5c2vEYhiVzqijW2SehGzJ5DAio1X2KdN2fEXgykX",
+    "tokenAccounts": {
+      "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v": "HDwZVGHq9mSdW4bgJX9MbV2mNMMgiKzoneNpLEcuRET5",
+      "DpyVL7crxmDAgKuCZ6heGVkPzGAWyx7fkRDRrASadeep": "2PuNvULpFoEC2aFFUMmfycJkqZTZbCMz9jMqXYj2J3YP",
+      "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB": "29VfJP7AdLtB7Y61PeGhGQQJN5ua6CSNdhrWvPYK21bn"
+    }
+  },
+  "evm": {
+    "enabled": false,
+    "why": "The Order API refuses integrator fees on EVM chains (422 NOT_SUPPORTED_YET) until RouterHouse router v2 is live. Set enabled to true and name the RouterHouse Safe per chain then.",
+    "recipients": {}
+  }
+}

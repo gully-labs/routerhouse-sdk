@@ -17,6 +17,7 @@ a key, signs or sends; the user's own wallet does.
 | `html-widget` | One script, one element: a swap box in a plain page | `curl -fsSLO https://app.routerhouse.xyz/vendor/routerhouse-widget/routerhouse-widget-0.1.0.js && npx serve .` |
 | `vite-swap` | Vite page: widget, chain picker, a table of every route compared (hosted builds, hash-checked) | `npm install && npm run dev` |
 | `nextjs-swap` | Next.js page: widget + server quote route (your key stays on the server) + webhook route | `npm install && npm run dev` |
+| `node-backend/solana.mjs` | Solana: quote SOL to USDC with every route leg, build the unsigned transaction for the user's own Solana wallet | `node solana.mjs 10000000 <your Solana public key>` |
 | `live.mjs` | The SDK's live checks (needs the repo build) | `npm run build && npm run live` |
 
 What every starter shows, because the API answers it:

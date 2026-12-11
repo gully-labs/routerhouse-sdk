@@ -7,6 +7,7 @@ function add_filter( $h, $f ) { $GLOBALS['hooks'][ $h ][] = $f; }
 function add_shortcode() {}
 function esc_attr( $s ) { return htmlspecialchars( (string) $s, ENT_QUOTES ); }
 function get_option( $k, $d = false ) { return $GLOBALS['opt'][ $k ] ?? $d; }
+function wp_strip_all_tags( $s ) { return strip_tags( (string) $s ); }
 function plugins_url( $p ) { return 'https://site.example/wp-content/plugins/routerhouse-swap/' . $p; }
 function wp_register_script( $h, $src, $deps, $ver ) { $GLOBALS['reg'][ $h ] = array( $src, $ver ); }
 function wp_enqueue_script( $h ) { $GLOBALS['enq'][] = $h; }
@@ -23,6 +24,10 @@ ok( strpos( $m, 'chain="8453" sell="ETH" buy="0x833589fCD6eDb6E08f4c7C32D4f71b54
 ok( strpos( $m, 'script' ) === false && strpos( $m, 'amount' ) === false && strpos( $m, 'accent' ) === false, 'nothing unchecked reaches the page' );
 ok( strpos( routerhouse_swap_markup( array( 'amount' => '0.5', 'accent' => '#FD7716', 'theme' => 'dark', 'chain' => 4663 ) ), 'chain="4663" sell="ETH" buy="USDG" theme="dark" amount="0.5" accent="#FD7716"' ) !== false, 'amount, accent, Robinhood defaults' );
 ok( strpos( $m, 'api-key' ) === false, 'no API key is ever written into a page' );
+ok( strpos( routerhouse_swap_markup( array( 'chain' => '8453', 'buy' => '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913', 'lock' => 'buy', 'facts' => 'on', 'share' => 'off' ) ), 'lock="buy" facts="on" share="off"' ) !== false, 'lock, facts and share pass through' );
+ok( strpos( routerhouse_swap_markup( array( 'lock' => 'everything', 'facts' => 'maybe' ) ), 'lock=' ) === false, 'unknown lock / facts values are dropped' );
+$b = routerhouse_buy_shortcode( array( 'chain' => '8453', 'buy' => '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913', 'label' => '<b>Get MOON</b>', 'theme' => 'light' ) );
+ok( $b === '<routerhouse-buy chain="8453" buy="0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913" theme="light" label="Get MOON"></routerhouse-buy>', 'buy button markup: ' . $b );
 
 routerhouse_swap_register_script();
 ok( $GLOBALS['reg']['routerhouse-swap-widget'][0] === 'https://site.example/wp-content/plugins/routerhouse-swap/assets/routerhouse-widget.js', 'bundled by default' );

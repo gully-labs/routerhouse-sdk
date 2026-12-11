@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Swap widget · RouterHouse demo</title>
+  <meta name="description" content="The RouterHouse swap widget, live: real quotes from the Order API, every venue compared, the visitor's own wallet signs.">
+  <link rel="icon" href="../demo-kit/favicon.svg">
+  <link rel="stylesheet" href="../demo-kit/demo.css">
+  <link rel="stylesheet" href="../swap/swap.css">
+</head>
+<body>
+  <main class="wrap lay">
+    <div class="col">
+      <section class="wbox" aria-label="The swap widget">
+        <routerhouse-swap id="w" chain="8453" sell="ETH" buy="USDC" amount="0.1" theme="dark"></routerhouse-swap>
+        <p class="feesum" id="feesum"></p>
+        <a class="fl" id="asis" href="./app/" target="_blank" rel="noopener"></a>
+      </section>
+    </div>
+    <div class="col">
+      <section class="panel" aria-label="Route"><div class="ph"><h3>Route</h3><span id="route-s"></span></div><div id="route" class="routebox"></div></section>
+      <section class="panel" id="venues" aria-label="Venues compared"></section>
+      <section class="panel" aria-label="Price">
+        <div class="ph"><h3 id="chart-t">Price</h3></div>
+        <div class="chartwrap"><div id="chart"></div></div>
+        <p class="risk cnote" id="chart-n">&nbsp;</p>
+      </section>
+      <section class="panel pb stack" id="checks" aria-label="Checks"></section>
+      <section class="panel" aria-label="Recent quotes"><div class="ph"><h3>Recent quotes</h3></div><div id="recent"></div></section>
+    </div>
+    <div id="inc" class="full"></div>
+  </main>
+  <script type="module" src="../frame.js"></script>
+  <!-- after the shell script (same order for defer and module scripts): the header is drawn before the widget, so nothing moves -->
+  <script src="../demo-kit/routerhouse-widget.js" defer></script>
+</body>
+</html>

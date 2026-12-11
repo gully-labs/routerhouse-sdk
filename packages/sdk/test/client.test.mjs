@@ -146,9 +146,20 @@ test('price check: a minimum more than 5 % under a fresh quote is refused before
   await assert.rejects(executeOrder(new RouterHouse({ fetch: f.fetch }), sender, { chainId: 8453, inputToken: USDC, outputToken: NATIVE, amount: '1000000', taker: TAKER }), (e) => e.code === 'PRICE_MOVED');
 });
 
-test('integrator fee is passed through so the API refusal is visible, never dropped', async () => {
+test('EVM integrator fee (not open yet) is passed through so the refusal is visible as NOT_OPEN_YET, never dropped', async () => {
   const f = fake((u) => (u.searchParams.get('platformFeeBps') === '25' ? { status: 422, body: { error: { code: 'NOT_SUPPORTED_YET', message: 'Integrator fees are not supported yet.' } } } : { body: {} }));
-  await assert.rejects(new RouterHouse({ fetch: f.fetch }).quote({ chainId: 8453, inputToken: NATIVE, outputToken: USDC, amount: '1', platformFeeBps: 25 }), (e) => e.code === 'NOT_SUPPORTED_YET' && e.status === 422 && !e.retryable);
+  await assert.rejects(new RouterHouse({ fetch: f.fetch }).quote({ chainId: 8453, inputToken: NATIVE, outputToken: USDC, amount: '1', platformFeeBps: 25 }), (e) => e.code === 'NOT_OPEN_YET' && e.details.apiCode === 'NOT_SUPPORTED_YET' && e.status === 422 && !e.retryable);
+});
+
+test('integrator fee: integratorFeeBps + integrator go out as the API names platformFeeBps + feeRecipient', async () => {
+  const seen = [];
+  const f = fake((u) => { seen.push([u.searchParams.get('platformFeeBps'), u.searchParams.get('feeRecipient')]); return { body: {} }; });
+  const c = new RouterHouse({ fetch: f.fetch });
+  const APP = '0x00000000000000000000000000000000000a0a0a';
+  await c.quote({ chainId: 8453, inputToken: NATIVE, outputToken: USDC, amount: '1', integratorFeeBps: 30, integrator: APP }).catch(() => {});
+  await c.quote({ chainId: 8453, inputToken: NATIVE, outputToken: USDC, amount: '1', platformFeeBps: 20, feeRecipient: APP }).catch(() => {});
+  assert.deepEqual(seen[0], ['30', APP]);
+  assert.deepEqual(seen[1], ['20', APP]);
 });
 
 test('retries: 429 waits for Retry-After then succeeds; caller abort stops; retries: 0 does not retry', async () => {
@@ -273,7 +284,7 @@ test('an API key is never sent over plain http (a local mock is fine)', () => {
 test('Solana: quote/order with chainId "solana" send base58 mints, dexes, taker; venues("solana")', async () => {
   const { SOLANA, SOL_MINT, resolveSolanaToken } = await import('../dist/index.js');
   const DEEP = 'DpyVL7crxmDAgKuCZ6heGVkPzGAWyx7fkRDRrASadeep';
-  const f = fake((u) => ({ body: u.pathname.endsWith('/venues') ? { chainId: 'solana', venues: [{ id: 'DEEPSWAP', contract: 'HCrCy6bzHhZ1b6bXwQAucEFkKXyzYMh3hgAR8UPrYSEP', enabled: true }] } : { chain: 'solana', outAmount: '7', routePlan: [] } }));
+  const f = fake((u) => ({ body: u.pathname.endsWith('/venues') ? { chainId: 'solana', venues: [{ id: 'DEEPSWAP', contract: 'HCrCy6bzHhZ1b6bXwQAucEFkKXyzYMh3hgAR8UPrYSEP', enabled: true }] } : { chain: 'solana', outAmount: '7', routePlan: [], ...(u.searchParams.get('closeInputAccount') ? { closeAccount: { requested: u.searchParams.get('closeInputAccount') === 'auto' ? 'auto' : true, applied: false, reason: 'not_full_balance', rentReclaimLamports: 0, feeLamports: 0 } } : {}) } }));
   const rh = new RouterHouse({ fetch: f.fetch });
   const q = await rh.quote({ chainId: SOLANA, inputMint: SOL_MINT, outputMint: DEEP, amount: 10_000_000n, dexes: ['DeepSwap', 'DEEP Curve'] });
   assert.equal(q.chain, 'solana');
@@ -286,8 +297,17 @@ test('Solana: quote/order with chainId "solana" send base58 mints, dexes, taker;
   u = new URL(f.calls[1].url);
   assert.equal(u.pathname, '/v1/order');
   assert.equal(u.searchParams.get('taker'), 'BXcKbgkXR3KmWW1xqfY3aRXwMHuGVvVK7AEJe3QcFxjM');
+  // sell all and reclaim the deposit: only sent when asked for
+  assert.equal(u.searchParams.get('closeInputAccount'), null);
+  await rh.order({ chainId: 'solana', inputMint: DEEP, outputMint: SOL_MINT, amount: '5', taker: 'BXcKbgkXR3KmWW1xqfY3aRXwMHuGVvVK7AEJe3QcFxjM', closeInputAccount: 'auto' });
+  assert.equal(new URL(f.calls.at(-1).url).searchParams.get('closeInputAccount'), 'auto');
+  await rh.order({ chainId: 'solana', inputMint: DEEP, outputMint: SOL_MINT, amount: '5', taker: 'BXcKbgkXR3KmWW1xqfY3aRXwMHuGVvVK7AEJe3QcFxjM', closeInputAccount: true });
+  assert.equal(new URL(f.calls.at(-1).url).searchParams.get('closeInputAccount'), 'true');
+  await rh.order({ chainId: 'solana', inputMint: DEEP, outputMint: SOL_MINT, amount: '5', taker: 'BXcKbgkXR3KmWW1xqfY3aRXwMHuGVvVK7AEJe3QcFxjM', closeInputAccount: false });
+  assert.equal(new URL(f.calls.at(-1).url).searchParams.get('closeInputAccount'), null);
+  const n = f.calls.length;
   const v = await rh.venues('solana');
-  assert.equal(new URL(f.calls[2].url).pathname, '/v1/chains/solana/venues');
+  assert.equal(new URL(f.calls[n].url).pathname, '/v1/chains/solana/venues');
   assert.equal(v.venues[0].id, 'DEEPSWAP');
   assert.equal(resolveSolanaToken('deep').decimals, 6);
   assert.ok(FALLBACK_CHAINS.every((c) => typeof c.chainId === 'number'));

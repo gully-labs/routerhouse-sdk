@@ -29,8 +29,8 @@ No npm needed: the widget and the SDK are also hosted, version-pinned, with hash
 [docs/distribution/hosted-builds.md](docs/distribution/hosted-builds.md)):
 
 ```html
-<script src="https://routerhouse.xyz/sdk/0.1.0/routerhouse-widget.js"
-        integrity="sha384-a9jl9DL5rqdtY6tF3jBSbcQqlYeLN+LApHNJiOhQSuLPs6qr0QVeEra7642qcfh2"
+<script src="https://routerhouse.xyz/sdk/0.2.0/routerhouse-widget.js"
+        integrity="sha384-Cn28hkHnQU5kduyay/9ny0av2vmiNVGKROc0cJwfDLPQ8qINJOjLmXsrrDX5ffBL"
         crossorigin="anonymous" defer></script>
 <routerhouse-swap chain="8453" sell="ETH" buy="USDC"></routerhouse-swap>
 ```
@@ -50,10 +50,14 @@ Build on it anywhere:
 Plain facts:
 - Routes at outside venues pass through the GullyCoreFillRouter contract (see https://docs.routerhouse.xyz/fees/). Gully
   Core pool routes do not use it and pay no router fee.
-- Integrator fees are **not supported yet** (they need the next fill router contract). The API refuses a fee request
-  rather than ignoring it.
+- The router fee is 0.15 % on routes at outside venues, 0 on Gully Core pools. Integrator fees work on Solana today; on
+  EVM chains they are **not open yet** (they need RouterHouse FillRouter v2): the SDK throws `NOT_OPEN_YET` rather than
+  dropping the fee.
+- Built but **not open yet** (each call ends in `NOT_OPEN_YET`): signed limit orders and DCA, cross-chain orders, the EVM
+  integrator fee, Solana `closeInputAccount`, stealth addresses (experimental). See [packages/sdk](packages/sdk#not-open-yet).
 - Kinetiq Elysium routes through Gully Core pools and five outside venues (Uniswap v3, Ramses CL, BOXA V3, ElysPump V3,
-  Uniswap v2). Solana routes through DEEP and the Solana venues listed by `GET /v1/chains/solana/venues`.
+  Uniswap v2); Anubis through Gully Core pools only. Solana quotes and orders use mints (`chainId=solana`) and route
+  through DEEP and the Solana venues listed by `GET /v1/chains/solana/venues`; Orca is not offered there.
 
 npm organization: [`routerhouse`](https://www.npmjs.com/org/routerhouse). Nothing is published yet.
 

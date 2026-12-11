@@ -1,7 +1,24 @@
 # Changelog: @routerhouse/widget
 
-## Unreleased
+## 0.2.0 (first upload to npm)
 
+- `lock="buy"` / `lock="pair"` on `<routerhouse-swap>`: the visitor cannot change the locked token(s) or the chain; the
+  locked side shows as a fixed label with a lock mark.
+- `<routerhouse-buy chain buy theme accent>`: a compact "Buy $SYMBOL" button that opens the swap sheet (a `<dialog>`)
+  with the pair locked. React: `RouterHouseBuy`.
+- Coin facts card (on with a lock, or `facts="on"`): USD price, 24 h change, a mini price line, market cap (fully
+  diluted), liquidity with a Thin chip under $500, "On curve" when the route is a launchpad bonding curve, and a Share
+  button (`share="off"` hides it). Read from `GET /v1/tokens/{chainId}/{address}`; a number the API cannot read shows as
+  "unpriced" / "not read", never zero or sample data.
+- `sell` / `buy` take any token address; its symbol, decimals and logo are read from the same endpoint.
+- `fee-bps` / `fee-recipient` (site fee): accepted and shown as "coming soon"; nothing is charged or sent until
+  RouterHouse supports integrator fees (router v2).
+- Venue rows show the amount after network fee (`netOutAmount`), the basis the API ranks on.
+- Events: `routerhouse:facts`, `routerhouse:open` (buy button).
+
+- The chain and token pickers are buttons that open a list over the card (with a search box for long lists), not native `<select>` elements: the same look in every browser and 44 px rows on a phone.
+- The flip button and the docs link use small line icons; the note says the user's own wallet signs every step.
+- The quote lines and the venue list keep their room from the first paint, so the card does not grow when a quote arrives (no layout shift).
 - `@routerhouse/widget/kit`: `<routerhouse-token-picker>`, `<routerhouse-chain-picker>`, `<routerhouse-route>`, `<routerhouse-order-status>`, `<routerhouse-fee>` + React wrappers (`/kit/react`) and the script `routerhouse-kit.js`.
 - `@routerhouse/widget/token-icons`: the one logo lookup every Kit part uses (`configureIcons`, glyph fallback).
 - `@routerhouse/widget/theme`: presets, `checkTheme` (WCAG AA), `themeStyle`, `snippet` (HTML + React).

@@ -1,6 +1,6 @@
 {
   "name": "@routerhouse/sdk",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "RouterHouse by Gully Core: one swap API for Base, BNB Chain, Robinhood Chain, Kinetiq Elysium and Anubis. Quotes with the venue comparison, ready-to-sign orders, status.",
   "keywords": [
     "routerhouse",
@@ -14,7 +14,8 @@
     "bnb",
     "robinhood-chain",
     "elysium",
-    "anubis"
+    "anubis",
+    "solana"
   ],
   "homepage": "https://docs.routerhouse.xyz/",
   "bugs": {

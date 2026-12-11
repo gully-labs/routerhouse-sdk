@@ -1,6 +1,8 @@
-import { RouterHouseError } from './errors.js';
+import { RouterHouseError, notOpenYet, rethrowNotOpenYet } from './errors.js';
 import { FALLBACK_CHAINS } from './chains.generated.js';
-import type { SolanaOrder, SolanaOrderParams, SolanaQuote, SolanaQuoteParams, Chain, Order, OrderParams, Quote, QuoteParams, StockList, StockQuote, StockQuoteParams, RateLimitInfo, TxStatus, VenueList, Hex, Transaction, Address, ApprovalStep, OrderState, WebhookEndpoint, WebhookEndpointWithSecret, WebhookDelivery, WebhookEventType } from './types.js';
+import { xchainQuery, xchainBody } from './xchain.js';
+import type { XchainPairs, XchainQuote, XchainQuoteParams, XchainOrder, XchainOrderParams, XchainStatus, XchainChainId } from './xchain.js';
+import type { SolanaOrder, SolanaOrderParams, SolanaQuote, SolanaQuoteParams, Chain, Order, OrderParams, Quote, QuoteParams, StockList, StockQuote, StockQuoteParams, TokenFacts, TokenChecks, Price, Portfolio, PriceAlert, PriceAlertInput, RateLimitInfo, TxStatus, VenueList, Hex, Transaction, Address, ApprovalStep, OrderState, WebhookEndpoint, WebhookEndpointWithSecret, WebhookDelivery, WebhookEventType } from './types.js';
 
 export const DEFAULT_BASE_URL = 'https://api.routerhouse.xyz';
 
@@ -29,10 +31,12 @@ function query(p: QuoteParams & Partial<OrderParams>): string {
   if (p.slippageBps !== undefined) q.set('slippageBps', String(p.slippageBps));
   if (p.venues?.length) q.set('venues', p.venues.join(','));
   if (p.excludeVenues?.length) q.set('excludeVenues', p.excludeVenues.join(','));
-  // Passed through on purpose: the API answers NOT_SUPPORTED_YET (422), so an integrator sees the refusal, never a
-  // silently dropped fee.
-  if (p.platformFeeBps !== undefined) q.set('platformFeeBps', String(p.platformFeeBps));
-  if (p.feeRecipient) q.set('feeRecipient', p.feeRecipient);
+  // NOT OPEN YET on EVM: passed through on purpose, the API answers NOT_SUPPORTED_YET (422) and the client turns it
+  // into NOT_OPEN_YET, so an integrator sees the refusal, never a silently dropped fee.
+  const feeBps = p.integratorFeeBps ?? p.platformFeeBps;
+  const feeTo = p.integrator ?? p.feeRecipient;
+  if (feeBps !== undefined) q.set('platformFeeBps', String(feeBps)); // the API's parameter name (spec)
+  if (feeTo) q.set('feeRecipient', feeTo);
   if (p.taker) q.set('taker', p.taker);
   if (p.recipient) q.set('recipient', p.recipient);
   if (p.private) q.set('private', '1');
@@ -53,10 +57,12 @@ function solanaQuery(p: SolanaQuoteParams & Partial<SolanaOrderParams>): string 
   if (p.feeAccount) q.set('feeAccount', p.feeAccount);
   if (p.platformFeeMode) q.set('platformFeeMode', p.platformFeeMode);
   if (p.taker) q.set('taker', p.taker);
+  if (p.taker && p.closeInputAccount) q.set('closeInputAccount', String(p.closeInputAccount));
   if (p.private) q.set('private', '1');
   return q.toString();
 }
 const isSolana = (p: { chainId: unknown }): p is SolanaQuoteParams => p.chainId === 'solana';
+const hasEvmFee = (p: QuoteParams): boolean => (p.integratorFeeBps ?? p.platformFeeBps) !== undefined || !!(p.integrator ?? p.feeRecipient);
 
 const sleep = (ms: number, signal?: AbortSignal) => new Promise<void>((resolve, reject) => {
   if (signal?.aborted) return reject(signal.reason ?? new Error('aborted'));
@@ -131,7 +137,8 @@ export class RouterHouse {
   quote(params: SolanaQuoteParams, signal?: AbortSignal): Promise<SolanaQuote>;
   quote(params: QuoteParams, signal?: AbortSignal): Promise<Quote>;
   quote(params: QuoteParams | SolanaQuoteParams, signal?: AbortSignal): Promise<Quote | SolanaQuote> {
-    return this.get(`/v1/quote?${isSolana(params) ? solanaQuery(params) : query(params as QuoteParams)}`, signal);
+    const p = this.get<Quote | SolanaQuote>(`/v1/quote?${isSolana(params) ? solanaQuery(params) : query(params as QuoteParams)}`, signal);
+    return isSolana(params) || !hasEvmFee(params as QuoteParams) ? p : p.catch((e) => rethrowNotOpenYet('evmIntegratorFee', e));
   }
 
   /**
@@ -141,8 +148,15 @@ export class RouterHouse {
    */
   order(params: SolanaOrderParams, signal?: AbortSignal): Promise<SolanaOrder>;
   order(params: OrderParams, signal?: AbortSignal): Promise<Order>;
-  order(params: OrderParams | SolanaOrderParams, signal?: AbortSignal): Promise<Order | SolanaOrder> {
-    return this.get(`/v1/order?${isSolana(params) ? solanaQuery(params as SolanaOrderParams) : query(params as OrderParams)}`, signal);
+  async order(params: OrderParams | SolanaOrderParams, signal?: AbortSignal): Promise<Order | SolanaOrder> {
+    if (isSolana(params)) {
+      const o = await this.get<SolanaOrder>(`/v1/order?${solanaQuery(params as SolanaOrderParams)}`, signal);
+      // closeInputAccount is not open yet: an order built without the close must not pass as "deposit reclaimed".
+      if ((params as SolanaOrderParams).closeInputAccount && (params as SolanaOrderParams).taker && !o?.closeAccount) throw notOpenYet('closeInputAccount');
+      return o;
+    }
+    const p = this.get<Order>(`/v1/order?${query(params as OrderParams)}`, signal);
+    return hasEvmFee(params as OrderParams) ? p.catch((e) => rethrowNotOpenYet('evmIntegratorFee', e)) : p;
   }
 
   /** Tokenised stocks on a chain, with the issuer's rules. `tradable` says whether stock orders are open there; orders go through order(). */
@@ -159,6 +173,66 @@ export class RouterHouse {
     if (p.amountUsd !== undefined) q.set('amountUsd', String(p.amountUsd));
     return this.get(`/v1/stocks/quote?${q.toString()}`, signal);
   }
+
+  /** Coin facts for a token: name, symbol, logo, USD price, market cap, pool depth (thin under $500), a 24 h series. */
+  tokenFacts(chainId: number | 'solana', address: string, signal?: AbortSignal): Promise<TokenFacts> {
+    return this.get(`/v1/tokens/${encodeURIComponent(String(chainId))}/${encodeURIComponent(address)}`, signal);
+  }
+
+  /** USD prices from RouterHouse's references for up to a few tokens on one chain. */
+  prices(chainId: number | 'solana', tokens: string[], signal?: AbortSignal): Promise<{ prices: Price[]; [k: string]: unknown }> {
+    const q = new URLSearchParams();
+    q.set('chainId', String(chainId));
+    q.set('tokens', tokens.join(','));
+    return this.get(`/v1/prices?${q.toString()}`, signal);
+  }
+
+  /** Balances in USD and RouterHouse trade history for one wallet (read only). */
+  portfolio(address: string, opts: { chainId?: number | 'solana'; tokens?: string[] } = {}, signal?: AbortSignal): Promise<Portfolio> {
+    const q = new URLSearchParams();
+    if (opts.chainId !== undefined) q.set('chainId', String(opts.chainId));
+    if (opts.tokens?.length) q.set('tokens', opts.tokens.join(','));
+    const s = q.toString();
+    return this.get(`/v1/portfolio/${encodeURIComponent(address)}${s ? `?${s}` : ''}`, signal);
+  }
+
+  /** Automatic checks of one token (transfer, sell-back, pool depth, ...). "No red flags found" is the most it says. */
+  tokenChecks(chainId: number | 'solana', token: string, signal?: AbortSignal): Promise<TokenChecks> {
+    return this.get(`/v1/safety/${encodeURIComponent(String(chainId))}/${encodeURIComponent(token)}`, signal);
+  }
+
+  /** A wallet's recent swaps on any venue, read from chain data. */
+  walletSwaps(address: string, opts: { chainId?: number | 'solana'; hours?: number } = {}, signal?: AbortSignal): Promise<Record<string, unknown>> {
+    const q = new URLSearchParams();
+    if (opts.chainId !== undefined) q.set('chainId', String(opts.chainId));
+    if (opts.hours !== undefined) q.set('hours', String(opts.hours));
+    const s = q.toString();
+    return this.get(`/v1/wallets/${encodeURIComponent(address)}/swaps${s ? `?${s}` : ''}`, signal);
+  }
+
+  /** Wallets by realised results on swaps routed through RouterHouse. */
+  leaderboard(opts: { days?: number } = {}, signal?: AbortSignal): Promise<Record<string, unknown>> {
+    const q = new URLSearchParams();
+    if (opts.days !== undefined) q.set('days', String(opts.days));
+    const s = q.toString();
+    return this.get(`/v1/leaderboard${s ? `?${s}` : ''}`, signal);
+  }
+
+  /** Price alerts of your API key (server to server: they need your key). Firings arrive on your webhook. */
+  readonly alerts = {
+    list: (signal?: AbortSignal): Promise<{ alerts: PriceAlert[]; [k: string]: unknown }> => this.get('/v1/alerts', signal),
+    create: (body: PriceAlertInput, signal?: AbortSignal): Promise<PriceAlert> => this.get('/v1/alerts', signal, 'POST', body),
+    get: (id: string, signal?: AbortSignal): Promise<PriceAlert & { firings?: unknown[] }> => this.get(`/v1/alerts/${encodeURIComponent(id)}`, signal),
+    update: (id: string, body: { state?: 'active' | 'paused'; note?: string | null }, signal?: AbortSignal): Promise<PriceAlert> => this.get(`/v1/alerts/${encodeURIComponent(id)}`, signal, 'PATCH', body),
+    delete: (id: string, signal?: AbortSignal): Promise<{ deleted: boolean }> => this.get(`/v1/alerts/${encodeURIComponent(id)}`, signal, 'DELETE'),
+  };
+
+  /** Wallets your API key follows (server to server). Their swaps arrive on your webhook. */
+  readonly follows = {
+    list: (signal?: AbortSignal): Promise<{ follows: Array<Record<string, unknown>>; [k: string]: unknown }> => this.get('/v1/follows', signal),
+    create: (body: { chainId: number | 'solana'; address: string; [k: string]: unknown }, signal?: AbortSignal): Promise<Record<string, unknown>> => this.get('/v1/follows', signal, 'POST', body),
+    delete: (id: string, signal?: AbortSignal): Promise<{ deleted: boolean }> => this.get(`/v1/follows/${encodeURIComponent(id)}`, signal, 'DELETE'),
+  };
 
   /** Status of a sent transaction. With your orderId (and API key) the answer also carries the order's state. */
   status(tx: Hex, chainId: number, signal?: AbortSignal, orderId?: string): Promise<TxStatus> {
@@ -201,6 +275,22 @@ export class RouterHouse {
       return this.get(`/v1/webhooks/deliveries${s ? `?${s}` : ''}`, signal);
     },
     resend: (deliveryId: string, signal?: AbortSignal): Promise<{ queued: boolean }> => this.get(`/v1/webhooks/deliveries/${encodeURIComponent(deliveryId)}/resend`, signal, 'POST'),
+  };
+
+  /**
+   * NOT OPEN YET. Cross-chain orders between Base, BNB Chain, Robinhood Chain and Kinetiq Elysium. RouterHouse has not
+   * switched cross-chain on: every call ends in a RouterHouseError with code 'NOT_OPEN_YET'. Nothing here works today.
+   * When it opens, order() returns UNSIGNED steps; run them with executeXchainOrder() in the user's own wallet.
+   * @experimental
+   */
+  readonly xchain = {
+    /** Built but not open yet on RouterHouse. */
+    notOpenYet: true as const,
+    pairs: (signal?: AbortSignal): Promise<XchainPairs> => this.get<XchainPairs>('/v1/xchain/pairs', signal).catch((e) => rethrowNotOpenYet('crossChain', e)),
+    quote: (params: XchainQuoteParams, signal?: AbortSignal): Promise<XchainQuote> => this.get<XchainQuote>(`/v1/xchain/quote?${xchainQuery(params)}`, signal).catch((e) => rethrowNotOpenYet('crossChain', e)),
+    order: (params: XchainOrderParams, signal?: AbortSignal): Promise<XchainOrder> => this.get<XchainOrder>('/v1/xchain/order', signal, 'POST', xchainBody(params)).catch((e) => rethrowNotOpenYet('crossChain', e)),
+    status: (orderId: string, from: XchainChainId, to: XchainChainId, signal?: AbortSignal): Promise<XchainStatus> =>
+      this.get<XchainStatus>(`/v1/xchain/orders/${encodeURIComponent(orderId)}?from=${encodeURIComponent(String(from))}&to=${encodeURIComponent(String(to))}`, signal).catch((e) => rethrowNotOpenYet('crossChain', e)),
   };
 
   /** Polls status() until the transaction is mined (success or reverted) or the timeout passes. */
@@ -415,7 +505,7 @@ export async function executeOrder(client: RouterHouse, sender: TransactionSende
         if (viaPermit2 ? sp !== target : sp !== target && !permit2.has(sp)) throw new RouterHouseError('An approval is for a contract the route does not use', 'UNSAFE_APPROVAL', 0, { approval: a });
       }
     }
-    // Nothing is approved or sent for a route the fair-price rule refuses or a stock token (quotes only).
+    // Nothing is approved or sent for a route the fair-price rule refuses or a stock token the API marks not tradable (closed market, missing reference).
     if (o.tradable === false || o.fairPrice?.verdict === 'refuse') {
       const stock = o.safety?.outputToken?.stock || o.safety?.inputToken?.stock;
       throw new RouterHouseError(o.tradableReason || o.fairPrice?.text || 'This route is not tradable', stock ? 'STOCK_TRADING_CLOSED' : 'FAIR_PRICE_REFUSED', 0, { fairPrice: o.fairPrice });

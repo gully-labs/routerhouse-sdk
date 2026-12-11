@@ -31,9 +31,19 @@ export interface QuoteParams {
   venues?: string[];
   /** Venue ids to leave out. */
   excludeVenues?: string[];
-  /** Integrator fee. NOT SUPPORTED YET: the API refuses any value above 0 with NOT_SUPPORTED_YET (it needs FillRouter v2). */
+  /**
+   * NOT OPEN YET on EVM chains. Your app's fee, 1..100 basis points, paid to `integrator` in the same transaction. It
+   * needs RouterHouse FillRouter v2, which is not live: today the API refuses it and the SDK throws a RouterHouseError
+   * with code 'NOT_OPEN_YET' (never a silently dropped fee). Sent as the API's `platformFeeBps`. Solana integrator
+   * fees (SolanaQuoteParams.platformFeeBps + feeAccount) work today.
+   * @experimental
+   */
+  integratorFeeBps?: number;
+  /** NOT OPEN YET on EVM (see integratorFeeBps). Who receives your fee; sent as the API's `feeRecipient`. @experimental */
+  integrator?: Address;
+  /** NOT OPEN YET on EVM: the API's name for integratorFeeBps. @experimental */
   platformFeeBps?: number;
-  /** Integrator fee recipient. NOT SUPPORTED YET (see platformFeeBps). */
+  /** NOT OPEN YET on EVM: the API's name for integrator. @experimental */
   feeRecipient?: Address;
   /** Private mode: the call is counted with no chain and no dollar figure, and the answer is never cached. */
   private?: boolean;
@@ -61,7 +71,7 @@ export interface SolanaQuoteParams {
   /** Venue names to allow, e.g. ['DeepSwap', 'DEEP Curve'] (see venues('solana')). */
   dexes?: string[];
   excludeDexes?: string[];
-  /** Integrator fee, 0..1000 bps, paid in the same transaction to feeAccount. */
+  /** Integrator fee, 0..1000 bps, paid in the same transaction to feeAccount. Open on Solana today. */
   platformFeeBps?: number;
   /** Token account of the fee mint, or a wallet when the fee mint is SOL. */
   feeAccount?: string;
@@ -72,6 +82,39 @@ export interface SolanaQuoteParams {
 export interface SolanaOrderParams extends SolanaQuoteParams {
   /** The base58 wallet that signs and sends. */
   taker: string;
+  /**
+   * NOT OPEN YET: the live API does not close the account yet. With this option set, order() throws a RouterHouseError
+   * with code 'NOT_OPEN_YET' when the answer carries no `closeAccount`, so an order built without the close never
+   * passes as "deposit reclaimed". Leave it out to get the order.
+   * @experimental
+   *
+   * Sell all and reclaim the deposit. When the order sells the WHOLE balance of the taker's input token account,
+   * that account is closed in the same transaction and its rent deposit returns to the taker as SOL. Free: no fee on
+   * the deposit. 'auto' adds the close only when it is safe and fits (the route never changes); true prefers the close
+   * (a simpler route may be picked so it fits). The order is never refused because of it: see SolanaOrder.closeAccount.
+   */
+  closeInputAccount?: boolean | 'auto';
+}
+
+/** Why an input token account was not closed (SolanaOrder.closeAccount.reason). */
+export type SolanaCloseSkipReason =
+  | 'not_full_balance' | 'wrapped_sol_account' | 'account_not_found' | 'not_a_token_account' | 'not_associated_token_account'
+  | 'not_account_owner' | 'account_frozen' | 'close_authority_not_owner' | 'withheld_transfer_fees' | 'confidential_balance'
+  | 'route_leaves_dust' | 'transaction_too_large' | 'compute_budget_exceeded' | 'simulation_failed'
+  | 'balance_not_zero_after_swap' | 'route_not_supported' | (string & {});
+
+/** Present on a Solana order only when closeInputAccount was asked for. */
+export interface SolanaCloseAccount {
+  requested: true | 'auto';
+  /** true: the transaction ends by closing the taker's input token account (destination and authority = the taker). */
+  applied: boolean;
+  reason?: SolanaCloseSkipReason;
+  account?: string;
+  tokenProgram?: string;
+  /** Lamports that return to the taker when the account is closed; 0 when not applied. */
+  rentReclaimLamports: number;
+  /** RouterHouse's fee on the returned deposit: always 0. */
+  feeLamports: 0;
 }
 
 export interface SolanaFee {
@@ -105,6 +148,8 @@ export interface SolanaOrder extends SolanaQuote {
   /** Base64 versioned transaction for the taker to sign. RouterHouse never signs. */
   transaction: string | null;
   lastValidBlockHeight?: number | null;
+  /** Only when closeInputAccount was asked for: whether the input token account is closed, the deposit returned, or why not. */
+  closeAccount?: SolanaCloseAccount;
 }
 
 export interface VenueQuote {
@@ -137,7 +182,10 @@ export interface Quote {
   /** What the chosen route is ranked on: a venue can list a higher outAmount and still be worse on netOutAmount (its network fee is higher). */
   ranking?: { basis?: 'netOutAmount'; text?: string };
   routerFee: { bps: number | null; amount: string; token: Address; readFrom: Address | null; note: string };
-  platformFee: { supported: false; note: string };
+  /** Your app's fee on this quote: `supported: true` with the numbers when you asked for one on a chain where it is open. */
+  platformFee:
+    | { supported: false; note: string }
+    | { supported: true; bps: number; amount: string; token: Address; recipient: Address; note: string };
   gas: { estimate: string; priceWei: string; costNative: string };
   blockNumber: string | null;
   quotedAt: string | null;
@@ -238,7 +286,9 @@ export interface StockListItem {
 export interface StockList {
   chainId: number;
   tradable: boolean;
-  tradableReason: string;
+  tradableReason: string | null;
+  /** Plain-words risk line (live answer; not in the spec copy yet). */
+  risk?: string;
   stocks: StockListItem[];
   notes: string[];
 }
@@ -274,8 +324,11 @@ export interface StockQuote {
   market: { state: 'open' | 'closed' | 'unknown'; session: string | null };
   priceImpactBps: number | null;
   blockNumber: string | null;
-  tradable: false;
-  tradableReason: string;
+  /** Whether a stock order can be built for this quote right now (the API's live answer; the spec copy says false). */
+  tradable: boolean;
+  tradableReason: string | null;
+  /** Plain-words risk line for tokenised stocks (live answer; not in the spec copy yet). */
+  risk?: string;
   notes: string[];
   readAt: number;
 }

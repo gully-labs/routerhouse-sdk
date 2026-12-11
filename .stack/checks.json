@@ -1,0 +1,87 @@
+{
+ "$comment": "RouterHouse SDK promises held to the stack registry snapshot (gully-ops stack/). rh-* = the RouterHouse feature manifest generated from the live API (gully-ops stack/routerhouse). Exceptions live in the registry, never here.",
+ "repo": "routerhouse-sdk",
+ "product": "routerhouse",
+ "checks": [
+  {
+   "type": "rh-openapi",
+   "file": "openapi/openapi.json"
+  },
+  {
+   "type": "rh-operations",
+   "paths": [
+    "collections/postman"
+   ]
+  },
+  {
+   "type": "rh-operations",
+   "paths": [
+    "collections/bruno"
+   ]
+  },
+  {
+   "type": "rh-operations",
+   "paths": [
+    "packages/sdk/src"
+   ]
+  },
+  {
+   "type": "rh-features",
+   "paths": [
+    "packages/sdk/src"
+   ],
+   "surface": "sdk-types"
+  },
+  {
+   "type": "rh-features",
+   "paths": [
+    "packages/cli/src"
+   ],
+   "surface": "cli"
+  },
+  {
+   "type": "rh-features",
+   "paths": [
+    "collections"
+   ],
+   "surface": "collections"
+  },
+  {
+   "type": "rh-features",
+   "paths": [
+    "examples"
+   ],
+   "surface": "starters"
+  },
+  {
+   "type": "rh-features",
+   "paths": [
+    "packages/widget/src"
+   ],
+   "surface": "widget"
+  },
+  {
+   "type": "rh-chains",
+   "paths": [
+    "packages/sdk/src"
+   ],
+   "by": "name"
+  },
+  {
+   "type": "rh-stale",
+   "paths": [
+    "README.md",
+    "docs",
+    "examples",
+    "packages",
+    "integrations",
+    "clients"
+   ],
+   "exclude": [
+    "openapi",
+    "clients/go/routerhouse.go",
+    "docs/api-reference.md"
+   ]
+  }
+ ]
+}

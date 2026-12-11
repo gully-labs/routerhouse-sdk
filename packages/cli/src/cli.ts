@@ -4,7 +4,7 @@
 // `gullycore router swap` from @gullylabs/core-cli).
 import { readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { RouterHouse, RouterHouseError, type Quote, resolveSolanaToken, SOLANA_TOKENS, resolveToken, tokensFor, chainName, parseUnits, formatUnits, bps, FALLBACK_CHAINS, DEFAULT_BASE_URL, type Address, type Hex, type ChainIdentity } from '@routerhouse/sdk';
+import { RouterHouse, RouterHouseError, SignedOrders, type Quote, resolveSolanaToken, SOLANA_TOKENS, resolveToken, tokensFor, chainName, parseUnits, formatUnits, bps, FALLBACK_CHAINS, DEFAULT_BASE_URL, type Address, type Hex, type ChainIdentity } from '@routerhouse/sdk';
 import { styleFor, banner, header, hint, accent, muted, type Style } from './brand.js';
 import { configPath, readSettings, writeSettings, removeSettingsFile, resolveKey, scrub, type Settings } from './config.js';
 
@@ -51,10 +51,13 @@ const usage = () => `Usage: routerhouse <command> [options]   (short name: rh)
   init    [--chain base] [--base-url <url>]    save a default chain (and API URL) for this computer
   keys    status | set | remove | check        your Gully RPC key (set reads it from stdin; never printed)
   doctor                                       check Node, the API, your key and your settings
-  stocks  list --chain robinhood                tokenised stocks with the issuer's rules (quotes only)
+  stocks  list --chain robinhood                tokenised stocks with the issuer's rules; says if stock orders are open
   stocks  quote --chain robinhood --token NVDA [--side buy|sell] [--usd 100]
-  venue check --chain elysium --address 0x...  venue checks (open with the venue registry)
+  venue check --chain elysium --address 0x...  NOT OPEN YET: venue checks (open with the venue registry)
   mcp     [--http [--port 3333]]               the RouterHouse MCP server for AI agents (stdio; hosted: https://mcp.routerhouse.xyz/mcp)
+  orders  status <lim_...|dca_...>             NOT OPEN YET: a signed limit order or DCA schedule (status, fills, cancel tx)
+  orders  list --chain <name> --maker 0x... [--dca]   NOT OPEN YET: your key's signed orders for a maker
+  orders  typed-data --chain <name>            NOT OPEN YET: what a wallet signs for a limit order
 
   Chains: every chain the API serves (routerhouse chains), by short name, full name or id.
   Tokens: a symbol (${FALLBACK_CHAINS.map((c) => `${c.name}: ${tokensFor(c.chainId).map((t) => t.symbol).join('/')}`).join('; ')}),
@@ -360,7 +363,7 @@ export async function run(argv: string[], outOrEnv?: ((s: string) => void) | Run
         if (json) return out(JSON.stringify(list, null, 2)), 0;
         head();
         for (const x of list.stocks) out(`${x.symbol.padEnd(8)} ${x.issuer.padEnd(12)} ${x.address}${x.quoted ? '' : muted(st, `  (not quoted: ${x.excludedReason ?? 'n/a'})`)}`);
-        out(muted(st, list.tradableReason));
+        if (list.tradableReason) out(muted(st, list.tradableReason));
         next(`routerhouse stocks quote --chain ${chainKey(id)} --token ${list.stocks[0]?.symbol ?? '<symbol>'} --usd 100`);
         return 0;
       }
@@ -381,10 +384,37 @@ export async function run(argv: string[], outOrEnv?: ((s: string) => void) | Run
         out('venues compared:');
         for (const v of q.venues) out(`  ${v.best ? accent(st, '>') : ' '} ${v.name.padEnd(28)} ${v.effectiveUsd === null ? '-' : '$' + v.effectiveUsd.toFixed(2)}`);
         for (const line of q.wrapper?.lines ?? []) out(muted(st, `issuer: ${line}`));
-        out(`quotes only: ${q.tradableReason}`);
+        out(q.tradable ? 'stock orders are open on this chain: build one with routerhouse order (your own wallet signs)' : `no stock order right now: ${q.tradableReason}`);
         return 0;
       }
       throw new Usage(`unknown stocks command "${sub}" (list, quote)`);
+    }
+    if (cmd === 'orders') {
+      // Signed limit orders and DCA are NOT OPEN YET: every call ends in NOT_OPEN_YET (printed as "not open yet").
+      const so = new SignedOrders({ apiKey: key, baseUrl, fetch: re.fetch });
+      const sub = pos[0] ?? 'help';
+      let body: any;
+      if (sub === 'status') {
+        const id = s(pos[1], 'order id');
+        body = id.startsWith('dca_') ? await so.getDca(id) : await so.getLimit(id);
+      } else if (sub === 'list') {
+        const id = await chainOfLive(f.chain);
+        const maker = s(f.maker, 'maker') as Address;
+        body = f.dca === true ? await so.listDca(id, maker) : await so.listLimit(id, maker);
+      } else if (sub === 'typed-data') {
+        body = await so.typedDataInfo(await chainOfLive(f.chain));
+      } else throw new Usage('usage: routerhouse orders status <id> | list --chain <name> --maker 0x... [--dca] | typed-data --chain <name>');
+      if (json) return out(JSON.stringify(body, null, 2)), 0;
+      head();
+      if (sub === 'status' && body.items) {
+        out(`DCA ${body.id}: ${accent(st, body.status, true)}, ${body.filled} of ${body.slices} slices filled, every ${body.interval} s`);
+        for (const it of body.items) out(`  slice ${it.order.dcaIndex}: ${it.status}${it.fill ? ' ' + it.fill.transactionHash : ''}`);
+      } else if (sub === 'status') {
+        out(`limit ${body.id}: ${accent(st, body.status, true)}${body.reason ? ' (' + body.reason + ')' : ''}; sell ${body.order.amountIn} of ${body.order.tokenIn} for at least ${body.order.minOut} of ${body.order.tokenOut}, until ${new Date(Number(body.order.deadline) * 1000).toISOString()}`);
+        if (body.fill) out(`filled: ${body.fill.transactionHash}`);
+      } else out(JSON.stringify(body, null, 2));
+      if (body?.cancel) out(muted(st, `cancel for good: send ${body.cancel.data} to ${body.cancel.to} from the maker's wallet`));
+      return 0;
     }
     if (cmd === 'venue') {
       if (pos[0] !== 'check') throw new Usage('usage: routerhouse venue check --chain <name> --address 0x...');
@@ -399,6 +429,7 @@ export async function run(argv: string[], outOrEnv?: ((s: string) => void) | Run
     return 2;
   } catch (e) {
     if (e instanceof Usage) { out(`error: ${e.message}`); return 2; }
+    if (e instanceof RouterHouseError && e.code === 'NOT_OPEN_YET') { const m = scrub(e.message, key); out(json ? JSON.stringify({ error: { code: e.code, message: m, details: e.details } }) : `not open yet: ${m}`); return 1; }
     if (e instanceof RouterHouseError) { const m = scrub(e.message, key); out(json ? JSON.stringify({ error: { code: e.code, message: m, details: e.details } }) : `error ${e.code}: ${m}`); return e.retryable ? 75 : 1; }
     out(`error: ${scrub((e as Error).message, key)}`);
     return 1;
