@@ -57,6 +57,7 @@ function solanaQuery(p: SolanaQuoteParams & Partial<SolanaOrderParams>): string 
   if (p.feeAccount) q.set('feeAccount', p.feeAccount);
   if (p.platformFeeMode) q.set('platformFeeMode', p.platformFeeMode);
   if (p.taker) q.set('taker', p.taker);
+  if (p.taker && p.closeInputAccount) q.set('closeInputAccount', String(p.closeInputAccount));
   if (p.private) q.set('private', '1');
   return q.toString();
 }

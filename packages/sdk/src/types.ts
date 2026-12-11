@@ -80,6 +80,34 @@ export interface SolanaQuoteParams {
 export interface SolanaOrderParams extends SolanaQuoteParams {
   /** The base58 wallet that signs and sends. */
   taker: string;
+  /**
+   * Sell all and reclaim the deposit. When the order sells the WHOLE balance of the taker's input token account,
+   * that account is closed in the same transaction and its rent deposit returns to the taker as SOL. Free: no fee on
+   * the deposit. 'auto' adds the close only when it is safe and fits (the route never changes); true prefers the close
+   * (a simpler route may be picked so it fits). The order is never refused because of it: see SolanaOrder.closeAccount.
+   */
+  closeInputAccount?: boolean | 'auto';
+}
+
+/** Why an input token account was not closed (SolanaOrder.closeAccount.reason). */
+export type SolanaCloseSkipReason =
+  | 'not_full_balance' | 'wrapped_sol_account' | 'account_not_found' | 'not_a_token_account' | 'not_associated_token_account'
+  | 'not_account_owner' | 'account_frozen' | 'close_authority_not_owner' | 'withheld_transfer_fees' | 'confidential_balance'
+  | 'route_leaves_dust' | 'transaction_too_large' | 'compute_budget_exceeded' | 'simulation_failed'
+  | 'balance_not_zero_after_swap' | 'route_not_supported' | (string & {});
+
+/** Present on a Solana order only when closeInputAccount was asked for. */
+export interface SolanaCloseAccount {
+  requested: true | 'auto';
+  /** true: the transaction ends by closing the taker's input token account (destination and authority = the taker). */
+  applied: boolean;
+  reason?: SolanaCloseSkipReason;
+  account?: string;
+  tokenProgram?: string;
+  /** Lamports that return to the taker when the account is closed; 0 when not applied. */
+  rentReclaimLamports: number;
+  /** RouterHouse's fee on the returned deposit: always 0. */
+  feeLamports: 0;
 }
 
 export interface SolanaFee {
@@ -113,6 +141,8 @@ export interface SolanaOrder extends SolanaQuote {
   /** Base64 versioned transaction for the taker to sign. RouterHouse never signs. */
   transaction: string | null;
   lastValidBlockHeight?: number | null;
+  /** Only when closeInputAccount was asked for: whether the input token account is closed, the deposit returned, or why not. */
+  closeAccount?: SolanaCloseAccount;
 }
 
 export interface VenueQuote {
