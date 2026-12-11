@@ -42,7 +42,8 @@ jobs:
   clients:
     # the Python and Go clients: generated part current with the spec (npm test), hand-written webhook check, typed
     # errors, retries, token search and order issues against a local server
-    runs-on: ubuntu-latest
+    # ubuntu-24.04: setup-python has no 3.9 build for the newer ubuntu-latest image, and 3.9 is the oldest we support
+    runs-on: ubuntu-24.04
     strategy: { matrix: { python: ['3.9', '3.13'], go: ['1.22', 'stable'] } }
     steps:
       - uses: actions/checkout@v4
