@@ -5,9 +5,11 @@
 package routerhouse
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -466,15 +468,31 @@ func New(apiKey string) *Client {
 }
 
 func (c *Client) get(ctx context.Context, path string, q url.Values, out any) error {
+	return c.do(ctx, http.MethodGet, path, q, nil, out)
+}
+
+// do sends one request; body (when not nil) goes as JSON.
+func (c *Client) do(ctx context.Context, method, path string, q url.Values, body any, out any) error {
 	u := strings.TrimRight(c.BaseURL, "/") + path
 	if len(q) > 0 {
 		u += "?" + q.Encode()
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+	var rd io.Reader
+	if body != nil {
+		b, err := json.Marshal(body)
+		if err != nil {
+			return err
+		}
+		rd = bytes.NewReader(b)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, u, rd)
 	if err != nil {
 		return err
 	}
 	req.Header.Set("Accept", "application/json")
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
 	req.Header.Set("User-Agent", "routerhouse-go/"+APIVersion)
 	if c.APIKey != "" {
 		req.Header.Set("X-API-Key", c.APIKey)
@@ -513,7 +531,7 @@ func (c *Client) get(ctx context.Context, path string, q url.Values, out any) er
 // GetChains: Chains RouterHouse serves.
 func (c *Client) GetChains(ctx context.Context) (*ChainList, error) {
 	var out ChainList
-	if err := c.get(ctx, "/v1/chains", nil, &out); err != nil {
+	if err := c.do(ctx, http.MethodGet, "/v1/chains", nil, nil, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
@@ -522,7 +540,7 @@ func (c *Client) GetChains(ctx context.Context) (*ChainList, error) {
 // GetVenues: Venues on one chain.
 func (c *Client) GetVenues(ctx context.Context, chainId string) (*VenueList, error) {
 	var out VenueList
-	if err := c.get(ctx, "/v1/chains/"+url.PathEscape(chainId)+"/venues", nil, &out); err != nil {
+	if err := c.do(ctx, http.MethodGet, "/v1/chains/"+url.PathEscape(chainId)+"/venues", nil, nil, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
@@ -598,9 +616,9 @@ func (p QuoteParams) values() url.Values {
 }
 
 // GetQuote: Quote an exact-input swap. The router's pick and every route it compared. No transaction.
-func (c *Client) GetQuote(ctx context.Context, p QuoteParams) (*null, error) {
-	var out null
-	if err := c.get(ctx, "/v1/quote", p.values(), &out); err != nil {
+func (c *Client) GetQuote(ctx context.Context, p QuoteParams) (*json.RawMessage, error) {
+	var out json.RawMessage
+	if err := c.do(ctx, http.MethodGet, "/v1/quote", p.values(), nil, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
@@ -691,9 +709,9 @@ func (p OrderParams) values() url.Values {
 }
 
 // GetOrder: Quote + ready-to-sign transaction. Builds the swap transaction for the taker and simulates it from the taker. When the taker must approve first, approvals[] holds the approval transactions and transaction is null: send them, then ask again. A smart account that confirms several calls at once passes batch=true and gets the approvals and the transaction together (batch.calls), simulated as one batch from the taker. Approvals are for the exact amount; nothing stays approved after the swap. RouterHouse never signs.
-func (c *Client) GetOrder(ctx context.Context, p OrderParams) (*null, error) {
-	var out null
-	if err := c.get(ctx, "/v1/order", p.values(), &out); err != nil {
+func (c *Client) GetOrder(ctx context.Context, p OrderParams) (*json.RawMessage, error) {
+	var out json.RawMessage
+	if err := c.do(ctx, http.MethodGet, "/v1/order", p.values(), nil, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
@@ -716,7 +734,7 @@ func (p StocksParams) values() url.Values {
 // GetStocks: Tokenised stocks on one chain, with the issuer's rules. The stock tokens on one chain with the issuer's rules, and whether orders are open (tradable). Orders go through /v1/order; each is judged against the stock's reference and simulated from the taker.
 func (c *Client) GetStocks(ctx context.Context, p StocksParams) (*StockList, error) {
 	var out StockList
-	if err := c.get(ctx, "/v1/stocks", p.values(), &out); err != nil {
+	if err := c.do(ctx, http.MethodGet, "/v1/stocks", p.values(), nil, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
@@ -754,7 +772,7 @@ func (p StockQuoteParams) values() url.Values {
 // GetStockQuote: Quote a tokenised stock against its reference price. The Gully stock router's route and venue comparison, judged against the official price feed while the US market is open and, while it is closed, against Cairn's perp-implied price for the ticker (labelled perp-implied) where Cairn has it, else the last close. tradable is always false.
 func (c *Client) GetStockQuote(ctx context.Context, p StockQuoteParams) (*StockQuote, error) {
 	var out StockQuote
-	if err := c.get(ctx, "/v1/stocks/quote", p.values(), &out); err != nil {
+	if err := c.do(ctx, http.MethodGet, "/v1/stocks/quote", p.values(), nil, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
@@ -763,7 +781,7 @@ func (c *Client) GetStockQuote(ctx context.Context, p StockQuoteParams) (*StockQ
 // GetTokenFacts: Coin facts for a token (widgets and coin cards). Name, symbol, decimals and logo; the USD price (a reference price for well-known tokens, else the Gully Core index, else a $20 RouterHouse buy quote with the router fee taken off); market cap = price x total supply (fully diluted); the depth of the pool the route delivers the token from, with thin = under $500; a 24 h price series (the Gully Core pool's own trades, else RouterHouse quote prices sampled when the coin is looked at); the 24 h change once a point 20-30 h old exists; and whether the route is a launchpad bonding curve. A number that cannot be read is null (unpriced = true), never zero or a sample. Cached 30 s. EVM chains only.
 func (c *Client) GetTokenFacts(ctx context.Context, chainId string, address string) (*TokenFacts, error) {
 	var out TokenFacts
-	if err := c.get(ctx, "/v1/tokens/"+url.PathEscape(chainId)+"/"+url.PathEscape(address), nil, &out); err != nil {
+	if err := c.do(ctx, http.MethodGet, "/v1/tokens/"+url.PathEscape(chainId)+"/"+url.PathEscape(address), nil, nil, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
@@ -784,9 +802,9 @@ func (p PublicFigureParams) values() url.Values {
 }
 
 // GetPublicFigure: Public figures behind routerhouse.xyz (no key). Aggregates from quotes this API answered, never per caller: improvement (how much more the picked route returned than the best single venue and than the lowest venue, per chain and day), routes (the last routes, anonymised: chain, token symbols, venues, an amount band, the minute), venues (how often each venue was quoted and picked), pairs (the most-quoted pairs of well-known tokens), proof (uptime and check times from status.routerhouse.xyz, live chains and venues). Quotes in Private mode, cached answers and filtered routes are not counted. Its own small per-address limit; cached up to a minute.
-func (c *Client) GetPublicFigure(ctx context.Context, figure string, p PublicFigureParams) (*null, error) {
-	var out null
-	if err := c.get(ctx, "/v1/public/"+url.PathEscape(figure), p.values(), &out); err != nil {
+func (c *Client) GetPublicFigure(ctx context.Context, figure string, p PublicFigureParams) (*json.RawMessage, error) {
+	var out json.RawMessage
+	if err := c.do(ctx, http.MethodGet, "/v1/public/"+url.PathEscape(figure), p.values(), nil, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
@@ -814,7 +832,7 @@ func (p StatusParams) values() url.Values {
 // GetStatus: Status of a sent transaction.
 func (c *Client) GetStatus(ctx context.Context, tx string, p StatusParams) (*Status, error) {
 	var out Status
-	if err := c.get(ctx, "/v1/status/"+url.PathEscape(tx), p.values(), &out); err != nil {
+	if err := c.do(ctx, http.MethodGet, "/v1/status/"+url.PathEscape(tx), p.values(), nil, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
@@ -840,9 +858,9 @@ func (p PricesParams) values() url.Values {
 }
 
 // GetPrices: Prices from RouterHouse's references. The same references the fair-price guard uses: Cairn on Kinetiq Elysium while its feed is fresh, the Gully Core price service, stablecoins at $1 with a depeg check. A number read from a Chainlink feed is never republished (the native coin then shows CoinGecko's own reading). A token with no reference is priced through the router (a $20 buy, fees included) and labelled route. A stale reference = usd null with a reason.
-func (c *Client) GetPrices(ctx context.Context, p PricesParams) (*null, error) {
-	var out null
-	if err := c.get(ctx, "/v1/prices", p.values(), &out); err != nil {
+func (c *Client) GetPrices(ctx context.Context, p PricesParams) (*json.RawMessage, error) {
+	var out json.RawMessage
+	if err := c.do(ctx, http.MethodGet, "/v1/prices", p.values(), nil, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
@@ -870,7 +888,7 @@ func (p PortfolioParams) values() url.Values {
 // GetPortfolio: Balances in USD and RouterHouse trade history for one wallet. Public: any address. Balances of the native coin, the chain's reference tokens and every token the wallet traded through RouterHouse (plus tokens=). Unpriced tokens are listed and not counted in the total; Thin = under $500 in the pool that prices it. fills = swaps routed through RouterHouse (fill router Filled events; on Solana, the router fee paid to the RouterHouse fee wallet), with their dollar value when read. pnl is shown only where the cost is known. One read per address every 2 s.
 func (c *Client) GetPortfolio(ctx context.Context, address string, p PortfolioParams) (*Portfolio, error) {
 	var out Portfolio
-	if err := c.get(ctx, "/v1/portfolio/"+url.PathEscape(address), p.values(), &out); err != nil {
+	if err := c.do(ctx, http.MethodGet, "/v1/portfolio/"+url.PathEscape(address), p.values(), nil, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
@@ -879,79 +897,79 @@ func (c *Client) GetPortfolio(ctx context.Context, address string, p PortfolioPa
 // GetTokenChecks: Automatic checks of one token (the public /safety page). The pre-sign checks of a buy (transfer cut or blocked sell in a simulation, selling straight back, pool depth, Gully test token) plus the contract: published source code (Sourcify), owner, upgradeable proxy, functions that can change the token. Solana: mint and freeze authority, Token-2022 extensions, a round trip. Each check passed, found something, or did not run. It never says a token is safe. /v1/safety/{chainId}/{token}/card.png is the share card (1200 x 630 PNG). Cached 5 minutes per token; its own small per-address limit.
 func (c *Client) GetTokenChecks(ctx context.Context, chainId string, token string) (*TokenChecks, error) {
 	var out TokenChecks
-	if err := c.get(ctx, "/v1/safety/"+url.PathEscape(chainId)+"/"+url.PathEscape(token), nil, &out); err != nil {
+	if err := c.do(ctx, http.MethodGet, "/v1/safety/"+url.PathEscape(chainId)+"/"+url.PathEscape(token), nil, nil, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
 }
 
 // ListAlerts: Price alerts of your key.
-func (c *Client) ListAlerts(ctx context.Context) (*null, error) {
-	var out null
-	if err := c.get(ctx, "/v1/alerts", nil, &out); err != nil {
+func (c *Client) ListAlerts(ctx context.Context) (*json.RawMessage, error) {
+	var out json.RawMessage
+	if err := c.do(ctx, http.MethodGet, "/v1/alerts", nil, nil, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
 }
 
 // CreateAlert: Add a price alert (delivered as a signed price.alert webhook). type above / below a USD price (usd), or move: pct percent within windowMin minutes (15, 60, 240, 1440), direction up / down / either. repeat: true fires again after the price has gone 1 % back across the line (above / below); a move alert waits one window between firings. At most 100 per key. Checked once a minute; a stale price never fires. Add an endpoint with the price.alert event to receive them. Gully ID accounts use the RouterHouse app (/v1/account/alerts) and get them in the RouterHouse bot.
-func (c *Client) CreateAlert(ctx context.Context) (*null, error) {
-	var out null
-	if err := c.get(ctx, "/v1/alerts", nil, &out); err != nil {
+func (c *Client) CreateAlert(ctx context.Context, body any) (*json.RawMessage, error) {
+	var out json.RawMessage
+	if err := c.do(ctx, http.MethodPost, "/v1/alerts", nil, body, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
 }
 
 // GetAlert: One alert and its last firings.
-func (c *Client) GetAlert(ctx context.Context, id string) (*null, error) {
-	var out null
-	if err := c.get(ctx, "/v1/alerts/"+url.PathEscape(id), nil, &out); err != nil {
+func (c *Client) GetAlert(ctx context.Context, id string) (*json.RawMessage, error) {
+	var out json.RawMessage
+	if err := c.do(ctx, http.MethodGet, "/v1/alerts/"+url.PathEscape(id), nil, nil, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
 }
 
 // UpdateAlert: Pause or resume (state), or change the note.
-func (c *Client) UpdateAlert(ctx context.Context, id string) (*PriceAlert, error) {
+func (c *Client) UpdateAlert(ctx context.Context, id string, body any) (*PriceAlert, error) {
 	var out PriceAlert
-	if err := c.get(ctx, "/v1/alerts/"+url.PathEscape(id), nil, &out); err != nil {
+	if err := c.do(ctx, http.MethodPatch, "/v1/alerts/"+url.PathEscape(id), nil, body, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
 }
 
 // DeleteAlert: .
-func (c *Client) DeleteAlert(ctx context.Context, id string) (*null, error) {
-	var out null
-	if err := c.get(ctx, "/v1/alerts/"+url.PathEscape(id), nil, &out); err != nil {
+func (c *Client) DeleteAlert(ctx context.Context, id string) (*json.RawMessage, error) {
+	var out json.RawMessage
+	if err := c.do(ctx, http.MethodDelete, "/v1/alerts/"+url.PathEscape(id), nil, nil, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
 }
 
 // ListFollows: Wallets your key follows.
-func (c *Client) ListFollows(ctx context.Context) (*null, error) {
-	var out null
-	if err := c.get(ctx, "/v1/follows", nil, &out); err != nil {
+func (c *Client) ListFollows(ctx context.Context) (*json.RawMessage, error) {
+	var out json.RawMessage
+	if err := c.do(ctx, http.MethodGet, "/v1/follows", nil, nil, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
 }
 
 // FollowWallet: Follow a wallet: its swaps on any venue arrive as signed wallet.swap webhooks, each with a copy you confirm yourself. chainId, address, optional nickname (yours, never shown as who owns it), sizing { mode: usd, value } or { mode: pct, value } (a share of your own balance: give wallet), slippageBps (10..1000, default 100). At most 10 wallets per chain, 100 per key, 20 alerts an hour. Swaps are read from chain data (EVM: the wallet's token transfers per transaction; Solana: its parsed transactions through the public Solana RPC). Each event carries copy: a link to app.routerhouse.xyz with the pair and amount filled in, and unsigned /v1/order parameters. Nothing trades by itself; no session key.
-func (c *Client) FollowWallet(ctx context.Context) (*null, error) {
-	var out null
-	if err := c.get(ctx, "/v1/follows", nil, &out); err != nil {
+func (c *Client) FollowWallet(ctx context.Context, body any) (*json.RawMessage, error) {
+	var out json.RawMessage
+	if err := c.do(ctx, http.MethodPost, "/v1/follows", nil, body, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
 }
 
 // UnfollowWallet: .
-func (c *Client) UnfollowWallet(ctx context.Context, id string) (*null, error) {
-	var out null
-	if err := c.get(ctx, "/v1/follows/"+url.PathEscape(id), nil, &out); err != nil {
+func (c *Client) UnfollowWallet(ctx context.Context, id string) (*json.RawMessage, error) {
+	var out json.RawMessage
+	if err := c.do(ctx, http.MethodDelete, "/v1/follows/"+url.PathEscape(id), nil, nil, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
@@ -977,9 +995,9 @@ func (p WalletSwapsParams) values() url.Values {
 }
 
 // GetWalletSwaps: A wallet's recent swaps on any venue, read from chain data. EVM: the last hours (1..72, at most about 20,000 blocks) of the wallet's token transfers grouped per transaction; Solana: its last 25 transactions. USD at today's price when this answer was read (said in usdBasis). Public; cached a minute; its own per-address limit.
-func (c *Client) GetWalletSwaps(ctx context.Context, address string, p WalletSwapsParams) (*null, error) {
-	var out null
-	if err := c.get(ctx, "/v1/wallets/"+url.PathEscape(address)+"/swaps", p.values(), &out); err != nil {
+func (c *Client) GetWalletSwaps(ctx context.Context, address string, p WalletSwapsParams) (*json.RawMessage, error) {
+	var out json.RawMessage
+	if err := c.do(ctx, http.MethodGet, "/v1/wallets/"+url.PathEscape(address)+"/swaps", p.values(), nil, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
@@ -1000,9 +1018,9 @@ func (p LeaderboardParams) values() url.Values {
 }
 
 // GetLeaderboard: Wallets by realised results on swaps routed through RouterHouse. Average cost, every fill valued in dollars when RouterHouse read it (within minutes). A sale whose buy RouterHouse did not see has an unknown cost and is not counted (costUnknownFills). Past results say nothing about the future; nothing here says who owns a wallet.
-func (c *Client) GetLeaderboard(ctx context.Context, p LeaderboardParams) (*null, error) {
-	var out null
-	if err := c.get(ctx, "/v1/leaderboard", p.values(), &out); err != nil {
+func (c *Client) GetLeaderboard(ctx context.Context, p LeaderboardParams) (*json.RawMessage, error) {
+	var out json.RawMessage
+	if err := c.do(ctx, http.MethodGet, "/v1/leaderboard", p.values(), nil, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
@@ -1025,25 +1043,25 @@ func (p TrackedOrderParams) values() url.Values {
 // GetTrackedOrder: A watched order (one with a webhook).
 func (c *Client) GetTrackedOrder(ctx context.Context, orderId string, p TrackedOrderParams) (*OrderState, error) {
 	var out OrderState
-	if err := c.get(ctx, "/v1/orders/"+url.PathEscape(orderId), p.values(), &out); err != nil {
+	if err := c.do(ctx, http.MethodGet, "/v1/orders/"+url.PathEscape(orderId), p.values(), nil, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
 }
 
 // ListWebhooks: Webhook endpoints of your key.
-func (c *Client) ListWebhooks(ctx context.Context) (*null, error) {
-	var out null
-	if err := c.get(ctx, "/v1/webhooks", nil, &out); err != nil {
+func (c *Client) ListWebhooks(ctx context.Context) (*json.RawMessage, error) {
+	var out json.RawMessage
+	if err := c.do(ctx, http.MethodGet, "/v1/webhooks", nil, nil, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
 }
 
 // CreateWebhook: Add an endpoint (the signing secret is answered once). Public https URLs only; at most 5 per key. Events default to all five (order.filled, order.failed, order.expired, price.alert, wallet.swap).
-func (c *Client) CreateWebhook(ctx context.Context) (*null, error) {
-	var out null
-	if err := c.get(ctx, "/v1/webhooks", nil, &out); err != nil {
+func (c *Client) CreateWebhook(ctx context.Context, body any) (*json.RawMessage, error) {
+	var out json.RawMessage
+	if err := c.do(ctx, http.MethodPost, "/v1/webhooks", nil, body, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
@@ -1052,25 +1070,25 @@ func (c *Client) CreateWebhook(ctx context.Context) (*null, error) {
 // GetWebhook: .
 func (c *Client) GetWebhook(ctx context.Context, id string) (*WebhookEndpoint, error) {
 	var out WebhookEndpoint
-	if err := c.get(ctx, "/v1/webhooks/"+url.PathEscape(id), nil, &out); err != nil {
+	if err := c.do(ctx, http.MethodGet, "/v1/webhooks/"+url.PathEscape(id), nil, nil, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
 }
 
 // UpdateWebhook: Change events or pause (active: false).
-func (c *Client) UpdateWebhook(ctx context.Context, id string) (*WebhookEndpoint, error) {
+func (c *Client) UpdateWebhook(ctx context.Context, id string, body any) (*WebhookEndpoint, error) {
 	var out WebhookEndpoint
-	if err := c.get(ctx, "/v1/webhooks/"+url.PathEscape(id), nil, &out); err != nil {
+	if err := c.do(ctx, http.MethodPatch, "/v1/webhooks/"+url.PathEscape(id), nil, body, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
 }
 
 // DeleteWebhook: .
-func (c *Client) DeleteWebhook(ctx context.Context, id string) (*null, error) {
-	var out null
-	if err := c.get(ctx, "/v1/webhooks/"+url.PathEscape(id), nil, &out); err != nil {
+func (c *Client) DeleteWebhook(ctx context.Context, id string) (*json.RawMessage, error) {
+	var out json.RawMessage
+	if err := c.do(ctx, http.MethodDelete, "/v1/webhooks/"+url.PathEscape(id), nil, nil, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
@@ -1079,16 +1097,16 @@ func (c *Client) DeleteWebhook(ctx context.Context, id string) (*null, error) {
 // RotateWebhookSecret: New signing secret (answered once; the old one stops at once).
 func (c *Client) RotateWebhookSecret(ctx context.Context, id string) (*WebhookEndpointWithSecret, error) {
 	var out WebhookEndpointWithSecret
-	if err := c.get(ctx, "/v1/webhooks/"+url.PathEscape(id)+"/rotate-secret", nil, &out); err != nil {
+	if err := c.do(ctx, http.MethodPost, "/v1/webhooks/"+url.PathEscape(id)+"/rotate-secret", nil, nil, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
 }
 
 // TestWebhook: Send one webhook.test event now.
-func (c *Client) TestWebhook(ctx context.Context, id string) (*null, error) {
-	var out null
-	if err := c.get(ctx, "/v1/webhooks/"+url.PathEscape(id)+"/test", nil, &out); err != nil {
+func (c *Client) TestWebhook(ctx context.Context, id string) (*json.RawMessage, error) {
+	var out json.RawMessage
+	if err := c.do(ctx, http.MethodPost, "/v1/webhooks/"+url.PathEscape(id)+"/test", nil, nil, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
@@ -1109,9 +1127,9 @@ func (p ListWebhookDeliveriesParams) values() url.Values {
 }
 
 // ListWebhookDeliveries: .
-func (c *Client) ListWebhookDeliveries(ctx context.Context, id string, p ListWebhookDeliveriesParams) (*null, error) {
-	var out null
-	if err := c.get(ctx, "/v1/webhooks/"+url.PathEscape(id)+"/deliveries", p.values(), &out); err != nil {
+func (c *Client) ListWebhookDeliveries(ctx context.Context, id string, p ListWebhookDeliveriesParams) (*json.RawMessage, error) {
+	var out json.RawMessage
+	if err := c.do(ctx, http.MethodGet, "/v1/webhooks/"+url.PathEscape(id)+"/deliveries", p.values(), nil, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
@@ -1137,18 +1155,18 @@ func (p ListAllWebhookDeliveriesParams) values() url.Values {
 }
 
 // ListAllWebhookDeliveries: .
-func (c *Client) ListAllWebhookDeliveries(ctx context.Context, p ListAllWebhookDeliveriesParams) (*null, error) {
-	var out null
-	if err := c.get(ctx, "/v1/webhooks/deliveries", p.values(), &out); err != nil {
+func (c *Client) ListAllWebhookDeliveries(ctx context.Context, p ListAllWebhookDeliveriesParams) (*json.RawMessage, error) {
+	var out json.RawMessage
+	if err := c.do(ctx, http.MethodGet, "/v1/webhooks/deliveries", p.values(), nil, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
 }
 
 // ResendWebhookDelivery: Queue the same event again (same event id).
-func (c *Client) ResendWebhookDelivery(ctx context.Context, deliveryId string) (*null, error) {
-	var out null
-	if err := c.get(ctx, "/v1/webhooks/deliveries/"+url.PathEscape(deliveryId)+"/resend", nil, &out); err != nil {
+func (c *Client) ResendWebhookDelivery(ctx context.Context, deliveryId string) (*json.RawMessage, error) {
+	var out json.RawMessage
+	if err := c.do(ctx, http.MethodPost, "/v1/webhooks/deliveries/"+url.PathEscape(deliveryId)+"/resend", nil, nil, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil

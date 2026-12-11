@@ -34,3 +34,23 @@ test('audit wording appears nowhere in this repo (it lives on docs.routerhouse.x
   assert.ok(files.length > 50, 'the walk listed the repo');
   for (const f of files) assert.doesNotMatch(readFileSync(new URL(f, root), 'utf8'), /not audited|unaudited|not been audited|no external audit/i, f);
 });
+
+test('generated clients: every operation uses its own HTTP method, sends its JSON body, and names no undefined type', async () => {
+  const { readFileSync } = await import('node:fs');
+  const spec = JSON.parse(readFileSync(new URL('../openapi/openapi.json', import.meta.url), 'utf8'));
+  const go = readFileSync(new URL('../clients/go/routerhouse.go', import.meta.url), 'utf8');
+  const py = readFileSync(new URL('../clients/python/routerhouse/__init__.py', import.meta.url), 'utf8');
+  const assert = (await import('node:assert/strict')).default;
+  assert.ok(!/\bnull\b/.test(go.replace(/\/\/.*$/gm, '').replace(/"[^"\n]*"/g, '').replace(/`[^`]*`/g, '')), 'the Go client uses an undefined type null');
+  for (const [path, item] of Object.entries(spec.paths)) for (const [m, op] of Object.entries(item)) {
+    const M = m.toUpperCase();
+    const goName = op.operationId[0].toUpperCase() + op.operationId.slice(1);
+    const fn = go.slice(go.indexOf(`func (c *Client) ${goName}(`)); const body = fn.slice(0, fn.indexOf('\n}\n'));
+    assert.ok(body.includes(`http.Method${M[0] + M.slice(1).toLowerCase()}`), `Go ${goName} does not send ${M}`);
+    if (op.requestBody) assert.ok(body.includes('body any') && body.includes(', body, &out'), `Go ${goName} does not send its body`);
+    const snake = op.operationId.replace(/[A-Z]/g, (c) => '_' + c.toLowerCase());
+    const pfn = py.slice(py.indexOf(`    def ${snake}(`)); const pbody = pfn.slice(0, pfn.indexOf('\n\n'));
+    if (M !== 'GET') assert.ok(pbody.includes(`"${M}"`), `Python ${snake} does not send ${M}`);
+    if (op.requestBody) assert.ok(pbody.includes(', body)'), `Python ${snake} does not send its body`);
+  }
+});
