@@ -1,11 +1,11 @@
 # Quickstart: Go
 
 ```sh
-go get github.com/gully-labs/routerhouse-sdk/clients/go
+go get github.com/routerhouse/routerhouse-sdk/clients/go
 ```
 
 ```go
-import routerhouse "github.com/gully-labs/routerhouse-sdk/clients/go"
+import routerhouse "github.com/routerhouse/routerhouse-sdk/clients/go"
 
 c := routerhouse.New("") // or your Gully RPC key
 q, err := c.GetQuote(ctx, routerhouse.QuoteParams{

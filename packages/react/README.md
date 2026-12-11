@@ -21,3 +21,7 @@ function Swap() {
 
 `useQuote` refreshes every 15 s and debounces input (350 ms); pass `null` to pause. `useOrder` does not refresh by
 itself. `useChains` reads `/v1/chains` (the SDK's built-in list only while the API cannot be reached). MIT.
+
+---
+
+[routerhouse.xyz](https://routerhouse.xyz) · [Docs](https://docs.routerhouse.xyz) · [X](https://x.com/RouterHouse) · [Telegram](https://t.me/Router_House) · [GitHub](https://github.com/routerhouse)

@@ -56,3 +56,7 @@ Any other wallet works through a `TransactionSender` (`sendTransaction({ to, dat
   says which venues a chain has.
 
 MIT.
+
+---
+
+[routerhouse.xyz](https://routerhouse.xyz) · [Docs](https://docs.routerhouse.xyz) · [X](https://x.com/RouterHouse) · [Telegram](https://t.me/Router_House) · [GitHub](https://github.com/routerhouse)

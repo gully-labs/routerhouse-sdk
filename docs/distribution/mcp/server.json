@@ -4,7 +4,7 @@
   "title": "RouterHouse",
   "description": "Swap quotes with the venue comparison, venues, status and unsigned orders on Base, BNB, Robinhood, Elysium, Anubis and Solana. Never signs.",
   "websiteUrl": "https://docs.routerhouse.xyz/mcp/",
-  "repository": { "url": "https://github.com/gully-labs/routerhouse-sdk", "source": "github", "subfolder": "packages/mcp" },
+  "repository": { "url": "https://github.com/routerhouse/routerhouse-sdk", "source": "github", "subfolder": "packages/mcp" },
   "version": "0.1.0",
   "remotes": [
     {

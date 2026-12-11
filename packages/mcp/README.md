@@ -41,3 +41,7 @@ npx routerhouse mcp          # the routerhouse CLI
 
 The route is always picked by the router's fixed rules, never by AI. Tool output is untrusted data. Nothing here is
 financial advice. Docs: https://docs.routerhouse.xyz/mcp/
+
+---
+
+[routerhouse.xyz](https://routerhouse.xyz) · [Docs](https://docs.routerhouse.xyz) · [X](https://x.com/RouterHouse) · [Telegram](https://t.me/Router_House) · [GitHub](https://github.com/routerhouse)

@@ -18,3 +18,7 @@ API). A new project installs only published packages: until `@routerhouse/sdk` /
 node template uses plain fetch and the web and nextjs templates copy the widget file from app.routerhouse.xyz. The
 backend, nextjs, vite, bot, telegram, discord, python and go templates are the repo's `examples/`. It never asks for a key: put a Gully RPC
 key in `ROUTERHOUSE_API_KEY` if you have one. RouterHouse never signs. MIT.
+
+---
+
+[routerhouse.xyz](https://routerhouse.xyz) · [Docs](https://docs.routerhouse.xyz) · [X](https://x.com/RouterHouse) · [Telegram](https://t.me/Router_House) · [GitHub](https://github.com/routerhouse)

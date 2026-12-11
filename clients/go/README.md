@@ -9,3 +9,7 @@ q, err := c.GetQuote(ctx, routerhouse.QuoteParams{ChainID: "8453", InputToken: "
 ```
 
 `GetOrder` returns a ready-to-sign transaction (or approval steps); the client never signs. MIT.
+
+---
+
+[routerhouse.xyz](https://routerhouse.xyz) · [Docs](https://docs.routerhouse.xyz) · [X](https://x.com/RouterHouse) · [Telegram](https://t.me/Router_House) · [GitHub](https://github.com/routerhouse)
