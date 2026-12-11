@@ -9,7 +9,7 @@ npx routerhouse venues --chain elysium
 npx routerhouse quote --chain base --in ETH --out USDC --amount 0.01
 npx routerhouse order --chain base --in USDC --out ETH --amount 5 --taker 0xYou --dry-run
 npx routerhouse status --chain base --tx 0x...
-npx routerhouse stocks list --chain robinhood          # tokenised stocks (quotes only)
+npx routerhouse stocks list --chain robinhood          # tokenised stocks; whether stock orders are open
 npx routerhouse stocks quote --chain robinhood --token NVDA --usd 100
 npx routerhouse init --chain elysium
 npx routerhouse keys set < key.txt   # Gully RPC key from stdin, never printed

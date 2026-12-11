@@ -286,7 +286,9 @@ export interface StockListItem {
 export interface StockList {
   chainId: number;
   tradable: boolean;
-  tradableReason: string;
+  tradableReason: string | null;
+  /** Plain-words risk line (live answer; not in the spec copy yet). */
+  risk?: string;
   stocks: StockListItem[];
   notes: string[];
 }
@@ -322,8 +324,11 @@ export interface StockQuote {
   market: { state: 'open' | 'closed' | 'unknown'; session: string | null };
   priceImpactBps: number | null;
   blockNumber: string | null;
-  tradable: false;
-  tradableReason: string;
+  /** Whether a stock order can be built for this quote right now (the API's live answer; the spec copy says false). */
+  tradable: boolean;
+  tradableReason: string | null;
+  /** Plain-words risk line for tokenised stocks (live answer; not in the spec copy yet). */
+  risk?: string;
   notes: string[];
   readAt: number;
 }

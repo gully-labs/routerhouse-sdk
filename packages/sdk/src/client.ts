@@ -505,7 +505,7 @@ export async function executeOrder(client: RouterHouse, sender: TransactionSende
         if (viaPermit2 ? sp !== target : sp !== target && !permit2.has(sp)) throw new RouterHouseError('An approval is for a contract the route does not use', 'UNSAFE_APPROVAL', 0, { approval: a });
       }
     }
-    // Nothing is approved or sent for a route the fair-price rule refuses or a stock token (quotes only).
+    // Nothing is approved or sent for a route the fair-price rule refuses or a stock token the API marks not tradable (closed market, missing reference).
     if (o.tradable === false || o.fairPrice?.verdict === 'refuse') {
       const stock = o.safety?.outputToken?.stock || o.safety?.inputToken?.stock;
       throw new RouterHouseError(o.tradableReason || o.fairPrice?.text || 'This route is not tradable', stock ? 'STOCK_TRADING_CLOSED' : 'FAIR_PRICE_REFUSED', 0, { fairPrice: o.fairPrice });

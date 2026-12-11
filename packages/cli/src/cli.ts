@@ -51,9 +51,9 @@ const usage = () => `Usage: routerhouse <command> [options]   (short name: rh)
   init    [--chain base] [--base-url <url>]    save a default chain (and API URL) for this computer
   keys    status | set | remove | check        your Gully RPC key (set reads it from stdin; never printed)
   doctor                                       check Node, the API, your key and your settings
-  stocks  list --chain robinhood                tokenised stocks with the issuer's rules (quotes only)
+  stocks  list --chain robinhood                tokenised stocks with the issuer's rules; says if stock orders are open
   stocks  quote --chain robinhood --token NVDA [--side buy|sell] [--usd 100]
-  venue check --chain elysium --address 0x...  venue checks (open with the venue registry)
+  venue check --chain elysium --address 0x...  NOT OPEN YET: venue checks (open with the venue registry)
   mcp     [--http [--port 3333]]               the RouterHouse MCP server for AI agents (stdio; hosted: https://mcp.routerhouse.xyz/mcp)
   orders  status <lim_...|dca_...>             NOT OPEN YET: a signed limit order or DCA schedule (status, fills, cancel tx)
   orders  list --chain <name> --maker 0x... [--dca]   NOT OPEN YET: your key's signed orders for a maker
@@ -384,7 +384,7 @@ export async function run(argv: string[], outOrEnv?: ((s: string) => void) | Run
         out('venues compared:');
         for (const v of q.venues) out(`  ${v.best ? accent(st, '>') : ' '} ${v.name.padEnd(28)} ${v.effectiveUsd === null ? '-' : '$' + v.effectiveUsd.toFixed(2)}`);
         for (const line of q.wrapper?.lines ?? []) out(muted(st, `issuer: ${line}`));
-        out(`quotes only: ${q.tradableReason}`);
+        out(q.tradable ? 'stock orders are open on this chain: build one with routerhouse order (your own wallet signs)' : `no stock order right now: ${q.tradableReason}`);
         return 0;
       }
       throw new Usage(`unknown stocks command "${sub}" (list, quote)`);
