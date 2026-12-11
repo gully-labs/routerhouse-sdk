@@ -26,6 +26,19 @@ export async function quote({ chainId, sell, buy, amount }, fetchFn = fetch) {
   return j;
 }
 
+/**
+ * Solana: sell all and reclaim the deposit. An UNSIGNED order that sells the wallet's whole balance of `mint` for SOL;
+ * closeInputAccount=auto closes the emptied token account in the same transaction, so its rent deposit returns to the
+ * wallet (no fee on it). The wallet's owner signs; this bot never does. `balance` = the whole balance, smallest unit.
+ */
+export async function sellAllOrder({ mint, balance, taker }, fetchFn = fetch) {
+  const url = `${API}/v1/order?` + new URLSearchParams({ chain: 'solana', inputMint: mint, outputMint: 'So11111111111111111111111111111111111111112', amount: String(balance), taker, closeInputAccount: 'auto' });
+  const r = await fetchFn(url, { headers: { accept: 'application/json', ...(KEY ? { 'x-api-key': KEY } : {}) } });
+  const j = await r.json().catch(() => null);
+  if (!r.ok) throw new Error(j?.error?.message ?? `HTTP ${r.status}`);
+  return j; // j.transaction (base64, to sign), j.closeAccount { applied, reason?, rentReclaimLamports }
+}
+
 /** Price of 1 sell token in buy tokens, from a quote's amounts. */
 export const price = (q, sellDecimals, buyDecimals) => (Number(q.outAmount) / 10 ** buyDecimals) / (Number(q.inAmount) / 10 ** sellDecimals);
 
