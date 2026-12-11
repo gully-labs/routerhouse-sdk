@@ -21,7 +21,7 @@ if (!token) {
     if (!j.ok) throw Object.assign(new Error(`${method}: ${j.description ?? r.status}`), { retryAfter: j.parameters?.retry_after });
     return j.result;
   };
-  await api('setMyCommands', { commands: [{ command: 'quote', description: 'A quote: /quote 0.1 ETH USDC base' }, { command: 'order', description: 'An unsigned order for your wallet' }, { command: 'help', description: 'Help' }] });
+  await api('setMyCommands', { commands: [{ command: 'quote', description: 'A quote: /quote 0.1 ETH USDC base' }, { command: 'order', description: 'An unsigned order for your wallet' }, { command: 'sellall', description: 'Solana: sell all and reclaim the deposit' }, { command: 'help', description: 'Help' }] });
   let offset = 0;
   for (;;) {
     try {

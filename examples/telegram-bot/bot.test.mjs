@@ -24,3 +24,13 @@ test('never asks for keys; unknown input gets help', async () => {
   assert.match(h, /never ask for a private key/);
   assert.match(parse('/quote 1 ETH USDC mars').error, /Unknown chain/);
 });
+test('Solana /sellall: sell all and reclaim the deposit (closeInputAccount auto), reply says what comes back', async () => {
+  const MINT = 'DpyVL7crxmDAgKuCZ6heGVkPzGAWyx7fkRDRrASadeep'; const WALLET = 'BXcKbgkXR3KmWW1xqfY3aRXwMHuGVvVK7AEJe3QcFxjM';
+  const calls = [];
+  const rh = { async order(p) { calls.push(p); return { transaction: 'AQAB'.repeat(40), otherAmountThreshold: '877737337', closeAccount: p.amount === '65685549511' ? { applied: true, rentReclaimLamports: 754475, feeLamports: 0 } : { applied: false, reason: 'not_full_balance', rentReclaimLamports: 0 } }; } };
+  const r = await handle(`/sellall ${MINT} 65685549511 ${WALLET}`, rh);
+  assert.deepEqual(calls[0], { chainId: 'solana', inputMint: MINT, outputMint: 'So11111111111111111111111111111111111111112', amount: '65685549511', taker: WALLET, closeInputAccount: 'auto' });
+  assert.match(r, /at least 0\.877737 SOL[\s\S]*0\.000754 SOL deposit comes back to you, no fee/);
+  assert.match(await handle(`/sellall ${MINT} 5 ${WALLET}`, rh), /stays open \(not_full_balance\)/);
+  assert.match(await handle('/sellall nope', rh), /Use: \/sellall/);
+});

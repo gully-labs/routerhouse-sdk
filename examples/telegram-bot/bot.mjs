@@ -4,6 +4,7 @@
 //
 //   /quote 0.1 ETH USDC base                 the route, venues compared, the least you get, the router fee
 //   /order 0.1 ETH USDC base 0xYourAddress   the approval step(s) or the transaction to sign in your own wallet
+//   /sellall <mint> <balance> <wallet>       Solana: sell all of a token for SOL and reclaim the token account's deposit
 //
 // `rh` is a RouterHouse client from @routerhouse/sdk (new RouterHouse({ apiKey })). Tests pass a fake.
 export const CHAINS = { base: 8453, bnb: 56, bsc: 56, robinhood: 4663, elysium: 99901, anubis: 6714 };
@@ -14,7 +15,7 @@ export const TOKENS = {
   99901: { HYPE: ['0x0000000000000000000000000000000000000000', 18], USDC: ['0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65', 6] },
   6714: { GASDAI: ['0x0000000000000000000000000000000000000000', 18] },
 };
-const HELP = 'Commands:\n/quote 0.1 ETH USDC base\n/order 0.1 ETH USDC base 0xYourAddress\n\nI never ask for a private key or seed phrase and never sign: you sign in your own wallet.';
+const HELP = 'Commands:\n/quote 0.1 ETH USDC base\n/order 0.1 ETH USDC base 0xYourAddress\n/sellall <mint> <balance> <wallet> (Solana: sell all and reclaim the deposit)\n\nI never ask for a private key or seed phrase and never sign: you sign in your own wallet.';
 
 export function toUnits(v, dec) {
   const s = String(v).replace(',', '.');
@@ -42,10 +43,27 @@ export function parse(text) {
   return { cmd, chainId, input: ti[0], output: to[0], outDec: to[1], units, symbols: [String(a).toUpperCase(), String(b).toUpperCase()], amount, taker };
 }
 
+const SOL_MINT = 'So11111111111111111111111111111111111111112';
+const B58 = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+/**
+ * Solana: sell all and reclaim the deposit. `balance` is the wallet's WHOLE balance of the mint in its smallest unit
+ * (read it from the chain). closeInputAccount: 'auto' closes the emptied token account in the same transaction, so its
+ * rent deposit returns to the wallet as SOL. RouterHouse takes no fee on the deposit.
+ */
+export async function sellAll(text, rh) {
+  const [, mint, balance, taker] = String(text).trim().split(/\s+/);
+  if (!B58.test(String(mint)) || !/^[1-9][0-9]{0,19}$/.test(String(balance)) || !B58.test(String(taker))) return 'Use: /sellall <token mint> <whole balance, smallest unit> <your own wallet>';
+  const o = await rh.order({ chainId: 'solana', inputMint: mint, outputMint: SOL_MINT, amount: balance, taker, closeInputAccount: 'auto' }); // sell all and reclaim the deposit
+  const c = o.closeAccount;
+  const deposit = c?.applied ? `The token account is closed after the swap: ${fromUnits(c.rentReclaimLamports, 9)} SOL deposit comes back to you, no fee on it.` : `The token account stays open (${c?.reason ?? 'not asked'}).`;
+  return ['Sign this transaction in your own wallet (base64):', `${String(o.transaction).slice(0, 60)}…`, `You get at least ${fromUnits(o.otherAmountThreshold, 9)} SOL.`, deposit].join('\n');
+}
+
 /** text of a message -> reply text (never throws) */
 export async function handle(text, rh) {
   const t = String(text ?? '').trim();
   if (/^\/(start|help)\b/.test(t)) return HELP;
+  if (/^\/sellall\b/.test(t)) { try { return await sellAll(t, rh); } catch (e) { return `RouterHouse could not do that: ${e?.code ?? ''} ${String(e?.message ?? e).slice(0, 120)}`.trim(); } }
   if (!/^\/(quote|order)\b/.test(t)) return HELP;
   const p = parse(t);
   if (p.error) return p.error;

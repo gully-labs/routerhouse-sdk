@@ -7,6 +7,7 @@ in their own wallet. Keep that rule when you build on it.
 ```
 /quote 0.1 ETH USDC base                  route, venues compared, the least you get, the router fee
 /order 0.1 ETH USDC base 0xYourAddress    the approval step(s) first, or the transaction to sign
+/sellall <mint> <balance> <wallet>        Solana: sell all and reclaim the deposit (closeInputAccount: 'auto')
 ```
 
 ## Run it

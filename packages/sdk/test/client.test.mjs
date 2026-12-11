@@ -286,8 +286,17 @@ test('Solana: quote/order with chainId "solana" send base58 mints, dexes, taker;
   u = new URL(f.calls[1].url);
   assert.equal(u.pathname, '/v1/order');
   assert.equal(u.searchParams.get('taker'), 'BXcKbgkXR3KmWW1xqfY3aRXwMHuGVvVK7AEJe3QcFxjM');
+  // sell all and reclaim the deposit: only sent when asked for
+  assert.equal(u.searchParams.get('closeInputAccount'), null);
+  await rh.order({ chainId: 'solana', inputMint: DEEP, outputMint: SOL_MINT, amount: '5', taker: 'BXcKbgkXR3KmWW1xqfY3aRXwMHuGVvVK7AEJe3QcFxjM', closeInputAccount: 'auto' });
+  assert.equal(new URL(f.calls.at(-1).url).searchParams.get('closeInputAccount'), 'auto');
+  await rh.order({ chainId: 'solana', inputMint: DEEP, outputMint: SOL_MINT, amount: '5', taker: 'BXcKbgkXR3KmWW1xqfY3aRXwMHuGVvVK7AEJe3QcFxjM', closeInputAccount: true });
+  assert.equal(new URL(f.calls.at(-1).url).searchParams.get('closeInputAccount'), 'true');
+  await rh.order({ chainId: 'solana', inputMint: DEEP, outputMint: SOL_MINT, amount: '5', taker: 'BXcKbgkXR3KmWW1xqfY3aRXwMHuGVvVK7AEJe3QcFxjM', closeInputAccount: false });
+  assert.equal(new URL(f.calls.at(-1).url).searchParams.get('closeInputAccount'), null);
+  const n = f.calls.length;
   const v = await rh.venues('solana');
-  assert.equal(new URL(f.calls[2].url).pathname, '/v1/chains/solana/venues');
+  assert.equal(new URL(f.calls[n].url).pathname, '/v1/chains/solana/venues');
   assert.equal(v.venues[0].id, 'DEEPSWAP');
   assert.equal(resolveSolanaToken('deep').decimals, 6);
   assert.ok(FALLBACK_CHAINS.every((c) => typeof c.chainId === 'number'));
