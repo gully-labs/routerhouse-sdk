@@ -36,8 +36,16 @@ test('client posts to the order book and surfaces API errors', async () => {
   const fetch = async (url, init) => { calls.push({ url, init }); return { ok: url.includes('/limit/'), status: url.includes('/limit/') ? 200 : 404, json: async () => (url.includes('/limit/') ? { id: 'lim_1' } : { error: { code: 'NOT_OPEN', message: 'not open' } }) }; };
   const c = new SignedOrders({ apiKey: 'k', fetch });
   assert.equal((await c.getLimit('lim_1')).id, 'lim_1');
-  await assert.rejects(c.placeLimit(485590, buildLimitOrder({ maker: A(1), tokenIn: A(3), tokenOut: A(4), amountIn: 1n, minOut: 1n }), '0x'), /not open/);
+  await assert.rejects(c.placeLimit(485590, buildLimitOrder({ maker: A(1), tokenIn: A(3), tokenOut: A(4), amountIn: 1n, minOut: 2n }), '0x'), /not open/);
   assert.equal(calls[1].init.headers['x-api-key'], 'k');
   assert.equal(JSON.parse(calls[1].init.body).order.amountIn, '1');
   assert.equal(cancelMessage('lim_1'), 'Cancel RouterHouse order lim_1');
+});
+
+test('a floor is required: minOut 0, 1 or missing is refused by the builders (FLOOR_REQUIRED)', () => {
+  const base = { maker: A(1), tokenIn: A(3), tokenOut: A(4), amountIn: 10n };
+  for (const minOut of [0n, 1n, undefined]) assert.throws(() => buildLimitOrder({ ...base, minOut }), (e) => e.code === 'FLOOR_REQUIRED');
+  const dca = { maker: A(1), tokenIn: A(3), tokenOut: A(4), amountPerSlice: 5n, slices: 4, intervalSec: 3600 };
+  for (const minOutPerSlice of [0n, 1n, undefined]) assert.throws(() => buildDcaSlices({ ...dca, minOutPerSlice }), (e) => e.code === 'FLOOR_REQUIRED');
+  assert.equal(buildLimitOrder({ ...base, minOut: 2n }).minOut, 2n);
 });

@@ -61,7 +61,9 @@ export function buildLimitOrder(p: LimitOrderInput): GullyOrder {
   const now = BigInt(p.now ?? Math.floor(Date.now() / 1000));
   const life = BigInt(p.lifetimeSec ?? 7 * 86400);
   if (life <= 0n || life > 30n * 86400n) throw new RouterHouseError('A limit order lives between 1 second and 30 days', 'BAD_REQUEST' as any, 0);
-  if (p.minOut <= 0n) throw new RouterHouseError('minOut must be above 0', 'BAD_REQUEST' as any, 0);
+  // Required floor (RouterHouse rule): 0 or 1 is refused here and by the API (FLOOR_REQUIRED); the order book also refuses
+  // a floor more than 20 % below the fair output at creation (FLOOR_TOO_LOW, the error states the numbers).
+  if (typeof p.minOut !== 'bigint' || p.minOut <= 1n) throw new RouterHouseError('minOut (the least you accept) is required and cannot be 0 or 1: set a real minimum price', 'FLOOR_REQUIRED' as any, 0);
   return {
     maker: p.maker, recipient: p.recipient ?? p.maker, tokenIn: p.tokenIn, tokenOut: p.tokenOut,
     amountIn: p.amountIn, minOut: p.minOut, notBefore: now, deadline: now + life, nonce: p.nonce ?? randomNonce(),
@@ -90,7 +92,7 @@ export function buildDcaSlices(p: DcaInput): GullyOrder[] {
   if (!Number.isInteger(p.slices) || p.slices < 2 || p.slices > 256) throw new RouterHouseError('slices: 2 to 256', 'BAD_REQUEST' as any, 0);
   if (!Number.isInteger(p.intervalSec) || p.intervalSec < 300 || p.intervalSec > 30 * 86400) throw new RouterHouseError('intervalSec: 5 minutes to 30 days', 'BAD_REQUEST' as any, 0);
   if (p.slices * p.intervalSec > 365 * 86400) throw new RouterHouseError('A schedule spans at most 365 days', 'BAD_REQUEST' as any, 0);
-  if (p.minOutPerSlice <= 0n) throw new RouterHouseError('minOutPerSlice must be above 0', 'BAD_REQUEST' as any, 0);
+  if (typeof p.minOutPerSlice !== 'bigint' || p.minOutPerSlice <= 1n) throw new RouterHouseError('minOutPerSlice (the least you accept per slice) is required and cannot be 0 or 1: set a real minimum price', 'FLOOR_REQUIRED' as any, 0);
   const start = BigInt(p.start ?? Math.floor(Date.now() / 1000));
   const iv = BigInt(p.intervalSec);
   return Array.from({ length: p.slices }, (_, i) => ({
