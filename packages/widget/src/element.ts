@@ -291,6 +291,7 @@ export class RouterHouseSwapElement extends Base {
     ((list.querySelector('button.on') ?? list.querySelector('button') ?? x) as HTMLElement).focus();
   }
 
+
   private amountRaw(): bigint | null {
     const v = this.getAttribute('amount')?.trim();
     if (!v) return null;
@@ -339,6 +340,7 @@ export class RouterHouseSwapElement extends Base {
         row('Price protection', bps(q.slippageBps) + (q.slippageMode === 'auto' ? ' (auto)' : '')),
         row('Route', q.venues.find((v) => v.chosen)?.name ?? q.route.venue),
         row('Router fee', q.routerFee.bps === 0 ? 'none (Gully Core pools)' : bps(q.routerFee.bps)),
+        ...(q.platformFee.supported ? [row('App fee', bps(q.platformFee.bps))] : []),
       );
       // Shown before anything is signed: the fair-price verdict and the safety checks, in the API's own words.
       const fp = q.fairPrice;

@@ -151,6 +151,17 @@ test('integrator fee is passed through so the API refusal is visible, never drop
   await assert.rejects(new RouterHouse({ fetch: f.fetch }).quote({ chainId: 8453, inputToken: NATIVE, outputToken: USDC, amount: '1', platformFeeBps: 25 }), (e) => e.code === 'NOT_SUPPORTED_YET' && e.status === 422 && !e.retryable);
 });
 
+test('integrator fee: integratorFeeBps + integrator go out as the API names platformFeeBps + feeRecipient', async () => {
+  const seen = [];
+  const f = fake((u) => { seen.push([u.searchParams.get('platformFeeBps'), u.searchParams.get('feeRecipient')]); return { body: {} }; });
+  const c = new RouterHouse({ fetch: f.fetch });
+  const APP = '0x00000000000000000000000000000000000a0a0a';
+  await c.quote({ chainId: 8453, inputToken: NATIVE, outputToken: USDC, amount: '1', integratorFeeBps: 30, integrator: APP }).catch(() => {});
+  await c.quote({ chainId: 8453, inputToken: NATIVE, outputToken: USDC, amount: '1', platformFeeBps: 20, feeRecipient: APP }).catch(() => {});
+  assert.deepEqual(seen[0], ['30', APP]);
+  assert.deepEqual(seen[1], ['20', APP]);
+});
+
 test('retries: 429 waits for Retry-After then succeeds; caller abort stops; retries: 0 does not retry', async () => {
   let n = 0;
   const f = fake(() => (++n === 1 ? { status: 429, body: { error: { code: 'RATE_LIMITED', message: 'x' } }, headers: { 'retry-after': '0' } } : { body: { chains: [] } }));

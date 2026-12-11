@@ -31,9 +31,17 @@ export interface QuoteParams {
   venues?: string[];
   /** Venue ids to leave out. */
   excludeVenues?: string[];
-  /** Integrator fee. NOT SUPPORTED YET: the API refuses any value above 0 with NOT_SUPPORTED_YET (it needs FillRouter v2). */
+  /**
+   * Your app's fee: 1..100 basis points (at most 1 %) of what the venue consumes, taken from the input and paid to
+   * `integrator` in the same transaction. Open only on chains where `chains()` lists `integratorFees.open`
+   * (RouterHouse FillRouter v2); elsewhere the API answers NOT_SUPPORTED_YET.
+   */
+  integratorFeeBps?: number;
+  /** Who receives your fee. Required with `integratorFeeBps`. */
+  integrator?: Address;
+  /** @deprecated alias of `integratorFeeBps`. */
   platformFeeBps?: number;
-  /** Integrator fee recipient. NOT SUPPORTED YET (see platformFeeBps). */
+  /** @deprecated alias of `integrator`. */
   feeRecipient?: Address;
   /** Private mode: the call is counted with no chain and no dollar figure, and the answer is never cached. */
   private?: boolean;
@@ -137,7 +145,10 @@ export interface Quote {
   /** What the chosen route is ranked on: a venue can list a higher outAmount and still be worse on netOutAmount (its network fee is higher). */
   ranking?: { basis?: 'netOutAmount'; text?: string };
   routerFee: { bps: number | null; amount: string; token: Address; readFrom: Address | null; note: string };
-  platformFee: { supported: false; note: string };
+  /** Your app's fee on this quote: `supported: true` with the numbers when you asked for one on a chain where it is open. */
+  platformFee:
+    | { supported: false; note: string }
+    | { supported: true; bps: number; amount: string; token: Address; recipient: Address; note: string };
   gas: { estimate: string; priceWei: string; costNative: string };
   blockNumber: string | null;
   quotedAt: string | null;
