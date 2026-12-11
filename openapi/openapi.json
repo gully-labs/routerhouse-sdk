@@ -56,6 +56,10 @@
     {
       "name": "portfolio",
       "description": "Balances in US dollars and the swaps a wallet routed through RouterHouse."
+    },
+    {
+      "name": "docs",
+      "description": "The RouterHouse docs for AI agents and tools: keyword search with the page URL to cite. Each docs page is also served as Markdown (<page>.md)."
     }
   ],
   "paths": {
@@ -171,7 +175,7 @@
                 }
               ]
             },
-            "description": "Base 8453, BNB Chain 56, Robinhood Chain 4663, Kinetiq Elysium 99901 (Gully Core pools only), Anubis 6714, or \"solana\" (alias: chain=solana). On Solana the token parameters are base58 mints (inputMint, outputMint), the taker is userPublicKey, and the answer is a SolanaQuote / SolanaOrder."
+            "description": "Base 8453, BNB Chain 56, Robinhood Chain 4663, Kinetiq Elysium 99901, Anubis 6714 (Gully Core pools only), or \"solana\" (alias: chain=solana). On Solana the token parameters are base58 mints (inputMint, outputMint), the taker is userPublicKey, and the answer is a SolanaQuote / SolanaOrder."
           }
         ],
         "responses": {
@@ -277,6 +281,179 @@
         "x-try-it": true
       }
     },
+    "/v1/chains/solana/venues/deep/markets": {
+      "get": {
+        "operationId": "getDeepMarkets",
+        "tags": [
+          "chains"
+        ],
+        "summary": "DEEP pools and open curves on Solana, read live",
+        "description": "Every DeepSwap pool and every open DEEP Curve, read from Solana mainnet (cached up to two minutes). One row per token: an open curve (progress, quote raised, quote at completion), else its DeepSwap pools added up. USD = price in SOL x SOL/USD (solUsdSource names it). Rows with no tokens sold go to noTradesYet. A field that could not be read is null.",
+        "responses": {
+          "200": {
+            "description": "DEEP markets",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Requests per second on your plan (or per IP without a key)"
+              },
+              "X-RateLimit-Remaining": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Tier": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "keyless, or the Gully RPC plan tier of your key"
+              },
+              "X-RouterHouse-Private": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "on"
+                  ]
+                },
+                "description": "Present and \"on\" when the request was made in Private mode"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "chainId": {
+                      "type": "string",
+                      "enum": [
+                        "solana"
+                      ]
+                    },
+                    "markets": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "noTradesYet": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "solUsd": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "solUsdSource": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "readAt": {
+                      "type": "string"
+                    },
+                    "notes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown chain or no route",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit reached (see Retry-After)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The router or the chain could not be read; retry",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-try-it": true
+      }
+    },
+    "/v1/marks/solana/{mint}": {
+      "get": {
+        "operationId": "getSolanaTokenMark",
+        "tags": [
+          "chains"
+        ],
+        "summary": "A DEEP token's logo, byte for byte",
+        "description": "The IPFS image named in the token's on-chain metadata (PNG, JPEG, GIF or WebP; 1 MB at most), fetched by its CID. 404 when there is none.",
+        "parameters": [
+          {
+            "name": "mint",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The image",
+            "content": {
+              "image/png": {},
+              "image/jpeg": {},
+              "image/gif": {},
+              "image/webp": {}
+            }
+          },
+          "404": {
+            "description": "Unknown chain or no route",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit reached (see Retry-After)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/quote": {
       "get": {
         "operationId": "getQuote",
@@ -310,7 +487,7 @@
                 }
               ]
             },
-            "description": "Base 8453, BNB Chain 56, Robinhood Chain 4663, Kinetiq Elysium 99901 (Gully Core pools only), Anubis 6714, or \"solana\" (alias: chain=solana). On Solana the token parameters are base58 mints (inputMint, outputMint), the taker is userPublicKey, and the answer is a SolanaQuote / SolanaOrder."
+            "description": "Base 8453, BNB Chain 56, Robinhood Chain 4663, Kinetiq Elysium 99901, Anubis 6714 (Gully Core pools only), or \"solana\" (alias: chain=solana). On Solana the token parameters are base58 mints (inputMint, outputMint), the taker is userPublicKey, and the answer is a SolanaQuote / SolanaOrder."
           },
           {
             "name": "inputToken",
@@ -415,7 +592,17 @@
               "type": "integer",
               "minimum": 0
             },
-            "description": "Integrator fee. EVM chains: not supported yet, any value above 0 is refused with 422 NOT_SUPPORTED_YET (it needs FillRouter v2). Solana: 0..1000 bps, paid in the same transaction to feeAccount."
+            "description": "Integrator fee (alias integratorFeeBps). EVM chains: 1..100 bps of what the venue consumes, taken from the input and paid to `integrator` in the same transaction, only on chains listed with integratorFees.open in /v1/chains (RouterHouse FillRouter v2); elsewhere any value above 0 is refused with 422 NOT_SUPPORTED_YET. Solana: 0..1000 bps, paid in the same transaction to feeAccount."
+          },
+          {
+            "name": "integrator",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^0x[0-9a-fA-F]{40}$"
+            },
+            "description": "EVM: who receives the integrator fee (aliases feeRecipient). Required with platformFeeBps / integratorFeeBps."
           },
           {
             "name": "feeAccount",
@@ -435,7 +622,7 @@
               "type": "string",
               "pattern": "^0x[0-9a-fA-F]{40}$"
             },
-            "description": "Integrator fee recipient. NOT SUPPORTED YET (see platformFeeBps)."
+            "description": "EVM: alias of integrator."
           },
           {
             "name": "private",
@@ -615,7 +802,7 @@
                 }
               ]
             },
-            "description": "Base 8453, BNB Chain 56, Robinhood Chain 4663, Kinetiq Elysium 99901 (Gully Core pools only), Anubis 6714, or \"solana\" (alias: chain=solana). On Solana the token parameters are base58 mints (inputMint, outputMint), the taker is userPublicKey, and the answer is a SolanaQuote / SolanaOrder."
+            "description": "Base 8453, BNB Chain 56, Robinhood Chain 4663, Kinetiq Elysium 99901, Anubis 6714 (Gully Core pools only), or \"solana\" (alias: chain=solana). On Solana the token parameters are base58 mints (inputMint, outputMint), the taker is userPublicKey, and the answer is a SolanaQuote / SolanaOrder."
           },
           {
             "name": "inputToken",
@@ -720,7 +907,17 @@
               "type": "integer",
               "minimum": 0
             },
-            "description": "Integrator fee. EVM chains: not supported yet, any value above 0 is refused with 422 NOT_SUPPORTED_YET (it needs FillRouter v2). Solana: 0..1000 bps, paid in the same transaction to feeAccount."
+            "description": "Integrator fee (alias integratorFeeBps). EVM chains: 1..100 bps of what the venue consumes, taken from the input and paid to `integrator` in the same transaction, only on chains listed with integratorFees.open in /v1/chains (RouterHouse FillRouter v2); elsewhere any value above 0 is refused with 422 NOT_SUPPORTED_YET. Solana: 0..1000 bps, paid in the same transaction to feeAccount."
+          },
+          {
+            "name": "integrator",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^0x[0-9a-fA-F]{40}$"
+            },
+            "description": "EVM: who receives the integrator fee (aliases feeRecipient). Required with platformFeeBps / integratorFeeBps."
           },
           {
             "name": "feeAccount",
@@ -740,7 +937,7 @@
               "type": "string",
               "pattern": "^0x[0-9a-fA-F]{40}$"
             },
-            "description": "Integrator fee recipient. NOT SUPPORTED YET (see platformFeeBps)."
+            "description": "EVM: alias of integrator."
           },
           {
             "name": "private",
@@ -783,6 +980,21 @@
               "pattern": "^0x[0-9a-fA-F]{40}$"
             },
             "description": "Who receives the output (default: the taker)."
+          },
+          {
+            "name": "closeInputAccount",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false",
+                "auto"
+              ],
+              "default": "false"
+            },
+            "description": "Solana only. Sell all and reclaim the deposit: when the order sells the WHOLE balance of the taker's input token account, that account is closed in the same transaction and its rent deposit returns to the taker as SOL. Free: no fee on the deposit. auto = add the close only when it is safe and fits, never change the route; true = prefer the close (a simpler route may be picked so it fits). The order is never refused because of it: when the close is left out, closeAccount.reason says why (for example not_full_balance). Token and Token-2022. Alias: closeEmptyAccounts."
           },
           {
             "name": "batch",
@@ -1058,7 +1270,7 @@
           "stocks"
         ],
         "summary": "Quote a tokenised stock against its reference price",
-        "description": "The Gully stock router's route and venue comparison, judged against the official price feed while the US market is open and, while it is closed, against Cairn's perp-implied price for the ticker (labelled perp-implied) where Cairn has it, else the last close. tradable is always false.",
+        "description": "The Gully stock router's route and venue comparison, judged against the official price feed while the US market is open and, while it is closed, against Cairn's perp-implied price for the ticker (labelled perp-implied) where Cairn has it, else the last close. tradable says whether this quote can be ordered through /v1/order.",
         "parameters": [
           {
             "name": "chainId",
@@ -1072,7 +1284,7 @@
                 8453
               ]
             },
-            "description": "Base 8453, BNB Chain 56, Robinhood Chain 4663, Kinetiq Elysium 99901 (Gully Core pools only), Anubis 6714, or \"solana\" (alias: chain=solana). On Solana the token parameters are base58 mints (inputMint, outputMint), the taker is userPublicKey, and the answer is a SolanaQuote / SolanaOrder."
+            "description": "Base 8453, BNB Chain 56, Robinhood Chain 4663, Kinetiq Elysium 99901, Anubis 6714 (Gully Core pools only), or \"solana\" (alias: chain=solana). On Solana the token parameters are base58 mints (inputMint, outputMint), the taker is userPublicKey, and the answer is a SolanaQuote / SolanaOrder."
           },
           {
             "name": "token",
@@ -1440,7 +1652,7 @@
                 6714
               ]
             },
-            "description": "Base 8453, BNB Chain 56, Robinhood Chain 4663, Kinetiq Elysium 99901 (Gully Core pools only), Anubis 6714"
+            "description": "Base 8453, BNB Chain 56, Robinhood Chain 4663, Kinetiq Elysium 99901, Anubis 6714 (Gully Core pools only)"
           },
           {
             "name": "orderId",
@@ -1589,7 +1801,7 @@
                 }
               ]
             },
-            "description": "Base 8453, BNB Chain 56, Robinhood Chain 4663, Kinetiq Elysium 99901 (Gully Core pools only), Anubis 6714, or \"solana\" (alias: chain=solana). On Solana the token parameters are base58 mints (inputMint, outputMint), the taker is userPublicKey, and the answer is a SolanaQuote / SolanaOrder."
+            "description": "Base 8453, BNB Chain 56, Robinhood Chain 4663, Kinetiq Elysium 99901, Anubis 6714 (Gully Core pools only), or \"solana\" (alias: chain=solana). On Solana the token parameters are base58 mints (inputMint, outputMint), the taker is userPublicKey, and the answer is a SolanaQuote / SolanaOrder."
           },
           {
             "name": "tokens",
@@ -2738,6 +2950,125 @@
           },
           "429": {
             "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-try-it": true
+      }
+    },
+    "/v1/docs/search": {
+      "get": {
+        "operationId": "searchDocs",
+        "tags": [
+          "docs"
+        ],
+        "summary": "Search the RouterHouse docs (for AI agents and tools)",
+        "description": "Keyword search (BM25) over the Markdown of every docs.routerhouse.xyz page. No model: each result is a passage with the page URL to cite and its Markdown copy. The whole docs in one file: https://docs.routerhouse.xyz/llms-full.txt",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 200
+            },
+            "description": "What to look for, e.g. webhook signature"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10,
+              "default": 5
+            },
+            "description": "How many passages"
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Passages, best match first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "query": {
+                      "type": "string"
+                    },
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "title": {
+                            "type": "string"
+                          },
+                          "section": {
+                            "type": "string"
+                          },
+                          "url": {
+                            "type": "string"
+                          },
+                          "markdown": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "snippet": {
+                            "type": "string"
+                          },
+                          "score": {
+                            "type": "number"
+                          }
+                        }
+                      }
+                    },
+                    "index": {
+                      "type": "object"
+                    },
+                    "method": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "BAD_REQUEST (q missing or shorter than 2 characters)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The docs index could not be read just now",
             "content": {
               "application/json": {
                 "schema": {
@@ -5431,10 +5762,17 @@
           },
           "tradable": {
             "type": "boolean",
-            "const": false
+            "description": "true when stock orders are open on this chain (each order is still judged against the stock's reference and simulated from the taker)"
           },
           "tradableReason": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "risk": {
+            "type": "string",
+            "description": "Plain-words risk line for tokenised stocks; show it next to any stock trade."
           },
           "stocks": {
             "type": "array",
@@ -5696,10 +6034,17 @@
           },
           "tradable": {
             "type": "boolean",
-            "const": false
+            "description": "true when this quote can be ordered through /v1/order (stock trading open on the chain and the route passes the stock's reference check)"
           },
           "tradableReason": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "risk": {
+            "type": "string",
+            "description": "Plain-words risk line for tokenised stocks; show it next to any stock trade."
           },
           "notes": {
             "type": "array",
@@ -5775,6 +6120,18 @@
               "address": {
                 "type": "string",
                 "pattern": "^0x[0-9a-fA-F]{40}$"
+              }
+            }
+          },
+          "integratorFees": {
+            "type": "object",
+            "properties": {
+              "open": {
+                "type": "boolean"
+              },
+              "maxBps": {
+                "type": "integer",
+                "const": 100
               }
             }
           }
@@ -5960,6 +6317,64 @@
                   "integer",
                   "null"
                 ]
+              },
+              "closeAccount": {
+                "type": "object",
+                "description": "Only when closeInputAccount was asked for. applied: the transaction ends with a CloseAccount of the taker's input token account (destination and authority = the taker). rentReclaimLamports: the deposit that returns to the taker (0 when not applied). feeLamports is always 0.",
+                "properties": {
+                  "requested": {
+                    "oneOf": [
+                      {
+                        "type": "boolean",
+                        "const": true
+                      },
+                      {
+                        "type": "string",
+                        "const": "auto"
+                      }
+                    ]
+                  },
+                  "applied": {
+                    "type": "boolean"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "enum": [
+                      "not_full_balance",
+                      "wrapped_sol_account",
+                      "account_not_found",
+                      "not_a_token_account",
+                      "not_associated_token_account",
+                      "not_account_owner",
+                      "account_frozen",
+                      "close_authority_not_owner",
+                      "withheld_transfer_fees",
+                      "confidential_balance",
+                      "route_leaves_dust",
+                      "transaction_too_large",
+                      "compute_budget_exceeded",
+                      "simulation_failed",
+                      "balance_not_zero_after_swap",
+                      "route_not_supported"
+                    ],
+                    "description": "Why the account is not closed (only when applied is false)"
+                  },
+                  "account": {
+                    "type": "string",
+                    "pattern": "^[1-9A-HJ-NP-Za-km-z]{32,44}$"
+                  },
+                  "tokenProgram": {
+                    "type": "string",
+                    "pattern": "^[1-9A-HJ-NP-Za-km-z]{32,44}$"
+                  },
+                  "rentReclaimLamports": {
+                    "type": "integer"
+                  },
+                  "feeLamports": {
+                    "type": "integer",
+                    "const": 0
+                  }
+                }
               }
             }
           }

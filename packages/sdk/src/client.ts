@@ -1,8 +1,8 @@
-import { RouterHouseError, routerHouseError, notOpenYet, rethrowNotOpenYet } from './errors.js';
+import { RouterHouseError, routerHouseError, rethrowNotOpenYet } from './errors.js';
 import { FALLBACK_CHAINS } from './chains.generated.js';
 import { xchainQuery, xchainBody } from './xchain.js';
 import type { XchainPairs, XchainQuote, XchainQuoteParams, XchainOrder, XchainOrderParams, XchainStatus, XchainChainId } from './xchain.js';
-import type { SolanaOrder, SolanaOrderParams, SolanaQuote, SolanaQuoteParams, Chain, Order, OrderParams, Quote, QuoteParams, StockList, StockQuote, StockQuoteParams, TokenFacts, TokenChecks, Price, Portfolio, PriceAlert, PriceAlertInput, RateLimitInfo, TxStatus, VenueList, Hex, Transaction, Address, ApprovalStep, OrderState, OrderIssue, TokenSearchResult, SolanaOrder as SolanaOrderT, WebhookEndpoint, WebhookEndpointWithSecret, WebhookDelivery, WebhookEventType } from './types.js';
+import type { SolanaOrder, SolanaOrderParams, SolanaQuote, SolanaQuoteParams, Chain, Order, OrderParams, Quote, QuoteParams, StockList, StockQuote, StockQuoteParams, TokenFacts, TokenChecks, Price, Portfolio, PriceAlert, PriceAlertInput, RateLimitInfo, TxStatus, VenueList, Hex, Transaction, Address, ApprovalStep, OrderState, OrderIssue, TokenSearchResult, DeepMarkets, DocsSearch, SolanaOrder as SolanaOrderT, WebhookEndpoint, WebhookEndpointWithSecret, WebhookDelivery, WebhookEventType } from './types.js';
 
 export const DEFAULT_BASE_URL = 'https://api.routerhouse.xyz';
 
@@ -36,9 +36,10 @@ function query(p: QuoteParams & Partial<OrderParams>): string {
   // NOT OPEN YET on EVM: passed through on purpose, the API answers NOT_SUPPORTED_YET (422) and the client turns it
   // into NOT_OPEN_YET, so an integrator sees the refusal, never a silently dropped fee.
   const feeBps = p.integratorFeeBps ?? p.platformFeeBps;
-  const feeTo = p.integrator ?? p.feeRecipient;
   if (feeBps !== undefined) q.set('platformFeeBps', String(feeBps)); // the API's parameter name (spec)
-  if (feeTo) q.set('feeRecipient', feeTo);
+  // ?integrator is the API's name for the fee recipient; ?feeRecipient is its alias (both in the spec)
+  if (p.integrator) q.set('integrator', p.integrator);
+  else if (p.feeRecipient) q.set('feeRecipient', p.feeRecipient);
   if (p.taker) q.set('taker', p.taker);
   if (p.recipient) q.set('recipient', p.recipient);
   if (p.private) q.set('private', '1');
@@ -154,10 +155,8 @@ export class RouterHouse {
   order(params: OrderParams, signal?: AbortSignal): Promise<Order>;
   async order(params: OrderParams | SolanaOrderParams, signal?: AbortSignal): Promise<Order | SolanaOrder> {
     if (isSolana(params)) {
-      const o = await this.get<SolanaOrder>(`/v1/order?${solanaQuery(params as SolanaOrderParams)}`, signal);
-      // closeInputAccount is not open yet: an order built without the close must not pass as "deposit reclaimed".
-      if ((params as SolanaOrderParams).closeInputAccount && (params as SolanaOrderParams).taker && !o?.closeAccount) throw notOpenYet('closeInputAccount');
-      return o;
+      // closeInputAccount: the answer's closeAccount says whether the account is closed, or why not (never refused for it)
+      return this.get<SolanaOrder>(`/v1/order?${solanaQuery(params as SolanaOrderParams)}`, signal);
     }
     const p = this.get<Order>(`/v1/order?${query(params as OrderParams)}`, signal);
     return hasEvmFee(params as OrderParams) ? p.catch((e) => rethrowNotOpenYet('evmIntegratorFee', e)) : p;
@@ -203,6 +202,27 @@ export class RouterHouse {
     return !!spec.components?.schemas?.Order && 'issues' in ((spec.components.schemas.Order as { allOf?: Array<{ properties?: object }>; properties?: object }).properties ?? (spec.components.schemas.Order as { allOf?: Array<{ properties?: object }> }).allOf?.at(-1)?.properties ?? {});
   }
   private specCache: { at: number; spec: { paths?: Record<string, unknown>; components?: { schemas?: Record<string, { properties?: Record<string, unknown> }> } } } | null = null;
+
+  /**
+   * Every DeepSwap pool and every open DEEP Curve on Solana, read live (cached up to two minutes by the API). One row
+   * per token; rows with no tokens sold are in `noTradesYet`. A field the API could not read is null.
+   */
+  deepMarkets(signal?: AbortSignal): Promise<DeepMarkets> {
+    return this.get('/v1/chains/solana/venues/deep/markets', signal);
+  }
+
+  /** The URL of a DEEP token's logo (the image named in its on-chain metadata, byte for byte; 404 when there is none). */
+  solanaTokenMark(mint: string): string {
+    return `${this.baseUrl}/v1/marks/solana/${encodeURIComponent(mint)}`;
+  }
+
+  /** Keyword search over the RouterHouse docs (no model): passages with the page URL to cite, best match first. */
+  searchDocs(text: string, opts: { limit?: number; signal?: AbortSignal } = {}): Promise<DocsSearch> {
+    const q = new URLSearchParams();
+    q.set('q', text);
+    if (opts.limit !== undefined) q.set('limit', String(opts.limit));
+    return this.get(`/v1/docs/search?${q.toString()}`, opts.signal);
+  }
 
   /** Coin facts for a token: name, symbol, logo, USD price, market cap, pool depth (thin under $500), a 24 h series. */
   tokenFacts(chainId: number | 'solana', address: string, signal?: AbortSignal): Promise<TokenFacts> {

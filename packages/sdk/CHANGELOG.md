@@ -32,14 +32,19 @@
   `supports('tokenSearch' | 'orderIssues')` reads the live spec, so an app can show the feature the day it opens.
 - Size budgets (`.size-limit.cjs`), tree-shaking and ESM / CommonJS checks of every export path in CI; API reference
   generated with TypeDoc (`npm run docs:api`).
-- A client method for every path of the live API (34 operations): `tokenFacts`, `prices`, `portfolio`,
+- `deepMarkets()` (DEEP pools and open curves on Solana), `solanaTokenMark(mint)` (a DEEP token's logo URL) and
+  `searchDocs(q)` (keyword search over the docs). `Chain.integratorFees` (`open`, `maxBps`). The EVM fee recipient is
+  sent as the API's `?integrator` (`feeRecipient` still works).
+- **Solana `closeInputAccount`** (sell all and reclaim the deposit) is open: sent as asked, the answer's `closeAccount`
+  says whether the account was closed, or why not.
+- A client method for every path of the live API (37 operations): `tokenFacts`, `prices`, `portfolio`,
   `tokenChecks`, `walletSwaps`, `leaderboard`, `alerts.*`, `follows.*` join quotes, orders, stocks, status,
   public figures, order tracking and webhooks. `tools/spec.test.mjs` fails when the live spec has a path, parameter,
   field or error code the SDK lacks.
 - Stocks: `tradable` and `risk` as the live API answers them (stock orders open where the API says so).
 - **Not open yet** (built, typed, each call ends in `RouterHouseError` code `NOT_OPEN_YET`): signed limit orders and DCA
-  (`SignedOrders`), cross-chain orders (`rh.xchain`), the EVM integrator fee (`integratorFeeBps`), Solana
-  `closeInputAccount`. See the README section "Not open yet".
+  (`SignedOrders`), cross-chain orders (`rh.xchain`), the EVM integrator fee (`integratorFeeBps`). See the README
+  section "Not open yet".
 
 ## 0.1.0 (never published)
 

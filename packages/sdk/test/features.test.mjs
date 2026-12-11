@@ -196,7 +196,12 @@ test('LIVE: token search answers (or is reported not open yet)', { skip: !LIVE }
 test('LIVE: an order for an empty wallet carries issues once the API checks balances', { skip: !LIVE }, async (t) => {
   const rh = new RouterHouse({ retries: 2 });
   const empty = '0x000000000000000000000000000000000000dEaD'.replace('dEaD', '1234');
-  const o = await rh.order({ chainId: 8453, inputToken: USDC, outputToken: NATIVE, amount: '5000000', taker: empty });
+  // today the live API refuses such an order with 409 INSUFFICIENT_BALANCE (a typed InsufficientBalanceError)
+  const o = await rh.order({ chainId: 8453, inputToken: USDC, outputToken: NATIVE, amount: '5000000', taker: empty }).catch((e) => {
+    if (e instanceof InsufficientBalanceError && e.code === 'INSUFFICIENT_BALANCE') return null;
+    throw e;
+  });
+  if (o === null) { t.diagnostic('the API refuses the order with INSUFFICIENT_BALANCE (typed)'); return; }
   if (!(await rh.supports('orderIssues')) && !o.issues) { t.diagnostic('the API does not send issues yet'); return; }
   assert.equal(orderIssues(o)[0]?.kind, 'balance');
   assert.equal(o.transaction, null);

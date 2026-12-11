@@ -34,7 +34,7 @@ No npm needed: the widget and the SDK are also hosted, version-pinned, with hash
 
 ```html
 <script src="https://routerhouse.xyz/sdk/0.2.0/routerhouse-widget.js"
-        integrity="sha384-dQvJEPxFRRC5jJRKUQe+/XllvC0BfrJzVVVyZYf1cQzUyn9xN7S23aCWWV9VDM68"
+        integrity="sha384-vf3/xUCYyA48TDKhepAajadzX8Rb/YaLg+k1rhX1167tIhkoJbxFRi2gYSWPBouW"
         crossorigin="anonymous" defer></script>
 <routerhouse-swap chain="8453" sell="ETH" buy="USDC"></routerhouse-swap>
 ```
@@ -57,8 +57,10 @@ Plain facts:
 - The router fee is 0.15 % on routes at outside venues, 0 on Gully Core pools. Integrator fees work on Solana today; on
   EVM chains they are **not open yet** (they need RouterHouse FillRouter v2): the SDK throws `NOT_OPEN_YET` rather than
   dropping the fee.
+- Solana "sell all and reclaim the deposit" works: `closeInputAccount` on a Solana order closes the input token account
+  when the order sells all of it, and the answer's `closeAccount` says whether it did, or why not.
 - Built but **not open yet** (each call ends in `NOT_OPEN_YET`): signed limit orders and DCA, cross-chain orders, the EVM
-  integrator fee, Solana `closeInputAccount`, stealth addresses (experimental). See [packages/sdk](packages/sdk#not-open-yet).
+  integrator fee, stealth addresses (experimental). See [packages/sdk](packages/sdk#not-open-yet).
 - Kinetiq Elysium routes through Gully Core pools and five outside venues (Uniswap v3, Ramses CL, BOXA V3, ElysPump V3,
   Uniswap v2); Anubis through Gully Core pools only. Solana quotes and orders use mints (`chainId=solana`) and route
   through DEEP and the Solana venues listed by `GET /v1/chains/solana/venues`; Orca is not offered there.

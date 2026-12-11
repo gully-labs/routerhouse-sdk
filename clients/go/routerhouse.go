@@ -241,7 +241,8 @@ type WrapperFacts struct {
 type StockList struct {
 	ChainID        int64                        `json:"chainId,omitempty"`
 	Tradable       bool                         `json:"tradable,omitempty"`
-	TradableReason string                       `json:"tradableReason,omitempty"`
+	TradableReason *string                      `json:"tradableReason,omitempty"`
+	Risk           string                       `json:"risk,omitempty"`
 	Stocks         []map[string]json.RawMessage `json:"stocks,omitempty"`
 	Notes          []string                     `json:"notes,omitempty"`
 }
@@ -269,7 +270,8 @@ type StockQuote struct {
 	PriceImpactBps *int64                       `json:"priceImpactBps,omitempty"`
 	BlockNumber    *string                      `json:"blockNumber,omitempty"`
 	Tradable       bool                         `json:"tradable,omitempty"`
-	TradableReason string                       `json:"tradableReason,omitempty"`
+	TradableReason *string                      `json:"tradableReason,omitempty"`
+	Risk           string                       `json:"risk,omitempty"`
 	Notes          []string                     `json:"notes,omitempty"`
 	ReadAt         int64                        `json:"readAt,omitempty"`
 }
@@ -287,6 +289,7 @@ type Chain struct {
 	RouterFeeBps        *int64                     `json:"routerFeeBps,omitempty"`
 	GullyCorePoolFeeBps int64                      `json:"gullyCorePoolFeeBps,omitempty"`
 	FillRouter          map[string]json.RawMessage `json:"fillRouter,omitempty"`
+	IntegratorFees      map[string]json.RawMessage `json:"integratorFees,omitempty"`
 }
 
 // ChainList is the ChainList schema of the RouterHouse Order API.
@@ -315,8 +318,9 @@ type SolanaQuote struct {
 // SolanaOrder is the SolanaOrder schema of the RouterHouse Order API.
 type SolanaOrder struct {
 	SolanaQuote
-	Transaction          *Transaction `json:"transaction,omitempty"`
-	LastValidBlockHeight *int64       `json:"lastValidBlockHeight,omitempty"`
+	Transaction          *Transaction               `json:"transaction,omitempty"`
+	LastValidBlockHeight *int64                     `json:"lastValidBlockHeight,omitempty"`
+	CloseAccount         map[string]json.RawMessage `json:"closeAccount,omitempty"`
 }
 
 // Price is the Price schema of the RouterHouse Order API.
@@ -601,9 +605,27 @@ func (c *Client) GetVenues(ctx context.Context, chainId string) (*VenueList, err
 	return &out, nil
 }
 
+// GetDeepMarkets: DEEP pools and open curves on Solana, read live. Every DeepSwap pool and every open DEEP Curve, read from Solana mainnet (cached up to two minutes). One row per token: an open curve (progress, quote raised, quote at completion), else its DeepSwap pools added up. USD = price in SOL x SOL/USD (solUsdSource names it). Rows with no tokens sold go to noTradesYet. A field that could not be read is null.
+func (c *Client) GetDeepMarkets(ctx context.Context) (*json.RawMessage, error) {
+	var out json.RawMessage
+	if err := c.do(ctx, http.MethodGet, "/v1/chains/solana/venues/deep/markets", nil, nil, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// GetSolanaTokenMark: A DEEP token's logo, byte for byte. The IPFS image named in the token's on-chain metadata (PNG, JPEG, GIF or WebP; 1 MB at most), fetched by its CID. 404 when there is none.
+func (c *Client) GetSolanaTokenMark(ctx context.Context, mint string) (*json.RawMessage, error) {
+	var out json.RawMessage
+	if err := c.do(ctx, http.MethodGet, "/v1/marks/solana/"+url.PathEscape(mint), nil, nil, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
 // QuoteParams are the query parameters of GET /v1/quote.
 type QuoteParams struct {
-	// Base 8453, BNB Chain 56, Robinhood Chain 4663, Kinetiq Elysium 99901 (Gully Core pools only), Anubis 6714, or "solana" (alias: chain=solana). On Solana the token parameters are base58 mints (inputMint, outputMint), the taker is userPublicKey, and the answer is a SolanaQuote / SolanaOrder.
+	// Base 8453, BNB Chain 56, Robinhood Chain 4663, Kinetiq Elysium 99901, Anubis 6714 (Gully Core pools only), or "solana" (alias: chain=solana). On Solana the token parameters are base58 mints (inputMint, outputMint), the taker is userPublicKey, and the answer is a SolanaQuote / SolanaOrder.
 	ChainID string
 	// Token you sell. On Solana: a base58 mint (So11111111111111111111111111111111111111112 = SOL). 0x0000000000000000000000000000000000000000 (or 0xEeee...EEeE) = the native coin. Aliases: inputMint, tokenIn, sellToken.
 	InputToken string
@@ -619,11 +641,13 @@ type QuoteParams struct {
 	Dexes string
 	// Comma-separated venue ids to leave out.
 	ExcludeVenues []string
-	// Integrator fee. EVM chains: not supported yet, any value above 0 is refused with 422 NOT_SUPPORTED_YET (it needs FillRouter v2). Solana: 0..1000 bps, paid in the same transaction to feeAccount.
+	// Integrator fee (alias integratorFeeBps). EVM chains: 1..100 bps of what the venue consumes, taken from the input and paid to `integrator` in the same transaction, only on chains listed with integratorFees.open in /v1/chains (RouterHouse FillRouter v2); elsewhere any value above 0 is refused with 422 NOT_SUPPORTED_YET. Solana: 0..1000 bps, paid in the same transaction to feeAccount.
 	PlatformFeeBps string
+	// EVM: who receives the integrator fee (aliases feeRecipient). Required with platformFeeBps / integratorFeeBps.
+	Integrator string
 	// Solana only: where the integrator fee goes (a token account of the fee mint, or a wallet when the fee mint is SOL).
 	FeeAccount string
-	// Integrator fee recipient. NOT SUPPORTED YET (see platformFeeBps).
+	// EVM: alias of integrator.
 	FeeRecipient string
 	// Private mode (same as the X-RouterHouse-Private: 1 header): the call is counted with no chain and no dollar figure and the answer is never cached. No request in any mode stores an IP address or user agent.
 	Private string
@@ -658,6 +682,9 @@ func (p QuoteParams) values() url.Values {
 	if p.PlatformFeeBps != "" {
 		q.Set("platformFeeBps", p.PlatformFeeBps)
 	}
+	if p.Integrator != "" {
+		q.Set("integrator", p.Integrator)
+	}
 	if p.FeeAccount != "" {
 		q.Set("feeAccount", p.FeeAccount)
 	}
@@ -681,7 +708,7 @@ func (c *Client) GetQuote(ctx context.Context, p QuoteParams) (*json.RawMessage,
 
 // OrderParams are the query parameters of GET /v1/order.
 type OrderParams struct {
-	// Base 8453, BNB Chain 56, Robinhood Chain 4663, Kinetiq Elysium 99901 (Gully Core pools only), Anubis 6714, or "solana" (alias: chain=solana). On Solana the token parameters are base58 mints (inputMint, outputMint), the taker is userPublicKey, and the answer is a SolanaQuote / SolanaOrder.
+	// Base 8453, BNB Chain 56, Robinhood Chain 4663, Kinetiq Elysium 99901, Anubis 6714 (Gully Core pools only), or "solana" (alias: chain=solana). On Solana the token parameters are base58 mints (inputMint, outputMint), the taker is userPublicKey, and the answer is a SolanaQuote / SolanaOrder.
 	ChainID string
 	// Token you sell. On Solana: a base58 mint (So11111111111111111111111111111111111111112 = SOL). 0x0000000000000000000000000000000000000000 (or 0xEeee...EEeE) = the native coin. Aliases: inputMint, tokenIn, sellToken.
 	InputToken string
@@ -697,11 +724,13 @@ type OrderParams struct {
 	Dexes string
 	// Comma-separated venue ids to leave out.
 	ExcludeVenues []string
-	// Integrator fee. EVM chains: not supported yet, any value above 0 is refused with 422 NOT_SUPPORTED_YET (it needs FillRouter v2). Solana: 0..1000 bps, paid in the same transaction to feeAccount.
+	// Integrator fee (alias integratorFeeBps). EVM chains: 1..100 bps of what the venue consumes, taken from the input and paid to `integrator` in the same transaction, only on chains listed with integratorFees.open in /v1/chains (RouterHouse FillRouter v2); elsewhere any value above 0 is refused with 422 NOT_SUPPORTED_YET. Solana: 0..1000 bps, paid in the same transaction to feeAccount.
 	PlatformFeeBps string
+	// EVM: who receives the integrator fee (aliases feeRecipient). Required with platformFeeBps / integratorFeeBps.
+	Integrator string
 	// Solana only: where the integrator fee goes (a token account of the fee mint, or a wallet when the fee mint is SOL).
 	FeeAccount string
-	// Integrator fee recipient. NOT SUPPORTED YET (see platformFeeBps).
+	// EVM: alias of integrator.
 	FeeRecipient string
 	// Private mode (same as the X-RouterHouse-Private: 1 header): the call is counted with no chain and no dollar figure and the answer is never cached. No request in any mode stores an IP address or user agent.
 	Private string
@@ -709,6 +738,8 @@ type OrderParams struct {
 	Taker string
 	// Who receives the output (default: the taker).
 	Recipient string
+	// Solana only. Sell all and reclaim the deposit: when the order sells the WHOLE balance of the taker's input token account, that account is closed in the same transaction and its rent deposit returns to the taker as SOL. Free: no fee on the deposit. auto = add the close only when it is safe and fits, never change the route; true = prefer the close (a simpler route may be picked so it fits). The order is never refused because of it: when the close is left out, closeAccount.reason says why (for example not_full_balance). Token and Token-2022. Alias: closeEmptyAccounts.
+	CloseInputAccount string
 	// true when the taker is a smart account that confirms several calls at once (EIP-5792 wallet_sendCalls). A swap that needs an approval then comes back with approvals[] AND transaction, simulated together, plus batch.calls to send as one atomic batch. Default false.
 	Batch string
 }
@@ -742,6 +773,9 @@ func (p OrderParams) values() url.Values {
 	if p.PlatformFeeBps != "" {
 		q.Set("platformFeeBps", p.PlatformFeeBps)
 	}
+	if p.Integrator != "" {
+		q.Set("integrator", p.Integrator)
+	}
 	if p.FeeAccount != "" {
 		q.Set("feeAccount", p.FeeAccount)
 	}
@@ -756,6 +790,9 @@ func (p OrderParams) values() url.Values {
 	}
 	if p.Recipient != "" {
 		q.Set("recipient", p.Recipient)
+	}
+	if p.CloseInputAccount != "" {
+		q.Set("closeInputAccount", p.CloseInputAccount)
 	}
 	if p.Batch != "" {
 		q.Set("batch", p.Batch)
@@ -797,7 +834,7 @@ func (c *Client) GetStocks(ctx context.Context, p StocksParams) (*StockList, err
 
 // StockQuoteParams are the query parameters of GET /v1/stocks/quote.
 type StockQuoteParams struct {
-	// Base 8453, BNB Chain 56, Robinhood Chain 4663, Kinetiq Elysium 99901 (Gully Core pools only), Anubis 6714, or "solana" (alias: chain=solana). On Solana the token parameters are base58 mints (inputMint, outputMint), the taker is userPublicKey, and the answer is a SolanaQuote / SolanaOrder.
+	// Base 8453, BNB Chain 56, Robinhood Chain 4663, Kinetiq Elysium 99901, Anubis 6714 (Gully Core pools only), or "solana" (alias: chain=solana). On Solana the token parameters are base58 mints (inputMint, outputMint), the taker is userPublicKey, and the answer is a SolanaQuote / SolanaOrder.
 	ChainID string
 	// The stock token (see /v1/stocks).
 	Token string
@@ -824,7 +861,7 @@ func (p StockQuoteParams) values() url.Values {
 	return q
 }
 
-// GetStockQuote: Quote a tokenised stock against its reference price. The Gully stock router's route and venue comparison, judged against the official price feed while the US market is open and, while it is closed, against Cairn's perp-implied price for the ticker (labelled perp-implied) where Cairn has it, else the last close. tradable is always false.
+// GetStockQuote: Quote a tokenised stock against its reference price. The Gully stock router's route and venue comparison, judged against the official price feed while the US market is open and, while it is closed, against Cairn's perp-implied price for the ticker (labelled perp-implied) where Cairn has it, else the last close. tradable says whether this quote can be ordered through /v1/order.
 func (c *Client) GetStockQuote(ctx context.Context, p StockQuoteParams) (*StockQuote, error) {
 	var out StockQuote
 	if err := c.do(ctx, http.MethodGet, "/v1/stocks/quote", p.values(), nil, &out); err != nil {
@@ -867,7 +904,7 @@ func (c *Client) GetPublicFigure(ctx context.Context, figure string, p PublicFig
 
 // StatusParams are the query parameters of GET /v1/status/{tx}.
 type StatusParams struct {
-	// Base 8453, BNB Chain 56, Robinhood Chain 4663, Kinetiq Elysium 99901 (Gully Core pools only), Anubis 6714
+	// Base 8453, BNB Chain 56, Robinhood Chain 4663, Kinetiq Elysium 99901, Anubis 6714 (Gully Core pools only)
 	ChainID string
 	// With your key: the order this transaction belongs to. When the transaction is the order's own swap, the order closes now (filled or failed) and its webhooks fire; the answer then carries order.
 	OrderID string
@@ -895,7 +932,7 @@ func (c *Client) GetStatus(ctx context.Context, tx string, p StatusParams) (*Sta
 
 // PricesParams are the query parameters of GET /v1/prices.
 type PricesParams struct {
-	// Base 8453, BNB Chain 56, Robinhood Chain 4663, Kinetiq Elysium 99901 (Gully Core pools only), Anubis 6714, or "solana" (alias: chain=solana). On Solana the token parameters are base58 mints (inputMint, outputMint), the taker is userPublicKey, and the answer is a SolanaQuote / SolanaOrder.
+	// Base 8453, BNB Chain 56, Robinhood Chain 4663, Kinetiq Elysium 99901, Anubis 6714 (Gully Core pools only), or "solana" (alias: chain=solana). On Solana the token parameters are base58 mints (inputMint, outputMint), the taker is userPublicKey, and the answer is a SolanaQuote / SolanaOrder.
 	ChainID string
 	// 1 to 20 comma-separated token addresses (0x000…000 = the native coin; Solana: mints)
 	Tokens string
@@ -1053,6 +1090,34 @@ func (p WalletSwapsParams) values() url.Values {
 func (c *Client) GetWalletSwaps(ctx context.Context, address string, p WalletSwapsParams) (*json.RawMessage, error) {
 	var out json.RawMessage
 	if err := c.do(ctx, http.MethodGet, "/v1/wallets/"+url.PathEscape(address)+"/swaps", p.values(), nil, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// SearchDocsParams are the query parameters of GET /v1/docs/search.
+type SearchDocsParams struct {
+	// What to look for, e.g. webhook signature
+	Q string
+	// How many passages
+	Limit string
+}
+
+func (p SearchDocsParams) values() url.Values {
+	q := url.Values{}
+	if p.Q != "" {
+		q.Set("q", p.Q)
+	}
+	if p.Limit != "" {
+		q.Set("limit", p.Limit)
+	}
+	return q
+}
+
+// SearchDocs: Search the RouterHouse docs (for AI agents and tools). Keyword search (BM25) over the Markdown of every docs.routerhouse.xyz page. No model: each result is a passage with the page URL to cite and its Markdown copy. The whole docs in one file: https://docs.routerhouse.xyz/llms-full.txt
+func (c *Client) SearchDocs(ctx context.Context, p SearchDocsParams) (*json.RawMessage, error) {
+	var out json.RawMessage
+	if err := c.do(ctx, http.MethodGet, "/v1/docs/search", p.values(), nil, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil

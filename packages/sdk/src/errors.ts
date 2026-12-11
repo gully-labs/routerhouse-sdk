@@ -112,7 +112,6 @@ export const NOT_OPEN_YET = {
   signedOrders: 'Signed limit orders and DCA are not open yet on RouterHouse (the order book is not live).',
   crossChain: 'Cross-chain orders are not open yet on RouterHouse.',
   evmIntegratorFee: 'Integrator fees on EVM chains are not open yet: they need RouterHouse FillRouter v2, which is not live. Solana integrator fees (platformFeeBps + feeAccount) work today.',
-  closeInputAccount: 'Solana closeInputAccount (sell all and reclaim the deposit) is not open yet: the API built the order without closing the account. Leave closeInputAccount out to get the order.',
   stealth: 'Stealth receive addresses are experimental and switched off.',
   tokenSearch: 'Token search by name or symbol is not open yet on RouterHouse (GET /v1/tokens/search). Pass the token address, or use tokenFacts() for one address.',
 } as const;

@@ -16,13 +16,12 @@ One swap API for Base, BNB Chain, Robinhood Chain, Kinetiq Elysium, Anubis and S
 compared, then an order for your user's own wallet to sign.
 
 <!-- rh:whats-new -->
-**New in 0.2.0:** the first release on npm. See the [changelog](CHANGELOG.md).
+**New in 0.2.0** (the first release on npm): a client method for every live API path, wallet adapters
+(`@routerhouse/sdk/viem`, `/ethers`, `/solana`), typed error classes, retries that follow `Retry-After`,
+`verifyWebhook()`, Solana `closeInputAccount`, DEEP markets and docs search. See the [changelog](CHANGELOG.md).
 <!-- /rh:whats-new -->
 
 ## Quickstart (30 seconds)
-
-**What's new in 0.2.0:** wallet adapters (`@routerhouse/sdk/viem`, `/ethers`, `/solana`), typed error classes, retries
-that follow `Retry-After`, `verifyWebhook()`, and order `issues` (balance / gas). See [CHANGELOG.md](./CHANGELOG.md).
 
 ```sh
 npm install @routerhouse/sdk
@@ -104,8 +103,7 @@ silent failure. Nothing here works today; the starters and the widget do not sho
 |---|---|---|
 | Signed limit orders and DCA | `SignedOrders` (`notOpenYet: true`), CLI `routerhouse orders` | the order book is not live: `NOT_OPEN_YET` (or `KEY_REQUIRED` without a key) |
 | Cross-chain orders | `rh.xchain.*` (`notOpenYet: true`), `executeXchainOrder` | cross-chain is switched off: `NOT_OPEN_YET` |
-| Integrator fee on EVM chains | `integratorFeeBps` / `integrator` (sent as the API's `platformFeeBps` / `feeRecipient`) | needs RouterHouse FillRouter v2, not live: `NOT_OPEN_YET`. Solana integrator fees (`platformFeeBps` + `feeAccount`) work today |
-| Solana sell all and reclaim the deposit | `closeInputAccount` on a Solana `order()` | the API does not close the account yet: `NOT_OPEN_YET` when the answer has no `closeAccount`; leave it out to get the order |
+| Integrator fee on EVM chains | `integratorFeeBps` / `integrator` (sent as the API's `platformFeeBps` / `integrator`) | needs RouterHouse FillRouter v2, not live: `NOT_OPEN_YET`. Solana integrator fees (`platformFeeBps` + `feeAccount`) work today |
 | Stealth receive addresses | `@routerhouse/stealth` (npm tag `experimental` only) | experimental, switched off (`STEALTH_ENABLED = false`) |
 
 `NOT_OPEN_YET` lists the exact wording per feature: `import { NOT_OPEN_YET } from '@routerhouse/sdk'`.

@@ -49,12 +49,13 @@ const OPS = {
   listWebhooks: "'/v1/webhooks'", createWebhook: "'/v1/webhooks'", getWebhook: 'update:', updateWebhook: 'update:', deleteWebhook: 'update:',
   rotateWebhookSecret: 'rotate-secret', testWebhook: '/test`', listWebhookDeliveries: '/deliveries$', listAllWebhookDeliveries: '/v1/webhooks/deliveries$',
   resendWebhookDelivery: '/resend`',
+  getDeepMarkets: 'deepMarkets(', getSolanaTokenMark: 'solanaTokenMark(', searchDocs: 'searchDocs(',
 };
 
 // Built but NOT OPEN YET: paths the SDK calls that the live spec does not list (yet). Each must still be ABSENT from the
 // spec: when the API opens one, this test fails so the feature moves out of "not open yet" (README, types, errors).
 const NOT_OPEN_PATHS = ['/v1/tokens/search', '/v1/xchain/pairs', '/v1/xchain/quote', '/v1/xchain/order', '/v1/xchain/orders/', '/v1/orders/limit', '/v1/orders/dca', '/v1/orders/typed-data'];
-const NOT_OPEN_PARAMS = ['closeInputAccount'];
+const NOT_OPEN_PARAMS = [];
 const signedOrders = readFileSync(new URL('../packages/sdk/src/signedOrders.ts', import.meta.url), 'utf8');
 
 test('every operation in the spec has a client method', () => {
@@ -80,7 +81,7 @@ test('the client calls no path the spec lacks, except the features that are not 
   const params = new Set(Object.values(spec.paths).flatMap((o) => Object.values(o).flatMap((x) => x.parameters ?? []).map((x) => x.name)));
   for (const n of NOT_OPEN_PARAMS) assert.ok(!params.has(n), `?${n} is in the live spec now: it opened, move it out of NOT_OPEN_PARAMS and "Not open yet"`);
   assert.ok(client.includes("rethrowNotOpenYet('tokenSearch'"), 'token search maps to NOT_OPEN_YET');
-  assert.ok(errors.includes("'NOT_OPEN_YET'") && signedOrders.includes("rethrowNotOpenYet('signedOrders'") && client.includes("rethrowNotOpenYet('crossChain'") && client.includes("rethrowNotOpenYet('evmIntegratorFee'") && client.includes("notOpenYet('closeInputAccount')"), 'every not-open feature maps to NOT_OPEN_YET');
+  assert.ok(errors.includes("'NOT_OPEN_YET'") && signedOrders.includes("rethrowNotOpenYet('signedOrders'") && client.includes("rethrowNotOpenYet('crossChain'") && client.includes("rethrowNotOpenYet('evmIntegratorFee'"), 'every not-open feature maps to NOT_OPEN_YET');
 });
 
 test('every query parameter of every operation is sent by the SDK', () => {
@@ -124,7 +125,8 @@ test('every query parameter in the spec is sent by the SDK', () => {
   const webhookParams = Object.entries(spec.paths).filter(([k]) => k.startsWith('/v1/webhooks')).flatMap(([, o]) => Object.values(o).flatMap((x) => x.parameters ?? []));
   const readParams = ['/v1/prices', '/v1/portfolio/{address}', '/v1/wallets/{address}/swaps', '/v1/leaderboard'].flatMap((p) => spec.paths[p].get.parameters ?? []);
   for (const par of readParams.filter((x) => x.in === 'query')) assert.ok(all.has(par.name), `?${par.name} is not sent by the SDK`);
-  for (const s of sent) assert.ok([...webhookParams, ...readParams, ...spec.paths['/v1/order'].get.parameters, ...spec.paths['/v1/stocks/quote'].get.parameters].some((x) => x.name === s), `client.ts sends ?${s}, which the spec does not list`);
+  const docsParams = spec.paths['/v1/docs/search'].get.parameters;
+  for (const s of sent) assert.ok([...webhookParams, ...readParams, ...docsParams, ...spec.paths['/v1/order'].get.parameters, ...spec.paths['/v1/stocks/quote'].get.parameters].some((x) => x.name === s), `client.ts sends ?${s}, which the spec does not list`);
 });
 
 test('the API key header matches the spec', () => {

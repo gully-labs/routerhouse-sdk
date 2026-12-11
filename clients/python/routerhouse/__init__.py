@@ -253,7 +253,8 @@ WrapperFacts = TypedDict("WrapperFacts", {
 StockList = TypedDict("StockList", {
     "chainId": int,
     "tradable": bool,
-    "tradableReason": str,
+    "tradableReason": Optional[str],
+    "risk": str,
     "stocks": List[Dict[str, Any]],
     "notes": List[str],
 }, total=False)
@@ -280,7 +281,8 @@ StockQuote = TypedDict("StockQuote", {
     "priceImpactBps": Optional[int],
     "blockNumber": Optional[str],
     "tradable": bool,
-    "tradableReason": str,
+    "tradableReason": Optional[str],
+    "risk": str,
     "notes": List[str],
     "readAt": int,
 }, total=False)
@@ -297,6 +299,7 @@ Chain = TypedDict("Chain", {
     "routerFeeBps": Optional[int],
     "gullyCorePoolFeeBps": int,
     "fillRouter": Optional[Dict[str, Any]],
+    "integratorFees": Dict[str, Any],
 }, total=False)
 
 ChainList = TypedDict("ChainList", {
@@ -336,6 +339,7 @@ SolanaOrder = TypedDict("SolanaOrder", {
     "notes": List[str],
     "transaction": Optional[str],
     "lastValidBlockHeight": Optional[int],
+    "closeAccount": Dict[str, Any],
 }, total=False)
 
 Price = TypedDict("Price", {
@@ -538,20 +542,28 @@ class RouterHouse:
         """Venues on one chain."""
         return self._get("/v1/chains/" + urllib.parse.quote(str(chain_id), safe="") + "/venues", {})
 
-    def get_quote(self, chain_id: Union[int, str], input_token: Union[str, str], output_token: Union[str, str], amount: Union[int, str], slippage_bps: Optional[Union[int, str]] = None, venues: Optional[List[str]] = None, dexes: Optional[str] = None, exclude_venues: Optional[List[str]] = None, platform_fee_bps: Optional[int] = None, fee_account: Optional[str] = None, fee_recipient: Optional[str] = None, private: Optional[str] = None) -> Any:
-        """Quote an exact-input swap. The router's pick and every route it compared. No transaction."""
-        return self._get("/v1/quote", {"chainId": chain_id, "inputToken": input_token, "outputToken": output_token, "amount": amount, "slippageBps": slippage_bps, "venues": venues, "dexes": dexes, "excludeVenues": exclude_venues, "platformFeeBps": platform_fee_bps, "feeAccount": fee_account, "feeRecipient": fee_recipient, "private": private})
+    def get_deep_markets(self) -> Any:
+        """DEEP pools and open curves on Solana, read live. Every DeepSwap pool and every open DEEP Curve, read from Solana mainnet (cached up to two minutes). One row per token: an open curve (progress, quote raised, quote at completion), else its DeepSwap pools added up. USD = price in SOL x SOL/USD (solUsdSource names it). Rows with no tokens sold go to noTradesYet. A field that could not be read is null."""
+        return self._get("/v1/chains/solana/venues/deep/markets", {})
 
-    def get_order(self, chain_id: Union[int, str], input_token: Union[str, str], output_token: Union[str, str], amount: Union[int, str], taker: Union[str, str], slippage_bps: Optional[Union[int, str]] = None, venues: Optional[List[str]] = None, dexes: Optional[str] = None, exclude_venues: Optional[List[str]] = None, platform_fee_bps: Optional[int] = None, fee_account: Optional[str] = None, fee_recipient: Optional[str] = None, private: Optional[str] = None, recipient: Optional[str] = None, batch: Optional[bool] = None) -> Any:
+    def get_solana_token_mark(self, mint: str) -> Any:
+        """A DEEP token's logo, byte for byte. The IPFS image named in the token's on-chain metadata (PNG, JPEG, GIF or WebP; 1 MB at most), fetched by its CID. 404 when there is none."""
+        return self._get("/v1/marks/solana/" + urllib.parse.quote(str(mint), safe="") + "", {})
+
+    def get_quote(self, chain_id: Union[int, str], input_token: Union[str, str], output_token: Union[str, str], amount: Union[int, str], slippage_bps: Optional[Union[int, str]] = None, venues: Optional[List[str]] = None, dexes: Optional[str] = None, exclude_venues: Optional[List[str]] = None, platform_fee_bps: Optional[int] = None, integrator: Optional[str] = None, fee_account: Optional[str] = None, fee_recipient: Optional[str] = None, private: Optional[str] = None) -> Any:
+        """Quote an exact-input swap. The router's pick and every route it compared. No transaction."""
+        return self._get("/v1/quote", {"chainId": chain_id, "inputToken": input_token, "outputToken": output_token, "amount": amount, "slippageBps": slippage_bps, "venues": venues, "dexes": dexes, "excludeVenues": exclude_venues, "platformFeeBps": platform_fee_bps, "integrator": integrator, "feeAccount": fee_account, "feeRecipient": fee_recipient, "private": private})
+
+    def get_order(self, chain_id: Union[int, str], input_token: Union[str, str], output_token: Union[str, str], amount: Union[int, str], taker: Union[str, str], slippage_bps: Optional[Union[int, str]] = None, venues: Optional[List[str]] = None, dexes: Optional[str] = None, exclude_venues: Optional[List[str]] = None, platform_fee_bps: Optional[int] = None, integrator: Optional[str] = None, fee_account: Optional[str] = None, fee_recipient: Optional[str] = None, private: Optional[str] = None, recipient: Optional[str] = None, close_input_account: Optional[str] = None, batch: Optional[bool] = None) -> Any:
         """Quote + ready-to-sign transaction. Builds the swap transaction for the taker and simulates it from the taker. When the taker must approve first, approvals[] holds the approval transactions and transaction is null: send them, then ask again. A smart account that confirms several calls at once passes batch=true and gets the approvals and the transaction together (batch.calls), simulated as one batch from the taker. Approvals are for the exact amount; nothing stays approved after the swap. RouterHouse never signs."""
-        return self._get("/v1/order", {"chainId": chain_id, "inputToken": input_token, "outputToken": output_token, "amount": amount, "slippageBps": slippage_bps, "venues": venues, "dexes": dexes, "excludeVenues": exclude_venues, "platformFeeBps": platform_fee_bps, "feeAccount": fee_account, "feeRecipient": fee_recipient, "private": private, "taker": taker, "recipient": recipient, "batch": batch})
+        return self._get("/v1/order", {"chainId": chain_id, "inputToken": input_token, "outputToken": output_token, "amount": amount, "slippageBps": slippage_bps, "venues": venues, "dexes": dexes, "excludeVenues": exclude_venues, "platformFeeBps": platform_fee_bps, "integrator": integrator, "feeAccount": fee_account, "feeRecipient": fee_recipient, "private": private, "taker": taker, "recipient": recipient, "closeInputAccount": close_input_account, "batch": batch})
 
     def get_stocks(self, chain_id: int) -> "StockList":
         """Tokenised stocks on one chain, with the issuer's rules. The stock tokens on one chain with the issuer's rules, and whether orders are open (tradable). Orders go through /v1/order; each is judged against the stock's reference and simulated from the taker."""
         return self._get("/v1/stocks", {"chainId": chain_id})
 
     def get_stock_quote(self, chain_id: int, token: str, side: Optional[str] = None, amount_usd: Optional[Any] = None) -> "StockQuote":
-        """Quote a tokenised stock against its reference price. The Gully stock router's route and venue comparison, judged against the official price feed while the US market is open and, while it is closed, against Cairn's perp-implied price for the ticker (labelled perp-implied) where Cairn has it, else the last close. tradable is always false."""
+        """Quote a tokenised stock against its reference price. The Gully stock router's route and venue comparison, judged against the official price feed while the US market is open and, while it is closed, against Cairn's perp-implied price for the ticker (labelled perp-implied) where Cairn has it, else the last close. tradable says whether this quote can be ordered through /v1/order."""
         return self._get("/v1/stocks/quote", {"chainId": chain_id, "token": token, "side": side, "amountUsd": amount_usd})
 
     def get_token_facts(self, chain_id: int, address: str) -> "TokenFacts":
@@ -613,6 +625,10 @@ class RouterHouse:
     def get_wallet_swaps(self, address: Union[str, str], chain_id: Optional[Union[int, str]] = None, hours: Optional[int] = None) -> Any:
         """A wallet's recent swaps on any venue, read from chain data. EVM: the last hours (1..72, at most about 20,000 blocks) of the wallet's token transfers grouped per transaction; Solana: its last 25 transactions. USD at today's price when this answer was read (said in usdBasis). Public; cached a minute; its own per-address limit."""
         return self._get("/v1/wallets/" + urllib.parse.quote(str(address), safe="") + "/swaps", {"chainId": chain_id, "hours": hours})
+
+    def search_docs(self, q: str, limit: Optional[int] = None) -> Any:
+        """Search the RouterHouse docs (for AI agents and tools). Keyword search (BM25) over the Markdown of every docs.routerhouse.xyz page. No model: each result is a passage with the page URL to cite and its Markdown copy. The whole docs in one file: https://docs.routerhouse.xyz/llms-full.txt"""
+        return self._get("/v1/docs/search", {"q": q, "limit": limit})
 
     def get_leaderboard(self, days: Optional[int] = None) -> Any:
         """Wallets by realised results on swaps routed through RouterHouse. Average cost, every fill valued in dollars when RouterHouse read it (within minutes). A sale whose buy RouterHouse did not see has an unknown cost and is not counted (costUnknownFills). Past results say nothing about the future; nothing here says who owns a wallet."""

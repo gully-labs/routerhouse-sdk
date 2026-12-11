@@ -289,7 +289,7 @@ export interface StockList {
   chainId: number;
   tradable: boolean;
   tradableReason: string | null;
-  /** Plain-words risk line (live answer; not in the spec copy yet). */
+  /** Plain-words risk line for tokenised stocks; show it next to any stock trade. */
   risk?: string;
   stocks: StockListItem[];
   notes: string[];
@@ -329,7 +329,7 @@ export interface StockQuote {
   /** Whether a stock order can be built for this quote right now (the API's live answer; the spec copy says false). */
   tradable: boolean;
   tradableReason: string | null;
-  /** Plain-words risk line for tokenised stocks (live answer; not in the spec copy yet). */
+  /** Plain-words risk line for tokenised stocks; show it next to any stock trade. */
   risk?: string;
   notes: string[];
   readAt: number;
@@ -427,6 +427,8 @@ export interface Chain {
   routerFeeBps: number | null;
   gullyCorePoolFeeBps: number;
   fillRouter: { address: Address | null } | null;
+  /** EVM chains: whether integrator fees are open there and their cap (absent on Solana, where platformFeeBps + feeAccount work). */
+  integratorFees?: { open: boolean; maxBps: number };
   /** Set when the entry comes from the list built into the SDK because the API could not be reached. */
   fallback?: true;
 }
@@ -647,4 +649,26 @@ export interface PriceAlert {
   fired: number;
   lastFiredAt: string | null;
   createdAt: string;
+}
+
+/** GET /v1/chains/solana/venues/deep/markets: DEEP pools and open curves, read live. */
+export interface DeepMarkets {
+  chainId: 'solana';
+  /** One row per token: an open curve (progress, quote raised, quote at completion), else its DeepSwap pools added up. */
+  markets: Record<string, unknown>[];
+  /** Tokens with no tokens sold yet. */
+  noTradesYet: Record<string, unknown>[];
+  /** SOL in USD used for the USD figures; null when it could not be read. */
+  solUsd: number | null;
+  solUsdSource: string | null;
+  readAt: string;
+  notes: string[];
+}
+
+/** GET /v1/docs/search: passages of the RouterHouse docs, best match first. */
+export interface DocsSearch {
+  query: string;
+  results: Array<{ title: string; section: string; url: string; markdown: string | null; snippet: string; score: number }>;
+  index: Record<string, unknown>;
+  method: string;
 }
