@@ -1,6 +1,6 @@
 import { RouterHouseError } from './errors.js';
 import { FALLBACK_CHAINS } from './chains.generated.js';
-import type { SolanaOrder, SolanaOrderParams, SolanaQuote, SolanaQuoteParams, Chain, Order, OrderParams, Quote, QuoteParams, StockList, StockQuote, StockQuoteParams, RateLimitInfo, TxStatus, VenueList, Hex, Transaction, Address, ApprovalStep, OrderState, WebhookEndpoint, WebhookEndpointWithSecret, WebhookDelivery, WebhookEventType } from './types.js';
+import type { SolanaOrder, SolanaOrderParams, SolanaQuote, SolanaQuoteParams, Chain, Order, OrderParams, Quote, QuoteParams, StockList, StockQuote, StockQuoteParams, TokenFacts, TokenChecks, Price, Portfolio, PriceAlert, PriceAlertInput, RateLimitInfo, TxStatus, VenueList, Hex, Transaction, Address, ApprovalStep, OrderState, WebhookEndpoint, WebhookEndpointWithSecret, WebhookDelivery, WebhookEventType } from './types.js';
 
 export const DEFAULT_BASE_URL = 'https://api.routerhouse.xyz';
 
@@ -159,6 +159,66 @@ export class RouterHouse {
     if (p.amountUsd !== undefined) q.set('amountUsd', String(p.amountUsd));
     return this.get(`/v1/stocks/quote?${q.toString()}`, signal);
   }
+
+  /** Coin facts for a token: name, symbol, logo, USD price, market cap, pool depth (thin under $500), a 24 h series. */
+  tokenFacts(chainId: number | 'solana', address: string, signal?: AbortSignal): Promise<TokenFacts> {
+    return this.get(`/v1/tokens/${encodeURIComponent(String(chainId))}/${encodeURIComponent(address)}`, signal);
+  }
+
+  /** USD prices from RouterHouse's references for up to a few tokens on one chain. */
+  prices(chainId: number | 'solana', tokens: string[], signal?: AbortSignal): Promise<{ prices: Price[]; [k: string]: unknown }> {
+    const q = new URLSearchParams();
+    q.set('chainId', String(chainId));
+    q.set('tokens', tokens.join(','));
+    return this.get(`/v1/prices?${q.toString()}`, signal);
+  }
+
+  /** Balances in USD and RouterHouse trade history for one wallet (read only). */
+  portfolio(address: string, opts: { chainId?: number | 'solana'; tokens?: string[] } = {}, signal?: AbortSignal): Promise<Portfolio> {
+    const q = new URLSearchParams();
+    if (opts.chainId !== undefined) q.set('chainId', String(opts.chainId));
+    if (opts.tokens?.length) q.set('tokens', opts.tokens.join(','));
+    const s = q.toString();
+    return this.get(`/v1/portfolio/${encodeURIComponent(address)}${s ? `?${s}` : ''}`, signal);
+  }
+
+  /** Automatic checks of one token (transfer, sell-back, pool depth, ...). "No red flags found" is the most it says. */
+  tokenChecks(chainId: number | 'solana', token: string, signal?: AbortSignal): Promise<TokenChecks> {
+    return this.get(`/v1/safety/${encodeURIComponent(String(chainId))}/${encodeURIComponent(token)}`, signal);
+  }
+
+  /** A wallet's recent swaps on any venue, read from chain data. */
+  walletSwaps(address: string, opts: { chainId?: number | 'solana'; hours?: number } = {}, signal?: AbortSignal): Promise<Record<string, unknown>> {
+    const q = new URLSearchParams();
+    if (opts.chainId !== undefined) q.set('chainId', String(opts.chainId));
+    if (opts.hours !== undefined) q.set('hours', String(opts.hours));
+    const s = q.toString();
+    return this.get(`/v1/wallets/${encodeURIComponent(address)}/swaps${s ? `?${s}` : ''}`, signal);
+  }
+
+  /** Wallets by realised results on swaps routed through RouterHouse. */
+  leaderboard(opts: { days?: number } = {}, signal?: AbortSignal): Promise<Record<string, unknown>> {
+    const q = new URLSearchParams();
+    if (opts.days !== undefined) q.set('days', String(opts.days));
+    const s = q.toString();
+    return this.get(`/v1/leaderboard${s ? `?${s}` : ''}`, signal);
+  }
+
+  /** Price alerts of your API key (server to server: they need your key). Firings arrive on your webhook. */
+  readonly alerts = {
+    list: (signal?: AbortSignal): Promise<{ alerts: PriceAlert[]; [k: string]: unknown }> => this.get('/v1/alerts', signal),
+    create: (body: PriceAlertInput, signal?: AbortSignal): Promise<PriceAlert> => this.get('/v1/alerts', signal, 'POST', body),
+    get: (id: string, signal?: AbortSignal): Promise<PriceAlert & { firings?: unknown[] }> => this.get(`/v1/alerts/${encodeURIComponent(id)}`, signal),
+    update: (id: string, body: { state?: 'active' | 'paused'; note?: string | null }, signal?: AbortSignal): Promise<PriceAlert> => this.get(`/v1/alerts/${encodeURIComponent(id)}`, signal, 'PATCH', body),
+    delete: (id: string, signal?: AbortSignal): Promise<{ deleted: boolean }> => this.get(`/v1/alerts/${encodeURIComponent(id)}`, signal, 'DELETE'),
+  };
+
+  /** Wallets your API key follows (server to server). Their swaps arrive on your webhook. */
+  readonly follows = {
+    list: (signal?: AbortSignal): Promise<{ follows: Array<Record<string, unknown>>; [k: string]: unknown }> => this.get('/v1/follows', signal),
+    create: (body: { chainId: number | 'solana'; address: string; [k: string]: unknown }, signal?: AbortSignal): Promise<Record<string, unknown>> => this.get('/v1/follows', signal, 'POST', body),
+    delete: (id: string, signal?: AbortSignal): Promise<{ deleted: boolean }> => this.get(`/v1/follows/${encodeURIComponent(id)}`, signal, 'DELETE'),
+  };
 
   /** Status of a sent transaction. With your orderId (and API key) the answer also carries the order's state. */
   status(tx: Hex, chainId: number, signal?: AbortSignal, orderId?: string): Promise<TxStatus> {
