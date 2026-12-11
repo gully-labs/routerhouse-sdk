@@ -4,7 +4,6 @@ export * from './client.js';
 export * from './format.js';
 export * from './tokens.js';
 export * from './chains.generated.js';
-export * from './contracts.generated.js';
 export * from './webhook.js';
 export * from './signedOrders.js';
 export * from './xchain.js';
