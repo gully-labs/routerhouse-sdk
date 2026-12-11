@@ -50,6 +50,7 @@ def rh(path: str, retries: int = 2, opener=urllib.request.urlopen, sleep=time.sl
             except ValueError:
                 err = {}
             ra = e.headers.get("retry-after") if e.headers else None
+            e.close()
             wait = float(ra) if ra and ra.replace(".", "", 1).isdigit() else 0
             if e.code in (429, 503) and attempt < retries and wait <= 10:
                 sleep(wait or 1 + attempt)

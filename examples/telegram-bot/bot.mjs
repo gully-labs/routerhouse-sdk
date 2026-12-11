@@ -93,6 +93,7 @@ export function links(p) {
 export function errorText(e) {
   const code = e?.code ?? '';
   if (code === 'BUSY' || code === 'RATE_LIMITED' || e?.status === 429 || e?.status === 503) return `RouterHouse is busy right now.${e?.retryAfter ? ` Try again in ${Math.ceil(e.retryAfter)} s.` : ' Try again in a moment.'}`;
+  if (code === 'NETWORK' || code === 'TIMEOUT') return 'Could not reach RouterHouse. Try again in a moment.';
   if (code === 'NO_ROUTE') return 'No route for this pair right now.';
   if (code === 'SLIPPAGE_TOO_HIGH') return 'That slippage is above the limit (10 %).';
   if (code === 'FAIR_PRICE_REFUSED') return 'RouterHouse built no order: the route is too far from the reference price.';

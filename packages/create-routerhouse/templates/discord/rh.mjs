@@ -3,7 +3,8 @@
 // Reads only: this bot builds no order at all; it links to the app, where the user's own wallet signs.
 export function client({ baseUrl = process.env.ROUTERHOUSE_API ?? 'https://api.routerhouse.xyz', apiKey = process.env.ROUTERHOUSE_API_KEY ?? '', fetchFn = fetch } = {}) {
   async function get(path) {
-    const r = await fetchFn(baseUrl + path, { headers: { accept: 'application/json', ...(apiKey ? { 'x-api-key': apiKey } : {}) }, signal: AbortSignal.timeout(30_000) });
+    const r = await fetchFn(baseUrl + path, { headers: { accept: 'application/json', ...(apiKey ? { 'x-api-key': apiKey } : {}) }, signal: AbortSignal.timeout(30_000) })
+      .catch((e) => { throw Object.assign(new Error('Could not reach RouterHouse'), { code: e?.name === 'TimeoutError' ? 'TIMEOUT' : 'NETWORK', status: 0, retryAfter: 0 }); });
     const j = await r.json().catch(() => null);
     if (r.ok) return j;
     // the API's own code (BUSY, RATE_LIMITED, NO_ROUTE, ...) and Retry-After in seconds, for the bot's plain words
