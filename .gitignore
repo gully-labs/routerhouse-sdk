@@ -7,3 +7,8 @@ hosted-dist
 integrations/wordpress/dist
 integrations/wordpress/routerhouse-swap/assets/routerhouse-widget.js
 examples/.hosted
+demos-dist
+.demos-tmp
+.demos-cache
+.demos-check
+.demos-serve.log

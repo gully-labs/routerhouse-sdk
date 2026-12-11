@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI agent chat · RouterHouse demo</title>
+  <meta name="description" content="Type a swap in plain English. A fixed parser (no model) reads it with the RouterHouse MCP server's rules, the router quotes it, and you sign in your own wallet.">
+  <link rel="icon" href="../demo-kit/favicon.svg">
+  <link rel="stylesheet" href="../demo-kit/demo.css">
+  <link rel="stylesheet" href="../demo-kit/chat.css">
+</head>
+<body>
+  <main class="chatlay">
+    <section class="chat" aria-label="Chat">
+      <div class="log" id="log" aria-live="polite"></div>
+      <div class="sugg" id="sugg"></div>
+      <form class="composer" id="f"><input id="in" autocomplete="off" maxlength="300" placeholder="swap 0.01 ETH to USDC on Base" aria-label="Your order in plain English"><button class="btn p" type="submit">Send</button></form>
+    </section>
+    <aside class="side" id="side" aria-label="Review the order"></aside>
+  </main>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

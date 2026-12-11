@@ -46,6 +46,23 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string,
   return e;
 }
 
+const SVG = 'http://www.w3.org/2000/svg';
+const ICONS: Record<string, string[]> = {
+  down: ['m6 9 6 6 6-6'],
+  flip: ['m21 16-4 4-4-4', 'M17 20V4', 'm3 8 4-4 4 4', 'M7 4v16'],
+  check: ['M20 6 9 17l-5-5'],
+  book: ['M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20'],
+  out: ['M15 3h6v6', 'M10 14 21 3', 'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6'],
+  x: ['M18 6 6 18', 'm6 6 12 12'],
+};
+/** A small line icon (Lucide paths, ISC), drawn with DOM calls only. */
+function icon(name: keyof typeof ICONS | string, size = 16): SVGSVGElement {
+  const s = document.createElementNS(SVG, 'svg');
+  for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', width: String(size), height: String(size), fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' })) s.setAttribute(k, v);
+  for (const d of ICONS[name] ?? []) { const p = document.createElementNS(SVG, 'path'); p.setAttribute('d', d); s.append(p); }
+  return s;
+}
+
 /** Wallets announced through EIP-6963, the Gully Wallet first; window.ethereum when nothing announces. */
 export function discoverWallets(win: Window = window, waitMs = 300): Promise<WalletEntry[]> {
   return new Promise((resolve) => {
@@ -200,11 +217,15 @@ export class RouterHouseSwapElement extends Base {
     const sell = this.pick('sell', 0);
     const buy = this.pick('buy', 1);
     const lock = this.lock;
-    const chainSel = el('select', { 'aria-label': 'Chain', disabled: lock !== null, title: lock ? 'Set by this site' : undefined, onchange: (e: Event) => { this.setAttribute('chain', (e.target as HTMLSelectElement).value); this.removeAttribute('sell'); this.removeAttribute('buy'); } },
-      ...this.chains.map((c) => el('option', { value: String(c.chainId), selected: c.chainId === this.chainId }, c.name)));
+    // Pickers are buttons that open a list inside the card (a sheet over the card, with a search box): no native
+    // <select>, so they look the same in every browser and are easy to hit on a phone. A site lock keeps them fixed.
+    const chainSel = el('button', { class: 'pick', type: 'button', 'aria-haspopup': 'dialog', disabled: lock !== null, title: lock ? 'Set by this site' : undefined, 'aria-label': `Chain: ${chainName(this.chainId, this.chains)}. ${lock ? 'Set by this site' : 'Change'}`,
+      onclick: () => this.openSheet('Chain', this.chains.map((c) => ({ key: String(c.chainId), label: c.name, on: c.chainId === this.chainId })), (k) => { this.setAttribute('chain', k); this.removeAttribute('sell'); this.removeAttribute('buy'); }) },
+      el('span', {}, chainName(this.chainId, this.chains)), lock ? null : icon('down', 14));
     const locked = (which: 'sell' | 'buy') => lock === 'pair' || (lock === 'buy' && which === 'buy');
-    const tokSel = (which: 'sell' | 'buy', cur: TokenInfo) => locked(which) ? this.lockedToken(which, cur) : el('select', { 'aria-label': which === 'sell' ? 'Token you sell' : 'Token you buy', onchange: (e: Event) => this.setAttribute(which, (e.target as HTMLSelectElement).value) },
-      ...this.list().map((t) => el('option', { value: t.address, selected: t.address === cur.address }, t.symbol)));
+    const tokSel = (which: 'sell' | 'buy', cur: TokenInfo) => locked(which) ? this.lockedToken(which, cur) : el('button', { class: 'pick tok', type: 'button', 'aria-haspopup': 'dialog', 'aria-label': `${which === 'sell' ? 'Token you sell' : 'Token you buy'}: ${cur.symbol}. Change`,
+      onclick: () => this.openSheet(which === 'sell' ? 'Token you sell' : 'Token you buy', this.list().map((t) => ({ key: t.address, label: t.symbol, sub: /^0x0{40}$/.test(t.address) ? 'native coin' : `${t.address.slice(0, 6)}…${t.address.slice(-4)}`, on: t.address === cur.address })), (k) => this.setAttribute(which, k), true) },
+      el('span', {}, cur.symbol), icon('down', 14));
     const amount = el('input', { type: 'text', inputMode: 'decimal', autocomplete: 'off', placeholder: '0.0', 'aria-label': 'Amount you sell', value: this.getAttribute('amount') ?? '',
       oninput: (e: Event) => { this.setAttribute('amount', (e.target as HTMLInputElement).value); } });
     const out = el('div', { class: 'out', 'aria-live': 'polite' }, '0.0');
@@ -218,17 +239,19 @@ export class RouterHouseSwapElement extends Base {
       ? el('div', { class: 'fee', 'data-fee': 'coming-soon' }, el('span', {}, `Site fee ${(fee / 100).toFixed(2).replace(/\.?0+$/, '')}%`), el('span', {}, 'Coming soon · not charged yet'))
       : null;
     const coin = el('div', { class: 'coinbox', hidden: true });
-    const flip = el('button', { class: 'flip', type: 'button', hidden: lock === 'buy', 'aria-label': 'Swap sell and buy', onclick: () => { this.setAttribute('sell', buy.address); this.setAttribute('buy', sell.address); } }, '↓');
-    this.ui = { amount, out, facts, venues, msg, go, wallets, coin };
+    const flip = el('button', { class: 'flip', type: 'button', hidden: lock === 'buy', 'aria-label': 'Swap sell and buy', onclick: () => { this.setAttribute('sell', buy.address); this.setAttribute('buy', sell.address); } }, icon('flip', 16));
+    const sheetBox = el('div', { class: 'sheet', hidden: true, role: 'dialog', 'aria-modal': 'true' });
+    this.ui = { amount, out, facts, venues, msg, go, wallets, coin, sheet: sheetBox };
     const card = el('div', { class: 'card', part: 'card' },
-      el('div', { class: 'top' }, el('div', { class: 'brand' }, lock ? `Buy $${buy.symbol} ` : 'Swap ', el('small', {}, 'RouterHouse')), chainSel),
+      el('div', { class: 'top' }, el('div', { class: 'brand' }, lock ? `Buy $${buy.symbol}` : 'Swap'), chainSel),
       coin,
       el('div', { class: 'side' }, el('label', {}, 'You sell'), el('div', { class: 'row' }, amount, tokSel('sell', sell))),
       flip,
       el('div', { class: 'side' }, el('label', {}, 'You get (about)'), el('div', { class: 'row' }, out, tokSel('buy', buy))),
       facts, feeRow, venues, wallets, go, msg,
-      el('div', { class: 'note' }, 'Routed by RouterHouse by Gully Core. Your wallet signs every step. ',
-        el('a', { href: 'https://docs.routerhouse.xyz/', target: '_blank', rel: 'noopener noreferrer' }, 'Docs')));
+      el('div', { class: 'note' }, 'Routed by RouterHouse. Your own wallet signs every step.'),
+      el('a', { class: 'docs', href: 'https://docs.routerhouse.xyz/', target: '_blank', rel: 'noopener noreferrer' }, icon('book', 16), el('span', {}, 'RouterHouse docs'), icon('out', 14)),
+      sheetBox);
     // A constructed stylesheet works under a strict Content-Security-Policy (no 'unsafe-inline' for styles); a <style>
     // element is the fallback for browsers without adoptedStyleSheets.
     if (sheet()) {
@@ -246,6 +269,26 @@ export class RouterHouseSwapElement extends Base {
   private lockedToken(which: 'sell' | 'buy', t: TokenInfo & { logo?: string | null }): HTMLElement {
     const logo = t.logo && /^https:\/\//.test(t.logo) ? el('img', { src: t.logo, alt: '', width: 20, height: 20, referrerPolicy: 'no-referrer' }) : null;
     return el('span', { class: 'tok-locked', role: 'img', 'aria-label': `${which === 'sell' ? 'You sell' : 'You buy'} ${t.symbol}, set by this site`, title: 'Set by this site', 'data-locked': which }, logo, t.symbol, el('span', { class: 'lock' }, lockIcon()));
+  }
+
+  /** A list to pick from, over the card: rows are buttons, Escape or the close button dismisses it. */
+  private openSheet(title: string, rows: Array<{ key: string; label: string; sub?: string; on: boolean }>, choose: (key: string) => void, search = false) {
+    const box = this.ui.sheet;
+    const close = () => { box.hidden = true; box.replaceChildren(); };
+    const list = el('div', { class: 'rows' });
+    const paint = (f: string) => {
+      const hit = rows.filter((r) => !f || r.label.toLowerCase().includes(f) || r.key.toLowerCase() === f);
+      list.replaceChildren(...(hit.length ? hit.map((r) => el('button', { type: 'button', class: r.on ? 'on' : '', onclick: () => { close(); if (!r.on) choose(r.key); } },
+        el('span', { class: 'dot' }), el('span', { class: 'lb' }, r.label), r.sub ? el('span', { class: 'muted' }, r.sub) : null, r.on ? icon('check', 16) : null)) : [el('div', { class: 'muted none' }, 'Nothing matches.')]));
+    };
+    const find = search && rows.length > 5 ? el('input', { type: 'search', placeholder: 'Search', 'aria-label': `Search: ${title}`, autocomplete: 'off', oninput: (e: Event) => paint((e.target as HTMLInputElement).value.trim().toLowerCase()) }) : null;
+    const x = el('button', { class: 'x', type: 'button', 'aria-label': 'Close', onclick: close }, icon('x', 16));
+    box.setAttribute('aria-label', title);
+    box.replaceChildren(el('div', { class: 'sh' }, el('strong', {}, title), x), ...(find ? [find] : []), list);
+    box.onkeydown = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+    paint('');
+    box.hidden = false;
+    ((list.querySelector('button.on') ?? list.querySelector('button') ?? x) as HTMLElement).focus();
   }
 
   private amountRaw(): bigint | null {

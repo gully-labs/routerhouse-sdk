@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Discord bot · RouterHouse demo</title>
+  <meta name="description" content="Slash commands for a RouterHouse Discord bot, running in your browser against the live Order API: /quote, /venues, /chains. It quotes; you sign in your own wallet.">
+  <link rel="icon" href="../demo-kit/favicon.svg">
+  <link rel="stylesheet" href="../demo-kit/demo.css">
+  <link rel="stylesheet" href="../demo-kit/chat.css">
+</head>
+<body>
+  <main class="chatlay">
+    <section class="chat" aria-label="Channel">
+      <div class="log" id="log" aria-live="polite"></div>
+      <div class="sugg" id="sugg"></div>
+      <form class="cmdform" id="f" aria-label="/quote">
+        <label>Amount<input id="c-amt" class="inp" inputmode="decimal" value="0.1" autocomplete="off"></label>
+        <label>Sell<button id="c-sell" class="inp" type="button"></button></label>
+        <label>Buy<button id="c-buy" class="inp" type="button"></button></label>
+        <label>Chain<button id="c-chain" class="inp" type="button"></button></label>
+        <span class="hide-s"></span>
+        <button class="btn p" type="submit">Run /quote</button>
+      </form>
+    </section>
+    <aside class="side" id="side" aria-label="About this bot"></aside>
+  </main>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

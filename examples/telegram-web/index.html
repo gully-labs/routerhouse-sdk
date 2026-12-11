@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Telegram bot · RouterHouse demo</title>
+  <meta name="description" content="The RouterHouse starter Telegram bot, running in your browser against the live Order API: the same code, the same answers. It never asks for a key.">
+  <link rel="icon" href="../demo-kit/favicon.svg">
+  <link rel="stylesheet" href="../demo-kit/demo.css">
+  <link rel="stylesheet" href="../demo-kit/chat.css">
+</head>
+<body>
+  <main class="chatlay">
+    <section class="chat" aria-label="Chat with the bot">
+      <div class="log" id="log" aria-live="polite"></div>
+      <div class="sugg" id="sugg"></div>
+      <form class="composer" id="f"><input id="in" autocomplete="off" maxlength="200" placeholder="/quote 0.1 ETH USDC base" aria-label="Message"><button class="btn p" type="submit">Send</button></form>
+    </section>
+    <aside class="side" id="side" aria-label="About this bot"></aside>
+  </main>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
