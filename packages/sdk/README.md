@@ -46,9 +46,9 @@ Any other wallet works through a `TransactionSender` (`sendTransaction({ to, dat
 - **Stocks:** `stocks(chainId)` lists tokenised stocks with the issuer's rules and says whether stock orders are open on
   that chain right now (`tradable`); `stockQuote({ chainId, token, side, amountUsd })` compares a dollar amount against a
   reference price. Orders go through `order()` and are judged against the stock's reference.
-- **Coin facts, prices, portfolio, token checks, alerts, follows:** typed (`TokenFacts`, `Price`, `Portfolio`,
-  `TokenChecks`, `PriceAlert`); the client methods come with the next SDK version. Until then call the paths with `fetch`
-  (see `examples/node-backend/routerhouse.mjs`).
+- **Coin facts and more reads:** `tokenFacts(chainId, address)` (USD price, market cap, pool depth with `thin` under $500,
+  a 24 h series), `prices()`, `portfolio()`, `tokenChecks()`, `walletSwaps()`, `leaderboard()`; with your key on a
+  server: `alerts.*` and `follows.*`.
 - **Private mode:** `private: true` on a quote or order (the call is counted with no chain or dollar figure, never cached).
 - **Integrator fees are not supported yet**: the API refuses `platformFeeBps` > 0 with `NOT_SUPPORTED_YET`, and the SDK
   shows that refusal rather than dropping the field.
