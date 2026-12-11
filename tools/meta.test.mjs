@@ -15,6 +15,8 @@ test('internal dependencies pin the version in this repo', () => {
   for (const dir of PACKAGES) {
     const p = JSON.parse(readFileSync(new URL(`../${dir}/package.json`, import.meta.url), 'utf8'));
     if (p.dependencies?.['@routerhouse/sdk']) assert.equal(p.dependencies['@routerhouse/sdk'], v, dir);
-    assert.equal(p.version, v, `${dir} version`);
+    // @routerhouse/stealth ships on the npm tag 'experimental' only: its version is the release version + -experimental.N
+    if (dir === 'packages/stealth') assert.match(p.version, new RegExp(`^${v.replace(/\./g, '\\.')}-experimental\\.\\d+$`), `${dir} version`);
+    else assert.equal(p.version, v, `${dir} version`);
   }
 });
