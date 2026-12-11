@@ -36,3 +36,4 @@ span.tok{cursor:default}
   .drawer{border-top:0;border-left:1px solid var(--rh-line)}
   .dbody{padding:16px}
 }
+@media (max-width:700px){.head{min-height:112px;align-content:flex-start}.head .ranges{flex-basis:100%}} /* the price row and its chip may take two lines on a phone (Recorded with its date): the room is kept from the first paint */

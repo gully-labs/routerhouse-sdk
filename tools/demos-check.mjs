@@ -29,6 +29,7 @@ async function api(route, mode) {
     const body = { ...rec, inputToken: q.get('inputToken'), outputToken: q.get('outputToken'), inAmount: q.get('amount') };
     return json(route, 200, p === '/v1/order' ? { ...body, taker: q.get('taker'), recipient: q.get('taker'), approvals: [], transaction: { chainId: Number(chain), to: rec.route.contract, data: '0x', value: '0' }, simulated: true, next: 'sign' } : body);
   }
+  const tk = p.match(/^\/v1\/tokens\/([^/]+)\/([^/]+)$/); if (tk) { const rec = fx.tokens?.[`${tk[1]}:${tk[2].toLowerCase()}`]; return json(route, 200, rec ?? { chainId: Number(tk[1]), address: tk[2], symbol: 'TOKEN', decimals: 18, chart: { range: '24h', points: [], source: 'none', text: 'No price history yet.' } }); }
   const v = p.match(/^\/v1\/chains\/([^/]+)\/venues$/); if (v) return json(route, 200, fx.venues[v[1]] ?? { venues: [] });
   return json(route, 404, { error: { code: 'NOT_FOUND', message: 'Not recorded in the test fixtures.' } });
 }
@@ -54,7 +55,7 @@ const FLOWS = {
   async terminal(page, w) { await page.waitForFunction(() => /\$/.test(document.querySelector('#price').textContent), null, { timeout: 15000 }); await page.waitForFunction(() => !document.querySelector('#go').disabled, null, { timeout: 15000 }); await page.click('#t-route'); if (!(await page.locator('#p-route table.t tbody tr').count())) fail(w, 'route tab has no venues'); await page.click('#t-orders'); await page.click('#t-trade'); await page.click('#go'); await review(page, w); },
   async dca(page, w) { await page.waitForFunction(() => document.querySelectorAll('#plans .btn.p:not([disabled])').length > 0, null, { timeout: 20000 }); if (!/Soon/.test(await page.locator('.note').innerText())) fail(w, 'no Soon label'); await page.locator('#plans .btn.p:not([disabled])').first().click(); await review(page, w); },
   async agent(page, w) { await page.fill('#in', 'swap all my ETH to USDC on Base'); await page.click('#f button'); await page.waitForFunction(() => /refused/.test(document.querySelector('#log').textContent), null, { timeout: 5000 }); await page.fill('#in', 'swap 0.01 ETH to USDC on Base'); await page.click('#f button'); await page.waitForSelector('#side .btn.big:not([disabled])', { timeout: 15000 }); await page.click('#side .btn.big'); await review(page, w); },
-  async telegram(page, w) { await page.fill('#in', '/quote 0.1 ETH USDC base'); await page.click('#f button'); await page.waitForSelector('.msg.b .kb .btn', { timeout: 15000 }); if (!/Venues compared/.test(await page.locator('#log').innerText())) fail(w, 'the bot reply has no venue count'); await page.locator('.msg.b .kb .btn').last().click(); await review(page, w); },
+  async telegram(page, w) { await page.fill('#in', '/quote 0.1 ETH USDC base'); await page.click('#f button'); await page.waitForSelector('.msg.b .kb .btn', { timeout: 15000 }); if (!/routes? compared/i.test(await page.locator('#log').innerText())) fail(w, 'the bot reply has no route count'); await page.locator('.msg.b .kb .btn').last().click(); await review(page, w); },
   async discord(page, w) { await page.click('#f button[type=submit]'); await page.waitForSelector('.msg.b .kb .btn', { timeout: 15000 }); if (!(await page.locator('.embed .fields div').count())) fail(w, 'no embed fields'); await page.locator('.msg.b .kb button.btn').last().click(); await review(page, w); },
 };
 const widgetFlow = async (page, w) => { await page.waitForSelector('#venues table.t tbody tr', { timeout: 15000 }).catch(() => fail(w, 'no venue rows beside the widget')); if (!(await page.locator('#route .route').count())) fail(w, 'no route picture'); if (await page.locator('routerhouse-swap').evaluate((e) => e.shadowRoot.querySelectorAll('select').length)) fail(w, 'the widget draws a native select'); await page.locator('routerhouse-swap').evaluate((e) => e.shadowRoot.querySelector('.pick.tok').click()); if (!(await page.locator('routerhouse-swap').evaluate((e) => !e.shadowRoot.querySelector('.sheet').hidden && e.shadowRoot.querySelectorAll('.sheet .rows button').length > 1))) fail(w, 'the widget token picker did not open'); await page.locator('routerhouse-swap').evaluate((e) => e.shadowRoot.querySelector('.sheet .x').click()); };
@@ -64,7 +65,9 @@ async function review(page, w, needs = ['Router fee', 'Demo fee', 'Network fee',
   await d.locator('.btn.big').waitFor({ timeout: 15000 });
   const text = await d.innerText();
   for (const need of needs) if (!text.includes(need)) fail(w, `review sheet lacks "${need}"`);
-  let b = d.locator('.btn.big'); if (/Connect/.test(await b.innerText())) { await b.click(); await page.locator('dialog.sheet[open] .pick button').last().click(); b = sheetOpen(page).locator('.btn.big'); await page.waitForFunction(() => /Sign in my wallet/.test(document.querySelector('dialog.sheet[open] .btn.big')?.textContent ?? ''), null, { timeout: 15000 }); }
+  let b = d.locator('.btn.big'); if (/Connect/.test(await b.innerText())) { await b.click(); await page.locator('dialog.sheet[open] .pick button').last().click(); b = sheetOpen(page).locator('.btn.big'); await page.waitForFunction(() => /Sign in my wallet|does not hold enough/.test(document.querySelector('dialog.sheet[open]')?.textContent ?? ''), null, { timeout: 15000 }); }
+  // against the live API the test wallet holds nothing: the order is refused before signing, in plain words. That is the end state.
+  if (LIVE && /does not hold enough/.test(await sheetOpen(page).innerText())) { await sheetOpen(page).locator('.sheet-h .ib').click(); return; }
   await sheetOpen(page).locator('.btn.big').click();
   await page.waitForFunction(() => /closed the wallet without signing/.test(document.querySelector('dialog.sheet[open]')?.textContent ?? ''), null, { timeout: 15000 }).catch(() => fail(w, 'declining in the wallet did not end in the plain "nothing was sent" state'));
   await sheetOpen(page).locator('.sheet-h .ib').click();
@@ -83,7 +86,7 @@ for (const mode of MODES) for (const width of WIDTHS) for (const theme of mode =
     const w = `/${route}${route ? '/' : ''} ${width} ${theme} ${mode}`;
     const hosted = route === 'html' || route === 'html-widget' || route === 'vite' || route === 'nextjs';
     const page = await ctx.newPage(); const errs = [];
-    page.on('console', (m) => { if (m.type() === 'error' && !(mode !== 'live' && /ERR_CONNECTION_REFUSED/.test(m.text()))) errs.push(m.text().slice(0, 200)); });
+    page.on('console', (m) => { if (m.type() === 'error' && !(mode !== 'live' && /ERR_CONNECTION_REFUSED/.test(m.text())) && !(mode === 'live' && /status of (409|429) /.test(m.text()))) errs.push(m.text().slice(0, 200)); }); // live: the empty test wallet gets 409 INSUFFICIENT_BALANCE, a burst of checks can get 429 (the pages answer both in plain words)
     page.on('response', (r) => { if (r.status() >= 400 && r.url().startsWith(BASE)) errs.push(`${r.status()} ${r.url().slice(BASE.length)}`); });
     page.on('pageerror', (e) => errs.push('pageerror ' + String(e).slice(0, 200)));
     try {

@@ -124,6 +124,8 @@ export function shell(demo) {
     h('nav', { class: 'foot-n', 'aria-label': 'This demo' }, fl('grid', 'All demos', home), demo.folder ? fl('code', 'View code', `${REPO}/tree/main/examples/${demo.folder}`, true) : null,
       demo.folder ? h('button', { class: 'fl', type: 'button', onclick: () => useTemplate(demo) }, icon('layers'), 'Use this template') : null, fl('file', 'Docs', 'https://docs.routerhouse.xyz/', true), fl('home', 'routerhouse.xyz', 'https://routerhouse.xyz/', true)),
     h('p', { class: 'foot-r' }, icon('shield', 14), 'Real quotes and real swaps on mainnets. Router fee 0.15 % on venues outside Gully Core pools; demo fee 0.10 % on Solana. You sign in your own wallet; RouterHouse never holds a key. Swaps can lose money.'));
+  // every demo ends with what its template includes and the code to start from (a page can place its own #inc)
+  if (demo.folder && !document.getElementById('inc')) document.body.append(h('div', { class: 'wrap incwrap' }, includesPanel(demo, demo.snippet)));
   document.body.append(foot);
   document.body.classList.add('rh-ready');
   let timer;

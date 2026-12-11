@@ -8,7 +8,6 @@
   <link rel="icon" href="../demo-kit/favicon.svg">
   <link rel="stylesheet" href="../demo-kit/demo.css">
   <link rel="stylesheet" href="../swap/swap.css">
-  <script src="../demo-kit/routerhouse-widget.js" defer></script>
 </head>
 <body>
   <main class="wrap lay">
@@ -33,5 +32,7 @@
     <div id="inc" class="full"></div>
   </main>
   <script type="module" src="../frame.js"></script>
+  <!-- after the shell script (same order for defer and module scripts): the header is drawn before the widget, so nothing moves -->
+  <script src="../demo-kit/routerhouse-widget.js" defer></script>
 </body>
 </html>

@@ -3,8 +3,10 @@
 @media (min-width:960px){.lay{grid-template-columns:minmax(0,460px) minmax(0,1fr);gap:24px}}
 .form{gap:12px}
 .sum{min-height:196px;display:grid;gap:12px;align-content:start}
-.routebox{min-height:132px}
-#venues{min-height:200px}#checks{min-height:140px}#recent{min-height:40px}
+/* each panel has the room of a typical quote from the first paint (5 venues on Base), so a quote arriving moves nothing */
+.routebox{min-height:244px}
+#venues{min-height:436px}#checks{min-height:246px}#recent{min-height:40px}
+@media (min-width:960px){#venues{min-height:325px}#checks{min-height:168px}}
 .chartwrap{position:relative;height:200px;margin:12px}
 #chart{position:absolute;inset:0}
 .cnote{padding:0 12px 12px}
@@ -12,3 +14,4 @@
 .wbox routerhouse-swap{max-width:none;min-height:420px;display:block}
 .wbox .feesum{margin:0}
 .lay>.full{grid-column:1/-1;min-width:0}
+#hint{min-height:40px}@media (min-width:960px){#hint{min-height:20px}}

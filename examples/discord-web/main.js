@@ -33,7 +33,11 @@ async function run(name, options, text) { if (busy) return; busy = true; try { d
 
 const chainSel = $('c-chain');
 const tokMark = (sym) => () => { const c = chainOf(CHAINS[chainSel.value].id); const t = c && findToken(c.id, sym); return t ? tokenMark(t, 20) : null; };
-function fillTokens() { const t = Object.keys(TOKENS[chainSel.value]); choice($('c-sell'), t.map((s) => ({ value: s, label: s, mark: tokMark(s) })), 'Token you sell'); choice($('c-buy'), t.slice().reverse().map((s) => ({ value: s, label: s, mark: tokMark(s) })), 'Token you buy'); }
+function fillTokens() {
+  const t = Object.keys(TOKENS[chainSel.value]);
+  choice($('c-sell'), t.map((s) => ({ value: s, label: s, mark: tokMark(s) })), 'Token you sell'); const stable = (s) => /^(USDC|USDT|USDG|DAI)$/.test(s); const wrappedOf = (s) => s === 'W' + t[0];
+  // the buy list starts with a dollar stablecoin (selling the native coin for its own wrapped form is not a swap)
+  choice($('c-buy'), [...t.filter(stable), ...t.filter((s) => !stable(s) && s !== t[0] && !wrappedOf(s)), ...t.filter((s) => s === t[0] || wrappedOf(s))].map((s) => ({ value: s, label: s, mark: tokMark(s) })), 'Token you buy'); }
 choice(chainSel, Object.entries(CHAINS).map(([k, c]) => ({ value: k, label: c.name, mark: () => (chainOf(c.id) ? chainMark(chainOf(c.id), 20) : null) })), 'Chain');
 chainSel.addEventListener('change', fillTokens); fillTokens();
 $('f').addEventListener('submit', (e) => { e.preventDefault(); const o = { amount: $('c-amt').value.trim(), sell: $('c-sell').value, buy: $('c-buy').value, chain: chainSel.value }; run('quote', o, `/quote amount:${o.amount} sell:${o.sell} buy:${o.buy} chain:${o.chain}`); });

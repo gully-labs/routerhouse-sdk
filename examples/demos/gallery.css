@@ -20,3 +20,4 @@
 .shot .q{font:500 20px/28px var(--rh-mono)}
 .nf{max-width:480px;margin:48px auto;justify-items:start}
 @media (min-width:900px){.hero{grid-template-columns:minmax(0,1fr) 400px}.work{grid-template-columns:340px minmax(0,1fr);gap:24px}.open{padding:24px;position:sticky;top:72px}}
+.livebox{min-height:132px}

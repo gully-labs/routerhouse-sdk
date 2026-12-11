@@ -46,10 +46,11 @@ input, button { font: inherit; color: inherit; }
 .row .pick { flex: none; }
 .flip { justify-self: center; width: 44px; height: 44px; border-radius: 999px; border: 1px solid var(--rh-line); background: var(--rh-surface); cursor: pointer; margin: -14px 0; display: grid; place-items: center; position: relative; z-index: 1; color: var(--rh-ink-2); }
 .flip:hover { color: var(--rh-accent-text); border-color: var(--rh-line-2); }
-.facts { display: grid; gap: 4px; font-size: 12px; line-height: 16px; color: var(--rh-ink-2); }
+.facts { display: grid; gap: 4px; font-size: 12px; line-height: 16px; color: var(--rh-ink-2); align-content: start; min-height: 208px; }
 .facts div { display: flex; justify-content: space-between; gap: 8px; }
 .facts span:last-child { font-family: var(--rh-mono); text-align: right; }
-.venues { display: grid; gap: 2px; font-size: 12px; line-height: 16px; }
+.venues { display: grid; gap: 2px; font-size: 12px; line-height: 16px; align-content: start; min-height: 118px; }
+/* the quote's lines and up to four venues have their room from the first paint, so the card does not grow when a quote arrives */
 .venues .v { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; padding: 4px 8px; border-radius: 8px; }
 .venues .v.on { background: var(--rh-surface-2); }
 .venues .v span:nth-child(2), .venues .v span:nth-child(3) { font-family: var(--rh-mono); }

@@ -190,4 +190,8 @@ body{background-image:linear-gradient(color-mix(in srgb,var(--rh-line) 32%,trans
 .inp.choice{display:flex;align-items:center;gap:8px;cursor:pointer;text-align:left;font-family:var(--rh-text);font-weight:600}
 .inp.choice span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.inp.choice .ic{color:var(--rh-muted);flex:none}
 .inc{display:grid;gap:16px;container-type:inline-size}.inc-a,.inc-b{min-width:0}
-@media (min-width:960px){.full>.inc{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:24px;align-items:start}}
+@media (min-width:960px){.full>.inc,.incwrap>.inc{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:24px;align-items:start}}
+/* phones: the wallet button keeps its icon (and the wallet's own icon once connected), so the demo switcher keeps its name */
+@media (max-width:440px){.top .hb.p span{display:none}.top .hb.p{padding:0 12px}}
+@media (max-width:520px){.recent .rv{display:none}}
+.incwrap{padding-top:0}
