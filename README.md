@@ -1,3 +1,7 @@
+<p align="center">
+  <a href="https://routerhouse.xyz"><img src="brand/npm/repo.gif" width="960" alt="RouterHouse by Gully Core: routerhouse-sdk. SDKs, CLI, widget and starters for the RouterHouse swap API."></a>
+</p>
+
 # RouterHouse SDK
 
 Developer kit for **RouterHouse by Gully Core**: one swap API for Base, BNB Chain, Robinhood Chain, Kinetiq Elysium, Solana
@@ -43,7 +47,7 @@ Build on it anywhere:
 | WordPress | [`integrations/wordpress`](integrations/wordpress): a swap block and a shortcode |
 | Postman, Bruno | [`collections/`](collections), generated from the live OpenAPI spec |
 | Integration kits | [`docs/distribution/kits`](docs/distribution/kits): wallets, price comparers, trading bots, launchpads, portfolio apps |
-| AI agents | [`packages/mcp`](packages/mcp): the RouterHouse MCP server (hosted https://mcp.routerhouse.xyz/mcp, or `npx routerhouse mcp`) |
+| AI agents | [`AGENTS.md`](AGENTS.md), the agent skill [`skills/routerhouse`](skills/routerhouse) (`npx skills add docs.routerhouse.xyz`), and [`packages/mcp`](packages/mcp): the RouterHouse MCP server on your own computer (`npx routerhouse mcp`, stdio) |
 | Moving from Odos | [`docs/distribution/migrating-from-odos.md`](docs/distribution/migrating-from-odos.md) |
 | DefiLlama | [`integrations/defillama`](integrations/defillama): aggregator adapter, prepared |
 

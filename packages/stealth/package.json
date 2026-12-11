@@ -5,11 +5,12 @@
   "keywords": [
     "routerhouse",
     "stealth",
+    "stealth-address",
     "erc-5564",
     "erc-6538",
     "experimental"
   ],
-  "homepage": "https://docs.routerhouse.xyz/",
+  "homepage": "https://github.com/routerhouse/routerhouse-sdk/tree/main/packages/stealth#readme",
   "bugs": {
     "url": "https://github.com/routerhouse/routerhouse-sdk/issues"
   },

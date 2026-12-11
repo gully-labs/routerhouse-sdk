@@ -21,7 +21,7 @@ const PKGS = [
   { dir: 'packages/stealth', attw: false, allow: /^src\/[a-z]+\.js$/ },
 ];
 // create-routerhouse also ships templates/<name>/... (copies of examples/, no dot files, no tests: tools/sync-templates.mjs)
-const ALLOWED = /^(package\.json|README\.md|CHANGELOG\.md|LICENSE|dist\/[^/]+\.(js|cjs|d\.ts|d\.cts)|bin\/[^/]+\.mjs|templates\/[a-z]+\/([a-z0-9_-]+\/)*[A-Za-z0-9_][A-Za-z0-9_.-]*)$/;
+const ALLOWED = /^(package\.json|README\.md|CHANGELOG\.md|LICENSE|skills\/routerhouse\/(scripts\/)?[A-Za-z]+\.(md|mjs)|dist\/[^/]+\.(js|cjs|d\.ts|d\.cts)|bin\/[^/]+\.mjs|templates\/[a-z]+\/([a-z0-9_-]+\/)*[A-Za-z0-9_][A-Za-z0-9_.-]*)$/;
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 const npx = process.platform === 'win32' ? 'npx.cmd' : 'npx';
 const sh = (cmd, args, opts = {}) => execFileSync(cmd, args, { cwd: ROOT, encoding: 'utf8', shell: process.platform === 'win32', stdio: ['ignore', 'pipe', 'pipe'], ...opts });

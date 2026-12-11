@@ -1,24 +1,59 @@
+<!-- rh:head (shared: edit tools/readmes.mjs, then node tools/readmes.mjs) -->
+<p align="center">
+  <a href="https://routerhouse.xyz"><img src="https://routerhouse.xyz/brand/npm/sdk.gif" width="960" alt="RouterHouse by Gully Core: @routerhouse/sdk. TypeScript client for the RouterHouse swap API."></a>
+</p>
+<p align="center">
+  <a href="https://www.npmjs.com/package/@routerhouse/sdk"><img alt="npm" src="https://img.shields.io/npm/v/%40routerhouse%2Fsdk?label=npm&color=FD7716"></a>
+  <a href="https://github.com/routerhouse/routerhouse-sdk/blob/main/LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-0F0E0B"></a>
+  <a href="https://github.com/routerhouse/routerhouse-sdk/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/gully-labs/routerhouse-sdk/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://status.routerhouse.xyz"><img alt="Status page" src="https://img.shields.io/badge/status-status.routerhouse.xyz-0F0E0B"></a>
+</p>
+<!-- /rh:head -->
+
 # @routerhouse/sdk
 
-TypeScript client for the RouterHouse by Gully Core Order API (`https://api.routerhouse.xyz`). Browser, Node 18+, Bun,
-Deno, edge runtimes, React Native. ESM and CommonJS, with types. No dependencies.
+One swap API for Base, BNB Chain, Robinhood Chain, Kinetiq Elysium, Anubis and Solana: get a quote with every venue
+compared, then an order for your user's own wallet to sign.
+
+<!-- rh:whats-new -->
+**New in 0.2.0:** the first release on npm. See the [changelog](CHANGELOG.md).
+<!-- /rh:whats-new -->
+
+## Quickstart (30 seconds)
 
 ```sh
 npm install @routerhouse/sdk
 ```
 
-```ts
+```js
 import { RouterHouse, resolveToken, parseUnits, formatUnits } from '@routerhouse/sdk';
 
 const rh = new RouterHouse({ apiKey: process.env.GULLY_RPC_KEY }); // optional: your Gully RPC key
 const chains = await rh.getChains();                               // every chain RouterHouse serves, from the API
-const eth = resolveToken(8453, 'ETH', chains)!;
-const usdc = resolveToken(8453, 'USDC', chains)!;
+const eth = resolveToken(8453, 'ETH', chains);
+const usdc = resolveToken(8453, 'USDC', chains);
 
 const q = await rh.quote({ chainId: 8453, inputToken: eth.address, outputToken: usdc.address, amount: parseUnits('0.01', 18), slippageBps: 'auto' });
 console.log(formatUnits(q.outAmount, usdc.decimals), 'USDC');
 for (const v of q.venues) console.log(v.chosen ? '>' : ' ', v.name, v.outAmount); // every route the router compared
 ```
+
+Run it with Node 18 or newer (save as `quote.mjs`, then `node quote.mjs`). No key is needed to try it; a Gully RPC key
+(https://app.gullyrpc.xyz/dashboard/keys) raises the limits.
+
+## What you get
+
+- **Every venue compared.** Each quote lists the routes the router compared (`venues`), the one it chose, and why
+  (`ranking`: picked on what the user gets after the route's network fee).
+- **Orders for the user's wallet.** `order()` returns approvals and the swap, simulated from the taker; `batch: true`
+  gives one wallet batch for smart accounts. `executeOrder` runs it in the user's own wallet.
+- **Checks before signing.** `fairPrice` (the route against an independent price) and `safety` (transfer, sell-back and
+  liquidity checks) on every quote.
+- **Chains from the API.** Read at runtime, so a chain RouterHouse adds works with no SDK update.
+- **Runs anywhere.** Browser, Node 18+, Bun, Deno, edge runtimes, React Native. ESM and CommonJS, with types. No
+  dependencies. Typed errors with retries on 429 / 503.
+
+## Guide
 
 In a browser, `executeOrder` runs an order in the user's own wallet (RouterHouse never signs):
 
@@ -55,7 +90,6 @@ Any other wallet works through a `TransactionSender` (`sendTransaction({ to, dat
 - Outside venues pass through the fill router contract (https://docs.routerhouse.xyz/fees/); `GET /v1/chains/<id>/venues`
   says which venues a chain has.
 
-MIT.
 
 ## Not open yet
 
@@ -97,6 +131,36 @@ order settler, and its calldata carries exactly the terms the API returned (reci
 not a fill asset) is not sent here: after the fill arrives the recipient runs it with `executeOrder` on the destination
 chain (`order.destinationSwap.after`). Also: `rh.xchain.pairs()`, `rh.xchain.status(id, from, to)`.
 
----
 
-[routerhouse.xyz](https://routerhouse.xyz) · [Docs](https://docs.routerhouse.xyz) · [X](https://x.com/RouterHouse) · [Telegram](https://t.me/Router_House) · [GitHub](https://github.com/routerhouse)
+<!-- rh:foot (shared: edit tools/readmes.mjs, then node tools/readmes.mjs) -->
+## For AI agents
+
+- Build **unsigned** orders only. The user's own wallet signs and sends. RouterHouse never signs, and nothing here holds a key.
+- Never ask for, store or print a private key, seed phrase or wallet password.
+- Before the user signs, show the minimum out, the router fee, the fair-price verdict and the safety checks. Never
+  claim a route gives the top price: say it is the route RouterHouse chose from the venues it compared.
+- A feature that is not open yet answers `NOT_OPEN_YET`. Report it; do not work around it.
+- Agent skill: `npx skills add docs.routerhouse.xyz`. It also ships inside this package (`skills/routerhouse/SKILL.md`), so `npx skills sync` links it from `node_modules`.
+- Rules for agents in this repo: [AGENTS.md](https://github.com/routerhouse/routerhouse-sdk/blob/main/AGENTS.md). Plain-text docs for models: https://docs.routerhouse.xyz/llms.txt
+- MCP server on your own computer (stdio): `npx routerhouse mcp` ([`@routerhouse/mcp`](https://www.npmjs.com/package/@routerhouse/mcp)).
+
+## Links
+
+<p>
+  <a href="https://routerhouse.xyz"><img src="https://routerhouse.xyz/kit/mark/mark-roofline-on-light.svg" height="16" alt=""> Website</a> ·
+  <a href="https://docs.routerhouse.xyz/sdks/">Docs</a> ·
+  <a href="https://docs.routerhouse.xyz/api-reference/">API reference</a> ·
+  <a href="https://status.routerhouse.xyz">Status</a> ·
+  <a href="https://x.com/RouterHouse"><img src="https://routerhouse.xyz/marks/social/x-black.png" height="14" alt=""> X</a> ·
+  <a href="https://t.me/Router_House"><img src="https://routerhouse.xyz/marks/social/telegram.svg" height="14" alt=""> Telegram</a> ·
+  <a href="https://t.me/routerhousebot"><img src="https://routerhouse.xyz/marks/social/telegram.svg" height="14" alt=""> Bot</a> ·
+  <a href="https://github.com/routerhouse"><img src="https://routerhouse.xyz/marks/social/github-black.svg" height="14" alt=""> GitHub</a>
+</p>
+
+## Support and security
+
+Questions: the [Telegram channel](https://t.me/Router_House) or a [GitHub issue](https://github.com/routerhouse/routerhouse-sdk/issues). Security problems:
+write to team@gullylabs.xyz, not a public issue. Service health: https://status.routerhouse.xyz.
+
+MIT. RouterHouse by Gully Core.
+<!-- /rh:foot -->

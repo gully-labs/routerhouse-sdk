@@ -1,17 +1,21 @@
 {
   "name": "@routerhouse/mcp",
   "version": "0.2.0",
-  "description": "RouterHouse MCP server: swap quotes with the venue comparison, venues, status and UNSIGNED orders for AI agents. Hosted at https://mcp.routerhouse.xyz/mcp or local over stdio. Never signs.",
+  "description": "RouterHouse MCP server for AI agents: swap quotes with the venue comparison, venues, status and UNSIGNED orders, over stdio on your computer. Never signs.",
   "keywords": [
     "routerhouse",
     "mcp",
     "model-context-protocol",
+    "mcp-server",
     "ai-agents",
+    "ai",
+    "llm",
     "swap",
     "dex",
-    "aggregator"
+    "aggregator",
+    "defi"
   ],
-  "homepage": "https://docs.routerhouse.xyz/mcp/",
+  "homepage": "https://docs.routerhouse.xyz/ai-agents/",
   "bugs": {
     "url": "https://github.com/routerhouse/routerhouse-sdk/issues"
   },

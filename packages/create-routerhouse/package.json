@@ -4,12 +4,17 @@
   "description": "Start a RouterHouse by Gully Core project: npm create routerhouse@latest my-app. Templates: node (quote script), web (swap widget page), backend (quote, order, webhooks), nextjs, python, go.",
   "keywords": [
     "routerhouse",
-    "gully-core",
     "create",
     "starter",
-    "template"
+    "template",
+    "scaffold",
+    "swap",
+    "dex",
+    "nextjs",
+    "vite",
+    "telegram-bot"
   ],
-  "homepage": "https://docs.routerhouse.xyz/",
+  "homepage": "https://docs.routerhouse.xyz/sdks/",
   "bugs": {
     "url": "https://github.com/routerhouse/routerhouse-sdk/issues"
   },

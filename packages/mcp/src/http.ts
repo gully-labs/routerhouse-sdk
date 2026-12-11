@@ -65,7 +65,7 @@ export function createHttpHandler(o: HttpOptions = {}) {
   const lim = new Limiter(o.limit?.rps ?? 10, o.limit?.burst ?? 40);
   const info = {
     name: NAME, version: VERSION, transport: 'streamable-http', endpoint: '/mcp', stateless: true,
-    tools: TOOLS.map((t) => t.name), docs: 'https://docs.routerhouse.xyz/mcp/',
+    tools: TOOLS.map((t) => t.name), docs: 'https://docs.routerhouse.xyz/ai-agents/',
     note: 'Read-only: quotes, venues, status and UNSIGNED orders. Nothing is ever signed or sent. Add your Gully RPC key as the X-API-Key header for your plan\'s limits.',
   };
   return async (req: http.IncomingMessage, res: http.ServerResponse) => {

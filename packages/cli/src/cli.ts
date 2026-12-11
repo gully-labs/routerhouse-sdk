@@ -5,7 +5,7 @@
 import { readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { RouterHouse, RouterHouseError, SignedOrders, type Quote, resolveSolanaToken, SOLANA_TOKENS, resolveToken, tokensFor, chainName, parseUnits, formatUnits, bps, FALLBACK_CHAINS, DEFAULT_BASE_URL, type Address, type Hex, type ChainIdentity } from '@routerhouse/sdk';
-import { styleFor, banner, header, hint, accent, muted, type Style } from './brand.js';
+import { styleFor, header, hint, accent, muted, welcome, type Style } from './brand.js';
 import { configPath, readSettings, writeSettings, removeSettingsFile, resolveKey, scrub, type Settings } from './config.js';
 
 export const VERSION: string = (() => {
@@ -54,7 +54,7 @@ const usage = () => `Usage: routerhouse <command> [options]   (short name: rh)
   stocks  list --chain robinhood                tokenised stocks with the issuer's rules; says if stock orders are open
   stocks  quote --chain robinhood --token NVDA [--side buy|sell] [--usd 100]
   venue check --chain elysium --address 0x...  NOT OPEN YET: venue checks (open with the venue registry)
-  mcp     [--http [--port 3333]]               the RouterHouse MCP server for AI agents (stdio; hosted: https://mcp.routerhouse.xyz/mcp)
+  mcp     [--http [--port 3333]]               the RouterHouse MCP server for AI agents, on this computer (stdio)
   orders  status <lim_...|dca_...>             NOT OPEN YET: a signed limit order or DCA schedule (status, fills, cancel tx)
   orders  list --chain <name> --maker 0x... [--dca]   NOT OPEN YET: your key's signed orders for a maker
   orders  typed-data --chain <name>            NOT OPEN YET: what a wallet signs for a limit order
@@ -87,6 +87,15 @@ export function parseArgs(argv: string[]): { cmd: string; pos: string[]; f: Reco
 }
 
 class Usage extends Error {}
+
+/** First steps under the welcome screen (bare `routerhouse`). */
+const firstSteps = (st: Style) => [
+  'Start here:',
+  `  ${accent(st, 'routerhouse quote --chain base --in ETH --out USDC --amount 0.01')}`,
+  `  ${accent(st, 'routerhouse chains')}            ${muted(st, 'every chain the API serves')}`,
+  `  ${accent(st, 'routerhouse doctor')}            ${muted(st, 'check Node, the API, your key')}`,
+  `  ${accent(st, 'routerhouse --help')}            ${muted(st, 'all commands')}`,
+].join('\n');
 
 /** The fair-price line and the pre-sign safety lines, plain words, as the API gives them. */
 export function fairSafetyLines(q: { fairPrice?: Quote['fairPrice']; safety?: Quote['safety']; tradable?: boolean; tradableReason?: string | null }): Array<{ text: string; strong?: boolean }> {
@@ -159,7 +168,9 @@ export async function run(argv: string[], outOrEnv?: ((s: string) => void) | Run
   if (f.version || cmd === 'version') { out(json ? JSON.stringify({ version: VERSION }) : VERSION); return 0; }
   if (cmd === 'help' || f.help) {
     if (json) { out(JSON.stringify({ version: VERSION, docs: 'https://docs.routerhouse.xyz' })); return 0; }
-    out(`${banner(st, VERSION)}\n\n${usage()}`);
+    // bare `routerhouse`: the welcome screen and the first steps; `--help` / `help`: the compact command list
+    if (argv.length === 0) { out(`${welcome(st, VERSION)}\n\n${firstSteps(st)}`); return 0; }
+    out(`${header(st)} ${muted(st, `v${VERSION}`)}\n\n${usage()}`);
     return 0;
   }
 
@@ -173,7 +184,7 @@ export async function run(argv: string[], outOrEnv?: ((s: string) => void) | Run
   try { rh = re.client ?? new RouterHouse({ apiKey: key, baseUrl, fetch: re.fetch }); } catch (e) { out(`error: ${scrub((e as Error).message, key)}`); return 1; }
   if (cmd === 'mcp') {
     // The RouterHouse MCP server (stdio by default; --http for a local HTTP endpoint). stdout belongs to the protocol:
-    // nothing else is printed. Same tools as the hosted https://mcp.routerhouse.xyz/mcp. Never signs.
+    // nothing else is printed. Never signs.
     const { runMcpCli } = await import('@routerhouse/mcp');
     await runMcpCli(argv.slice(argv.indexOf('mcp') + 1), { ...env, ROUTERHOUSE_API_KEY: key, ROUTERHOUSE_BASE_URL: baseUrl });
     return MCP_RUNNING;
@@ -289,7 +300,7 @@ export async function run(argv: string[], outOrEnv?: ((s: string) => void) | Run
       }
       writeSettings(cfgPath, n);
       if (json) return out(JSON.stringify({ settingsFile: cfgPath, chain: n.chain ?? null, baseUrl: n.baseUrl ?? DEFAULT_BASE_URL, key: n.apiKey ? 'saved' : source ? source : 'not set' })), 0;
-      if (st.color) out(banner(st, VERSION) + '\n');
+      out(welcome(st, VERSION) + '\n');
       out(`settings saved: ${cfgPath}`);
       out(`default chain ${n.chain ?? 'none (pass --chain)'}; API ${n.baseUrl ?? DEFAULT_BASE_URL}; key ${n.apiKey ? 'saved' : source ? `from ${source}` : 'not set (a small per-IP limit applies)'}`);
       next(n.apiKey || source ? 'routerhouse doctor' : 'routerhouse keys set < key.txt   (a Gully RPC key from https://app.gullyrpc.xyz/dashboard/keys)');
@@ -349,7 +360,7 @@ export async function run(argv: string[], outOrEnv?: ((s: string) => void) | Run
       }
       const ok = checks.every((c) => c.ok);
       if (json) return out(JSON.stringify({ ok, version: VERSION, checks })), ok ? 0 : 1;
-      head();
+      out(welcome(st, VERSION) + '\n');
       for (const c of checks) out(`${c.ok ? accent(st, 'ok ') : 'NO '} ${c.name.padEnd(13)} ${c.detail}`);
       out(ok ? 'all good' : 'something needs a look (see NO above)');
       if (ok) next('routerhouse quote --chain base --in ETH --out USDC --amount 0.01');

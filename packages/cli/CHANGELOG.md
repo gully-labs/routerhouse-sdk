@@ -4,6 +4,10 @@
 
 - Released together with @routerhouse/sdk 0.2.0 (every live API path).
 - `routerhouse orders ...` and `venue check` print "not open yet"; stock wording follows `tradable`.
+- `routerhouse` with no command, `init` and `doctor` open with a welcome screen: the Roofline mark in kit colours (plain
+  on NO_COLOR, pipes and `--no-color`; never with `--json`), what RouterHouse does, and links (website, docs, status, X,
+  Telegram channel, bot, GitHub). `--help` stays a compact command list. The help no longer names a hosted MCP address
+  (none is live).
 
 ## 0.1.0 (never published)
 

@@ -4,13 +4,23 @@
   "description": "RouterHouse by Gully Core swap widget and Kit parts (token picker, chain picker, route viewer, order status, fee preview): script tags or React components. Never signs for the user.",
   "keywords": [
     "routerhouse",
-    "gully-core",
     "swap",
+    "dex",
+    "dex-aggregator",
+    "aggregator",
+    "router",
+    "defi",
+    "web3",
     "widget",
+    "swap-widget",
     "web-component",
-    "dex"
+    "custom-element",
+    "react",
+    "embed",
+    "base",
+    "bnb"
   ],
-  "homepage": "https://docs.routerhouse.xyz/",
+  "homepage": "https://docs.routerhouse.xyz/widget/",
   "bugs": {
     "url": "https://github.com/routerhouse/routerhouse-sdk/issues"
   },
