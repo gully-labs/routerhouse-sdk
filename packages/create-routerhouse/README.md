@@ -23,10 +23,11 @@ Start a RouterHouse app in one command: a quote script, a swap page, a backend, 
 ```sh
 npm create routerhouse@latest my-app
 cd my-app
-node quote.mjs
+BUY=0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913 npm run quote   # USDC on Base
 ```
 
-The default template quotes 0.01 ETH to USDC on Base against the live API and prints every venue it compared.
+The default template quotes 0.001 ETH for the token in `BUY` on Base against the live API and prints every venue it
+compared (`CHAIN`, `SELL`, `AMOUNT` in the smallest unit; see `.env.example`).
 
 ## Templates
 
