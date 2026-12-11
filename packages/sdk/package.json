@@ -14,7 +14,8 @@
     "bnb",
     "robinhood-chain",
     "elysium",
-    "anubis"
+    "anubis",
+    "solana"
   ],
   "homepage": "https://docs.routerhouse.xyz/",
   "bugs": {

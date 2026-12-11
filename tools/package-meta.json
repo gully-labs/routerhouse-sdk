@@ -12,7 +12,9 @@
     "packages/widget": "https://docs.routerhouse.xyz/",
     "packages/react-native": "https://docs.routerhouse.xyz/",
     "packages/cli": "https://docs.routerhouse.xyz/",
-    "packages/create-routerhouse": "https://docs.routerhouse.xyz/"
+    "packages/create-routerhouse": "https://docs.routerhouse.xyz/",
+    "packages/mcp": "https://docs.routerhouse.xyz/mcp/",
+    "packages/stealth": "https://docs.routerhouse.xyz/"
   },
   "keywords": {
     "packages/sdk": [
@@ -66,6 +68,27 @@
       "create",
       "starter",
       "template"
+    ],
+    "packages/mcp": [
+      "routerhouse",
+      "mcp",
+      "model-context-protocol",
+      "ai-agents",
+      "swap",
+      "dex",
+      "aggregator"
+    ],
+    "packages/stealth": [
+      "routerhouse",
+      "stealth",
+      "erc-5564",
+      "erc-6538",
+      "experimental"
     ]
+  },
+  "enginesFor": {
+    "packages/mcp": {
+      "node": ">=20"
+    }
   }
 }

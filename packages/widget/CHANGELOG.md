@@ -1,6 +1,6 @@
 # Changelog: @routerhouse/widget
 
-## 0.2.0 (unreleased)
+## 0.2.0 (first upload to npm)
 
 - `lock="buy"` / `lock="pair"` on `<routerhouse-swap>`: the visitor cannot change the locked token(s) or the chain; the
   locked side shows as a fixed label with a lock mark.

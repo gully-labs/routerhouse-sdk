@@ -1,6 +1,11 @@
 # Changelog: create-routerhouse
 
-## 0.1.0 (unreleased)
+## 0.2.0 (first upload to npm; 0.1.0 was never published)
+
+- Released together with @routerhouse/sdk 0.2.0 (every live API path).
+- New projects ask `@routerhouse/sdk ^0.2.0` and widget `0.2` once those are on npm (`PUBLISHED`).
+
+## 0.1.0 (never published)
 
 First release. See the package README and https://docs.routerhouse.xyz.
 

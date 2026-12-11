@@ -17,6 +17,8 @@ const PKGS = [
   { dir: 'packages/mcp', attw: false },
   { dir: 'packages/cli', attw: false },
   { dir: 'packages/create-routerhouse', attw: false },
+  // experimental, published on the npm dist-tag `experimental` only; plain JS sources (no build)
+  { dir: 'packages/stealth', attw: false, allow: /^src\/[a-z]+\.js$/ },
 ];
 // create-routerhouse also ships templates/<name>/... (copies of examples/, no dot files, no tests: tools/sync-templates.mjs)
 const ALLOWED = /^(package\.json|README\.md|CHANGELOG\.md|LICENSE|dist\/[^/]+\.(js|cjs|d\.ts|d\.cts)|bin\/[^/]+\.mjs|templates\/[a-z]+\/([a-z0-9_-]+\/)*[A-Za-z0-9_][A-Za-z0-9_.-]*)$/;
@@ -37,7 +39,7 @@ for (const p of PKGS) {
   for (const s of ['preinstall', 'install', 'postinstall', 'prepare']) if (pkg.scripts?.[s]) bad('scripts', `has a ${s} script`);
   for (const k of ['license', 'repository', 'homepage', 'bugs', 'author', 'engines', 'description', 'keywords']) if (!pkg[k]) bad('files', `package.json lacks ${k}`);
   const packed = JSON.parse(sh(npm, ['pack', '--json', '--pack-destination', out, '-w', pkg.name]))[0];
-  for (const f of packed.files) if (!ALLOWED.test(f.path)) bad('files', `ships ${f.path}`);
+  for (const f of packed.files) if (!ALLOWED.test(f.path) && !p.allow?.test(f.path)) bad('files', `ships ${f.path}`);
   for (const need of ['README.md', 'LICENSE', 'CHANGELOG.md']) if (!packed.files.some((f) => f.path === need)) bad('files', `does not ship ${need}`);
   const tgz = join(out, packed.filename);
   try { sh(npx, ['publint', '--strict', tgz]); } catch (e) { bad('publint', `publint: ${(e.stdout || e.message).trim()}`); }

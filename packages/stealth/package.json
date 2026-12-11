@@ -2,36 +2,47 @@
   "name": "@routerhouse/stealth",
   "version": "0.2.0-experimental.0",
   "description": "EXPERIMENTAL and switched off (STEALTH_ENABLED = false): ERC-5564 stealth addresses (scheme 1, secp256k1 with view tags) and the ERC-6538 registry. Not open yet on RouterHouse; nothing in the RouterHouse app, widget or client uses it.",
-  "license": "MIT",
-  "type": "module",
-  "main": "./src/index.js",
-  "exports": {
-    ".": "./src/index.js"
-  },
-  "scripts": {
-    "test": "node --test test/*.test.mjs"
-  },
-  "engines": {
-    "node": ">=18"
-  },
-  "dependencies": {
-    "@noble/curves": "1.9.7",
-    "@noble/hashes": "1.8.0"
-  },
-  "files": [
-    "src",
-    "README.md",
-    "LICENSE"
-  ],
-  "publishConfig": {
-    "access": "public",
-    "tag": "experimental"
-  },
   "keywords": [
     "routerhouse",
     "stealth",
     "erc-5564",
     "erc-6538",
     "experimental"
-  ]
+  ],
+  "homepage": "https://docs.routerhouse.xyz/",
+  "bugs": {
+    "url": "https://github.com/gully-labs/routerhouse-sdk/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gully-labs/routerhouse-sdk.git",
+    "directory": "packages/stealth"
+  },
+  "license": "MIT",
+  "author": "Gully Labs <team@gullylabs.xyz> (https://gullylabs.xyz)",
+  "type": "module",
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "files": [
+    "src",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@noble/curves": "1.9.7",
+    "@noble/hashes": "1.8.0"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "experimental"
+  }
 }
