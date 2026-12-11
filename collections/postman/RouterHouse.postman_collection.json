@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "RouterHouse API",
-    "description": "Quotes, ready-to-sign swap transactions (with their approval steps) and transaction status. Every quote is judged against an independent price (fairPrice) and carries pre-sign checks (safety); tokenised stocks are quoted with the issuer rules (trading opens after audit and counsel). Free to integrate. Keys are Gully RPC keys (one key, one plan); without a key a small per-IP limit applies. Every quote lists the venues it compared. A key may carry an allowed-origins list (Gully RPC dashboard): browser calls from other sites get 403 ORIGIN_NOT_ALLOWED. Routes at outside venues pass through GullyCoreFillRouter. Integrator fees are not supported yet. Webhooks: signed order.filled / order.failed / order.expired events per key.\n\nGenerated from https://api.routerhouse.xyz/openapi.json (spec 1.0.0). No key is needed for quotes and orders (keyless limit applies); set the apiKey variable to a Gully RPC key for more and for webhooks. Orders are unsigned: the taker's own wallet signs.",
+    "description": "Quotes, ready-to-sign swap transactions (with their approval steps) and transaction status. Every quote is judged against an independent price (fairPrice) and carries pre-sign checks (safety); tokenised stocks are quoted with the issuer rules and their orders are judged against the stock's own reference (refused beyond the limit, never without a reference). Free to integrate. Keys are Gully RPC keys (one key, one plan); without a key a small per-IP limit applies. Every quote lists the venues it compared. A key may carry an allowed-origins list (Gully RPC dashboard): browser calls from other sites get 403 ORIGIN_NOT_ALLOWED. Routes at outside venues pass through GullyCoreFillRouter. Integrator fees are not supported yet. Webhooks: signed order.filled / order.failed / order.expired events per key.\n\nGenerated from https://api.routerhouse.xyz/openapi.json (spec 1.0.0). No key is needed for quotes and orders (keyless limit applies); set the apiKey variable to a Gully RPC key for more and for webhooks. Orders are unsigned: the taker's own wallet signs.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -325,7 +325,7 @@
           "name": "Tokenised stocks on one chain, with the issuer's rules",
           "request": {
             "method": "GET",
-            "description": "Quotes only: stock trading through RouterHouse opens after audit and counsel.",
+            "description": "The stock tokens on one chain with the issuer's rules, and whether orders are open (tradable). Orders go through /v1/order; each is judged against the stock's reference and simulated from the taker.",
             "header": [
               {
                 "key": "Accept",
@@ -400,6 +400,49 @@
                   "value": "100",
                   "description": "Trade size in dollars",
                   "disabled": true
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "tokens",
+      "item": [
+        {
+          "name": "Coin facts for a token (widgets and coin cards)",
+          "request": {
+            "method": "GET",
+            "description": "Name, symbol, decimals and logo; the USD price (a reference price for well-known tokens, else the Gully Core index, else a $20 RouterHouse buy quote with the router fee taken off); market cap = price x total supply (fully diluted); the depth of the pool the route delivers the token from, with thin = under $500; a 24 h price series (the Gully Core pool's own trades, else RouterHouse quote prices sampled when the coin is looked at); the 24 h change once a point 20-30 h old exists; and whether the route is a launchpad bonding curve. A number that cannot be read is null (unpriced = true), never zero or a sample. Cached 30 s. EVM chains only.",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/v1/tokens/:chainId/:address",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "tokens",
+                ":chainId",
+                ":address"
+              ],
+              "variable": [
+                {
+                  "key": "chainId",
+                  "value": "8453"
+                },
+                {
+                  "key": "address",
+                  "value": ""
                 }
               ]
             }
@@ -497,6 +540,632 @@
                 {
                   "key": "tx",
                   "value": "{{tx}}"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "prices",
+      "item": [
+        {
+          "name": "Prices from RouterHouse's references",
+          "request": {
+            "method": "GET",
+            "description": "The same references the fair-price guard uses: Cairn on Kinetiq Elysium while its feed is fresh, the Gully Core price service, stablecoins at $1 with a depeg check. A number read from a Chainlink feed is never republished (the native coin then shows CoinGecko's own reading). A token with no reference is priced through the router (a $20 buy, fees included) and labelled route. A stale reference = usd null with a reason.",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/v1/prices?chainId=8453&tokens=",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "prices"
+              ],
+              "query": [
+                {
+                  "key": "chainId",
+                  "value": "8453",
+                  "description": "Base 8453, BNB Chain 56, Robinhood Chain 4663, Kinetiq Elysium 99901 (Gully Core pools only), Anubis 6714, or \"solana\" (alias: chain=solana). On Solana the token parameters are base58 mints (inputMint, outputMint), the taker is userPublicKey, and the answer is a SolanaQuote / SolanaOrder."
+                },
+                {
+                  "key": "tokens",
+                  "value": "",
+                  "description": "1 to 20 comma-separated token addresses (0x000…000 = the native coin; Solana: mints)"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Automatic checks of one token (the public /safety page)",
+          "request": {
+            "method": "GET",
+            "description": "The pre-sign checks of a buy (transfer cut or blocked sell in a simulation, selling straight back, pool depth, Gully test token) plus the contract: published source code (Sourcify), owner, upgradeable proxy, functions that can change the token. Solana: mint and freeze authority, Token-2022 extensions, a round trip. Each check passed, found something, or did not run. It never says a token is safe. /v1/safety/{chainId}/{token}/card.png is the share card (1200 x 630 PNG). Cached 5 minutes per token; its own small per-address limit.",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/v1/safety/:chainId/:token",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "safety",
+                ":chainId",
+                ":token"
+              ],
+              "variable": [
+                {
+                  "key": "chainId",
+                  "value": "8453"
+                },
+                {
+                  "key": "token",
+                  "value": "{{stockToken}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Price alerts of your key",
+          "request": {
+            "method": "GET",
+            "description": "",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "apikey",
+              "apikey": [
+                {
+                  "key": "key",
+                  "value": "X-API-Key",
+                  "type": "string"
+                },
+                {
+                  "key": "value",
+                  "value": "{{apiKey}}",
+                  "type": "string"
+                },
+                {
+                  "key": "in",
+                  "value": "header",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/v1/alerts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "alerts"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Add a price alert (delivered as a signed price.alert webhook)",
+          "request": {
+            "method": "POST",
+            "description": "type above / below a USD price (usd), or move: pct percent within windowMin minutes (15, 60, 240, 1440), direction up / down / either. repeat: true fires again after the price has gone 1 % back across the line (above / below); a move alert waits one window between firings. At most 100 per key. Checked once a minute; a stale price never fires. Add an endpoint with the price.alert event to receive them. Gully ID accounts use the RouterHouse app (/v1/account/alerts) and get them in the RouterHouse bot.",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "apikey",
+              "apikey": [
+                {
+                  "key": "key",
+                  "value": "X-API-Key",
+                  "type": "string"
+                },
+                {
+                  "key": "value",
+                  "value": "{{apiKey}}",
+                  "type": "string"
+                },
+                {
+                  "key": "in",
+                  "value": "header",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/v1/alerts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "alerts"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "One alert and its last firings",
+          "request": {
+            "method": "GET",
+            "description": "",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "apikey",
+              "apikey": [
+                {
+                  "key": "key",
+                  "value": "X-API-Key",
+                  "type": "string"
+                },
+                {
+                  "key": "value",
+                  "value": "{{apiKey}}",
+                  "type": "string"
+                },
+                {
+                  "key": "in",
+                  "value": "header",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/v1/alerts/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "alerts",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{webhookId}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Pause or resume (state), or change the note",
+          "request": {
+            "method": "PATCH",
+            "description": "",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "apikey",
+              "apikey": [
+                {
+                  "key": "key",
+                  "value": "X-API-Key",
+                  "type": "string"
+                },
+                {
+                  "key": "value",
+                  "value": "{{apiKey}}",
+                  "type": "string"
+                },
+                {
+                  "key": "in",
+                  "value": "header",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/v1/alerts/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "alerts",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{webhookId}}"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "deleteAlert",
+          "request": {
+            "method": "DELETE",
+            "description": "",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "apikey",
+              "apikey": [
+                {
+                  "key": "key",
+                  "value": "X-API-Key",
+                  "type": "string"
+                },
+                {
+                  "key": "value",
+                  "value": "{{apiKey}}",
+                  "type": "string"
+                },
+                {
+                  "key": "in",
+                  "value": "header",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/v1/alerts/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "alerts",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{webhookId}}"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "portfolio",
+      "item": [
+        {
+          "name": "Balances in USD and RouterHouse trade history for one wallet",
+          "request": {
+            "method": "GET",
+            "description": "Public: any address. Balances of the native coin, the chain's reference tokens and every token the wallet traded through RouterHouse (plus tokens=). Unpriced tokens are listed and not counted in the total; Thin = under $500 in the pool that prices it. fills = swaps routed through RouterHouse (fill router Filled events; on Solana, the router fee paid to the RouterHouse fee wallet), with their dollar value when read. pnl is shown only where the cost is known. One read per address every 2 s.",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/v1/portfolio/:address",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "portfolio",
+                ":address"
+              ],
+              "query": [
+                {
+                  "key": "chainId",
+                  "value": "8453",
+                  "description": "Only this chain",
+                  "disabled": true
+                },
+                {
+                  "key": "tokens",
+                  "value": "",
+                  "description": "Up to 10 more token addresses to read",
+                  "disabled": true
+                }
+              ],
+              "variable": [
+                {
+                  "key": "address",
+                  "value": ""
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Wallets your key follows",
+          "request": {
+            "method": "GET",
+            "description": "",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "apikey",
+              "apikey": [
+                {
+                  "key": "key",
+                  "value": "X-API-Key",
+                  "type": "string"
+                },
+                {
+                  "key": "value",
+                  "value": "{{apiKey}}",
+                  "type": "string"
+                },
+                {
+                  "key": "in",
+                  "value": "header",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/v1/follows",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "follows"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Follow a wallet: its swaps on any venue arrive as signed wallet.swap webhooks, each with a copy you confirm yourself",
+          "request": {
+            "method": "POST",
+            "description": "chainId, address, optional nickname (yours, never shown as who owns it), sizing { mode: usd, value } or { mode: pct, value } (a share of your own balance: give wallet), slippageBps (10..1000, default 100). At most 10 wallets per chain, 100 per key, 20 alerts an hour. Swaps are read from chain data (EVM: the wallet's token transfers per transaction; Solana: its parsed transactions through the public Solana RPC). Each event carries copy: a link to app.routerhouse.xyz with the pair and amount filled in, and unsigned /v1/order parameters. Nothing trades by itself; no session key.",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "apikey",
+              "apikey": [
+                {
+                  "key": "key",
+                  "value": "X-API-Key",
+                  "type": "string"
+                },
+                {
+                  "key": "value",
+                  "value": "{{apiKey}}",
+                  "type": "string"
+                },
+                {
+                  "key": "in",
+                  "value": "header",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/v1/follows",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "follows"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "unfollowWallet",
+          "request": {
+            "method": "DELETE",
+            "description": "",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "apikey",
+              "apikey": [
+                {
+                  "key": "key",
+                  "value": "X-API-Key",
+                  "type": "string"
+                },
+                {
+                  "key": "value",
+                  "value": "{{apiKey}}",
+                  "type": "string"
+                },
+                {
+                  "key": "in",
+                  "value": "header",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/v1/follows/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "follows",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{webhookId}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "A wallet's recent swaps on any venue, read from chain data",
+          "request": {
+            "method": "GET",
+            "description": "EVM: the last hours (1..72, at most about 20,000 blocks) of the wallet's token transfers grouped per transaction; Solana: its last 25 transactions. USD at today's price when this answer was read (said in usdBasis). Public; cached a minute; its own per-address limit.",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/v1/wallets/:address/swaps",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "wallets",
+                ":address",
+                "swaps"
+              ],
+              "query": [
+                {
+                  "key": "chainId",
+                  "value": "8453",
+                  "description": "Only this chain",
+                  "disabled": true
+                },
+                {
+                  "key": "hours",
+                  "value": "24",
+                  "description": "How far back (EVM)",
+                  "disabled": true
+                }
+              ],
+              "variable": [
+                {
+                  "key": "address",
+                  "value": ""
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Wallets by realised results on swaps routed through RouterHouse",
+          "request": {
+            "method": "GET",
+            "description": "Average cost, every fill valued in dollars when RouterHouse read it (within minutes). A sale whose buy RouterHouse did not see has an unknown cost and is not counted (costUnknownFills). Past results say nothing about the future; nothing here says who owns a wallet.",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/v1/leaderboard",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "leaderboard"
+              ],
+              "query": [
+                {
+                  "key": "days",
+                  "value": "7",
+                  "description": "Window",
+                  "disabled": true
                 }
               ]
             }
@@ -612,7 +1281,7 @@
           "name": "Add an endpoint (the signing secret is answered once)",
           "request": {
             "method": "POST",
-            "description": "Public https URLs only; at most 5 per key. Events default to all three.",
+            "description": "Public https URLs only; at most 5 per key. Events default to all five (order.filled, order.failed, order.expired, price.alert, wallet.swap).",
             "header": [
               {
                 "key": "Accept",
@@ -655,7 +1324,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"url\": \"https://example.com/routerhouse-webhook\",\n  \"events\": [\n    \"order.filled\",\n    \"order.failed\",\n    \"order.expired\"\n  ]\n}",
+              "raw": "{\n  \"url\": \"https://example.com/routerhouse-webhook\",\n  \"events\": [\n    \"order.filled\",\n    \"order.failed\",\n    \"order.expired\",\n    \"price.alert\",\n    \"wallet.swap\"\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -768,7 +1437,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"events\": [\n    \"order.filled\",\n    \"order.failed\",\n    \"order.expired\"\n  ]\n}",
+              "raw": "{\n  \"events\": [\n    \"order.filled\",\n    \"order.failed\",\n    \"order.expired\",\n    \"price.alert\",\n    \"wallet.swap\"\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"

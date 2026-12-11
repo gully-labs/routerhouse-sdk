@@ -6,6 +6,7 @@ quotes only: it never holds a key, never signs and never sends. A starting point
 ```bash
 node bot.mjs                                        # 0.01 ETH -> USDC on Base every 30 s
 PAIR=BNB/USDT CHAIN=56 AMOUNT=0.1 ABOVE=600 node bot.mjs
+PAIR=ETH/USDG CHAIN=4663 node bot.mjs               # Robinhood Chain;  PAIR=HYPE/USDC CHAIN=99901 = Kinetiq Elysium
 ONCE=1 node bot.mjs                                 # one quote, then exit
 ```
 

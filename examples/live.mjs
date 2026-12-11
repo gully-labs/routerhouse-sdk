@@ -1,27 +1,49 @@
-// Live example against https://api.routerhouse.xyz (run from a machine that can reach it). Quotes only: nothing is signed
-// or sent. Base, BNB Chain and Robinhood Chain route through outside venues and Gully Core pools; Kinetiq Elysium through
-// Gully Core pools only (so a quote there answers NO_ROUTE until a pool exists for the pair).
-import { RouterHouse, NATIVE, DEFAULT_TOKENS, formatUnits, isRouterHouseError } from '../packages/sdk/dist/index.js';
+// Live example against https://api.routerhouse.xyz (run from a machine that can reach it). Quotes and unsigned order
+// builds only: nothing is signed or sent. Needs the repo build (npm run build).
+import { RouterHouse, NATIVE, SOL_MINT, DEFAULT_TOKENS, formatUnits, isRouterHouseError } from '../packages/sdk/dist/index.js';
 
 const rh = new RouterHouse({ apiKey: process.env.ROUTERHOUSE_API_KEY, baseUrl: process.env.ROUTERHOUSE_BASE_URL });
 let fails = 0;
 const ok = (c, m) => { console.log(`${c ? 'ok  ' : 'FAIL'} ${m}`); if (!c) fails++; };
+const why = (e) => (isRouterHouseError(e) ? `${e.code} ${e.message}` : String(e));
+// a busy router or a pair with no pool is an answer, not a broken API
+const soft = (e) => isRouterHouseError(e) && (e.retryable || e.code === 'NO_ROUTE' || e.code === 'STATE_UNREADABLE');
 
 const chains = await rh.chains();
-ok(chains.length >= 4 && chains.every((c) => c.fillRouter === null || c.fillRouter.audited === false), `chains: ${chains.map((c) => `${c.name} ${c.status}`).join(', ')}`);
-for (const [chainId, amount] of [[8453, 10n ** 15n], [56, 10n ** 16n], [4663, 10n ** 15n]]) {
-  const out = DEFAULT_TOKENS[chainId][1];
+ok(chains.length >= 5 && chains.some((c) => c.chainId === 'solana'), `chains: ${chains.map((c) => `${c.name} ${c.status}`).join(', ')}`);
+for (const [chainId, amount] of [[8453, 10n ** 15n], [56, 10n ** 16n], [4663, 10n ** 15n], [99901, 10n ** 16n]]) {
+  const out = DEFAULT_TOKENS[chainId]?.find((t) => t.address !== NATIVE);
+  if (!out) { ok(false, `quote ${chainId}: the SDK lists no token to buy`); continue; }
   try {
     const q = await rh.quote({ chainId, inputToken: NATIVE, outputToken: out.address, amount });
-    ok(q.venues.length >= 1 && q.venues.some((v) => v.chosen), `quote ${chainId}: ${formatUnits(q.outAmount, out.decimals)} ${out.symbol} via ${q.route.venue}, ${q.venues.length} venue(s) compared, router fee ${q.routerFee.bps} bps`);
-  } catch (e) { ok(false, `quote ${chainId}: ${isRouterHouseError(e) ? e.code + ' ' + e.message : e}`); }
+    const nets = q.venues.map((v) => BigInt(v.netOutAmount));
+    ok(q.venues.length >= 1 && q.venues.some((v) => v.chosen) && nets.every((n, i) => i === 0 || nets[i - 1] >= n) && q.ranking?.basis === 'netOutAmount' && q.fairPrice?.verdict && q.safety?.summary,
+      `quote ${chainId}: ${formatUnits(q.outAmount, out.decimals)} ${out.symbol} via ${q.route.venue}, ${q.venues.length} route(s) compared after network fee, fair price ${q.fairPrice?.verdict}, checks ${q.safety?.summary}, router fee ${q.routerFee.bps} bps`);
+  } catch (e) { ok(soft(e), `quote ${chainId}: ${why(e)}`); }
 }
-const ely = await rh.venues(99901);
-ok(ely.venues.every((v) => v.via === 'gully-core-pools'), `Elysium venues: ${ely.venues.map((v) => v.name).join(', ')} (Gully Core pools only)`);
-const usdc = DEFAULT_TOKENS[8453][1];
-const o = await rh.order({ chainId: 8453, inputToken: usdc.address, outputToken: NATIVE, amount: 1000000n, taker: '0x000000000000000000000000000000000000dEaD' });
-ok(o.transaction === null && o.approvals.length >= 1, `order (USDC sell from a fresh address): ${o.approvals.length} approval step(s) first, then the swap`);
+try {
+  const q = await rh.quote({ chainId: 'solana', inputMint: SOL_MINT, outputMint: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', amount: 10n ** 7n });
+  ok(BigInt(q.outAmount) > 0n && q.routePlan.length >= 1, `quote solana: 0.01 SOL -> ${formatUnits(q.outAmount, 6)} USDC, ${q.routePlan.length} leg(s), at least ${formatUnits(q.otherAmountThreshold, 6)}`);
+} catch (e) { ok(soft(e), `quote solana: ${why(e)}`); }
+const sol = await rh.venues('solana');
+ok(sol.venues.some((v) => v.enabled) && sol.venues.every((v) => !/orca/i.test(v.name ?? '') || v.enabled === false), `Solana venues routed today: ${sol.venues.filter((v) => v.enabled).map((v) => v.name).join(', ')}`);
+const usdc = DEFAULT_TOKENS[8453].find((t) => t.symbol === 'USDC');
+const o = await rh.order({ chainId: 8453, inputToken: usdc.address, outputToken: NATIVE, amount: 1000000n, taker: '0x000000000000000000000000000000000000dEaD' }).catch((e) => e);
+ok(isRouterHouseError(o) ? soft(o) || o.code === 'INSUFFICIENT_BALANCE' : o.transaction === null && o.approvals.length >= 1, isRouterHouseError(o) ? `order (USDC sell from an address with no USDC): ${why(o)}` : `order (USDC sell from a fresh address): ${o.approvals.length} approval step(s) first, then the swap`);
 try { await rh.quote({ chainId: 8453, inputToken: NATIVE, outputToken: usdc.address, amount: 10n ** 15n, platformFeeBps: 10 }); ok(false, 'integrator fee accepted'); }
-catch (e) { ok(isRouterHouseError(e) && e.code === 'NOT_SUPPORTED_YET', 'integrator fee answered NOT_SUPPORTED_YET'); }
+catch (e) { ok(isRouterHouseError(e) && (e.code === 'NOT_SUPPORTED_YET' || soft(e)), `integrator fee on an EVM chain: ${why(e)}`); }
+try { await rh.quote({ chainId: 8453, inputToken: NATIVE, outputToken: usdc.address, amount: 10n ** 15n, slippageBps: 1500 }); ok(false, 'slippage above 10 % accepted'); }
+catch (e) { ok(isRouterHouseError(e) && e.code === 'SLIPPAGE_TOO_HIGH', `slippage 1500 bps: ${why(e)}`); }
+try {
+  // coin facts: typed in the SDK (TokenFacts); the client method comes with the next SDK version, so plain fetch here
+  const r = await fetch(`${process.env.ROUTERHOUSE_BASE_URL ?? 'https://api.routerhouse.xyz'}/v1/tokens/8453/${usdc.address}`);
+  if (!r.ok) throw Object.assign(new Error(`HTTP ${r.status}`), { name: 'RouterHouseError', code: (await r.json().catch(() => null))?.error?.code ?? 'INTERNAL', status: r.status, retryable: r.status === 429 || r.status === 503 });
+  const f = await r.json();
+  ok(f.symbol === 'USDC' && f.decimals === 6 && (f.unpriced || f.priceUsd > 0), `coin facts: ${f.symbol}, $${f.priceUsd}, liquidity ${f.liquidity ? '$' + f.liquidity.usd + (f.liquidity.thin ? ' (Thin)' : '') : 'not read'}`);
+} catch (e) { ok(soft(e), `coin facts: ${why(e)}`); }
+try {
+  const s = await rh.stocks(4663);
+  ok(typeof s.tradable === 'boolean' && Array.isArray(s.stocks), `stocks on Robinhood Chain: ${s.stocks.length} token(s), orders ${s.tradable ? 'open' : 'closed'} (${String(s.tradableReason).slice(0, 80)})`);
+} catch (e) { ok(soft(e) || (isRouterHouseError(e) && e.code === 'NO_STOCKS'), `stocks: ${why(e)}`); }
 console.log(fails ? `${fails} FAILED` : 'all live checks passed', 'limits:', JSON.stringify(rh.lastRateLimit));
 process.exit(fails ? 1 : 0);

@@ -11,7 +11,8 @@ builds. None of them signs anything: orders are unsigned and the user's own wall
 | Vite | `examples/vite-swap` | `npm create routerhouse@latest my-app -- --template vite` |
 | Node backend with webhooks | `examples/node-backend` | `npm create routerhouse@latest my-app -- --template backend` |
 | Node bot (price watch) | `examples/node-bot` | `npm create routerhouse@latest my-app -- --template bot` |
-| Telegram bot | `examples/telegram-bot` | see its README |
+| Telegram bot (menu, chain picker, quotes, unsigned orders) | `examples/telegram-bot` | `npm create routerhouse@latest my-app -- --template telegram` |
+| Discord bot (`/quote`, `/venues`, signed interactions) | `examples/discord-bot` | `npm create routerhouse@latest my-app -- --template discord` |
 | Python | `examples/python` | `npm create routerhouse@latest my-app -- --template python` |
 | Go | `examples/go` | `npm create routerhouse@latest my-app -- --template go` |
 

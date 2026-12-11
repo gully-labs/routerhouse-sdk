@@ -4,7 +4,7 @@
     "title": "RouterHouse Order API",
     "version": "1.0.0",
     "summary": "One swap API for the chains RouterHouse by Gully Core serves.",
-    "description": "Quotes, ready-to-sign swap transactions (with their approval steps) and transaction status. Every quote is judged against an independent price (fairPrice) and carries pre-sign checks (safety); tokenised stocks are quoted with the issuer rules (trading opens after audit and counsel). Free to integrate. Keys are Gully RPC keys (one key, one plan); without a key a small per-IP limit applies. Every quote lists the venues it compared. A key may carry an allowed-origins list (Gully RPC dashboard): browser calls from other sites get 403 ORIGIN_NOT_ALLOWED. Routes at outside venues pass through GullyCoreFillRouter. Integrator fees are not supported yet. Webhooks: signed order.filled / order.failed / order.expired events per key.",
+    "description": "Quotes, ready-to-sign swap transactions (with their approval steps) and transaction status. Every quote is judged against an independent price (fairPrice) and carries pre-sign checks (safety); tokenised stocks are quoted with the issuer rules and their orders are judged against the stock's own reference (refused beyond the limit, never without a reference). Free to integrate. Keys are Gully RPC keys (one key, one plan); without a key a small per-IP limit applies. Every quote lists the venues it compared. A key may carry an allowed-origins list (Gully RPC dashboard): browser calls from other sites get 403 ORIGIN_NOT_ALLOWED. Routes at outside venues pass through GullyCoreFillRouter. Integrator fees are not supported yet. Webhooks: signed order.filled / order.failed / order.expired events per key.",
     "license": {
       "name": "MIT",
       "identifier": "MIT"
@@ -48,6 +48,14 @@
     {
       "name": "webhooks",
       "description": "Signed order events for your key. Manage from your server (requests with an Origin header are refused) or in the RouterHouse dashboard."
+    },
+    {
+      "name": "prices",
+      "description": "RouterHouse's own price references, price alerts and the token checks page. A stale reference gives no price and no alert."
+    },
+    {
+      "name": "portfolio",
+      "description": "Balances in US dollars and the swaps a wallet routed through RouterHouse."
     }
   ],
   "paths": {
@@ -510,6 +518,16 @@
               }
             }
           },
+          "402": {
+            "description": "Only without a key, past the free limit, and only while paid calls are switched on: x402 payment requirements (accepts[]: network, asset, amount in base units, payTo). Pay on chain, then repeat the call with the X-PAYMENT header (base64 JSON: x402Version, scheme, network, payload.txHash, payload.payer), or with X-Payment-Receipt from an earlier paid answer. Only an answered quote is charged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentRequired"
+                }
+              }
+            }
+          },
           "403": {
             "description": "ORIGIN_NOT_ALLOWED: the key has an allowed-origins list in the Gully RPC dashboard and the browser Origin is not on it. Calls without an Origin header (servers) are not affected.",
             "content": {
@@ -873,7 +891,7 @@
             }
           },
           "422": {
-            "description": "SLIPPAGE_TOO_HIGH (slippageBps above 1000), FAIR_PRICE_REFUSED (the route gives much less than the independent price), STOCK_TRADING_CLOSED (tokenised stocks: quotes only until audit and counsel), simulation failed, venue filter not buildable, or not supported yet",
+            "description": "SLIPPAGE_TOO_HIGH (slippageBps above 1000), FAIR_PRICE_REFUSED (the route gives much less than the independent price), STOCK_TRADING_CLOSED (stock trading switched off on this chain, or a stock-linked token), STOCK_EXCLUDED (a rebasing stock), MARKET_CLOSED, FAIR_PRICE_REFUSED for a stock order beyond its reference limit, simulation failed, venue filter not buildable, or not supported yet",
             "content": {
               "application/json": {
                 "schema": {
@@ -913,7 +931,7 @@
           "stocks"
         ],
         "summary": "Tokenised stocks on one chain, with the issuer's rules",
-        "description": "Quotes only: stock trading through RouterHouse opens after audit and counsel.",
+        "description": "The stock tokens on one chain with the issuer's rules, and whether orders are open (tradable). Orders go through /v1/order; each is judged against the stock's reference and simulated from the taker.",
         "parameters": [
           {
             "name": "chainId",
@@ -1196,6 +1214,136 @@
         "x-try-it": true
       }
     },
+    "/v1/tokens/{chainId}/{address}": {
+      "get": {
+        "operationId": "getTokenFacts",
+        "tags": [
+          "tokens"
+        ],
+        "summary": "Coin facts for a token (widgets and coin cards)",
+        "description": "Name, symbol, decimals and logo; the USD price (a reference price for well-known tokens, else the Gully Core index, else a $20 RouterHouse buy quote with the router fee taken off); market cap = price x total supply (fully diluted); the depth of the pool the route delivers the token from, with thin = under $500; a 24 h price series (the Gully Core pool's own trades, else RouterHouse quote prices sampled when the coin is looked at); the 24 h change once a point 20-30 h old exists; and whether the route is a launchpad bonding curve. A number that cannot be read is null (unpriced = true), never zero or a sample. Cached 30 s. EVM chains only.",
+        "parameters": [
+          {
+            "name": "chainId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "address",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^0x[0-9a-fA-F]{40}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Coin facts",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Requests per second on your plan (or per IP without a key)"
+              },
+              "X-RateLimit-Remaining": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Tier": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "keyless, or the Gully RPC plan tier of your key"
+              },
+              "X-RouterHouse-Private": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "on"
+                  ]
+                },
+                "description": "Present and \"on\" when the request was made in Private mode"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenFacts"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ORIGIN_NOT_ALLOWED: the key has an allowed-origins list in the Gully RPC dashboard and the browser Origin is not on it. Calls without an Origin header (servers) are not affected.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown chain or no route",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit reached (see Retry-After)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The router or the chain could not be read; retry",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-try-it": true
+      }
+    },
     "/v1/public/{figure}": {
       "get": {
         "operationId": "getPublicFigure",
@@ -1408,6 +1556,1258 @@
         "x-try-it": true
       }
     },
+    "/v1/prices": {
+      "get": {
+        "operationId": "getPrices",
+        "tags": [
+          "prices"
+        ],
+        "summary": "Prices from RouterHouse's references",
+        "description": "The same references the fair-price guard uses: Cairn on Kinetiq Elysium while its feed is fresh, the Gully Core price service, stablecoins at $1 with a depeg check. A number read from a Chainlink feed is never republished (the native coin then shows CoinGecko's own reading). A token with no reference is priced through the router (a $20 buy, fees included) and labelled route. A stale reference = usd null with a reason.",
+        "parameters": [
+          {
+            "name": "chainId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "enum": [
+                    8453,
+                    56,
+                    4663,
+                    99901,
+                    6714
+                  ]
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "solana"
+                  ]
+                }
+              ]
+            },
+            "description": "Base 8453, BNB Chain 56, Robinhood Chain 4663, Kinetiq Elysium 99901 (Gully Core pools only), Anubis 6714, or \"solana\" (alias: chain=solana). On Solana the token parameters are base58 mints (inputMint, outputMint), the taker is userPublicKey, and the answer is a SolanaQuote / SolanaOrder."
+          },
+          {
+            "name": "tokens",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "1 to 20 comma-separated token addresses (0x000…000 = the native coin; Solana: mints)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Prices",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "chainId": {},
+                    "prices": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Price"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ORIGIN_NOT_ALLOWED: the key has an allowed-origins list in the Gully RPC dashboard and the browser Origin is not on it. Calls without an Origin header (servers) are not affected.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown chain or no route",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit reached (see Retry-After)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The router or the chain could not be read; retry",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-try-it": true
+      }
+    },
+    "/v1/portfolio/{address}": {
+      "get": {
+        "operationId": "getPortfolio",
+        "tags": [
+          "portfolio"
+        ],
+        "summary": "Balances in USD and RouterHouse trade history for one wallet",
+        "description": "Public: any address. Balances of the native coin, the chain's reference tokens and every token the wallet traded through RouterHouse (plus tokens=). Unpriced tokens are listed and not counted in the total; Thin = under $500 in the pool that prices it. fills = swaps routed through RouterHouse (fill router Filled events; on Solana, the router fee paid to the RouterHouse fee wallet), with their dollar value when read. pnl is shown only where the cost is known. One read per address every 2 s.",
+        "parameters": [
+          {
+            "name": "address",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "pattern": "^0x[0-9a-fA-F]{40}$"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^[1-9A-HJ-NP-Za-km-z]{32,44}$"
+                }
+              ]
+            }
+          },
+          {
+            "name": "chainId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "solana"
+                  ]
+                }
+              ]
+            },
+            "description": "Only this chain"
+          },
+          {
+            "name": "tokens",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Up to 10 more token addresses to read"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Portfolio",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Portfolio"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ORIGIN_NOT_ALLOWED: the key has an allowed-origins list in the Gully RPC dashboard and the browser Origin is not on it. Calls without an Origin header (servers) are not affected.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown chain or no route",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit reached (see Retry-After)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The router or the chain could not be read; retry",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-try-it": true
+      }
+    },
+    "/v1/safety/{chainId}/{token}": {
+      "get": {
+        "operationId": "getTokenChecks",
+        "tags": [
+          "prices"
+        ],
+        "summary": "Automatic checks of one token (the public /safety page)",
+        "description": "The pre-sign checks of a buy (transfer cut or blocked sell in a simulation, selling straight back, pool depth, Gully test token) plus the contract: published source code (Sourcify), owner, upgradeable proxy, functions that can change the token. Solana: mint and freeze authority, Token-2022 extensions, a round trip. Each check passed, found something, or did not run. It never says a token is safe. /v1/safety/{chainId}/{token}/card.png is the share card (1200 x 630 PNG). Cached 5 minutes per token; its own small per-address limit.",
+        "parameters": [
+          {
+            "name": "chainId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "enum": [
+                    8453,
+                    56,
+                    4663,
+                    99901,
+                    6714
+                  ]
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "solana"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "pattern": "^0x[0-9a-fA-F]{40}$"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^[1-9A-HJ-NP-Za-km-z]{32,44}$"
+                }
+              ]
+            }
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Checks",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenChecks"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown chain",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-try-it": true
+      }
+    },
+    "/v1/alerts": {
+      "get": {
+        "operationId": "listAlerts",
+        "tags": [
+          "prices"
+        ],
+        "summary": "Price alerts of your key",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Alerts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "alerts": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PriceAlert"
+                      }
+                    },
+                    "limit": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "KEY_REQUIRED or invalid key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SERVER_ONLY: manage webhooks from your server (no Origin header) or in the RouterHouse dashboard",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found for this key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit reached (see Retry-After)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Retry shortly",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-try-it": false
+      },
+      "post": {
+        "operationId": "createAlert",
+        "tags": [
+          "prices"
+        ],
+        "summary": "Add a price alert (delivered as a signed price.alert webhook)",
+        "description": "type above / below a USD price (usd), or move: pct percent within windowMin minutes (15, 60, 240, 1440), direction up / down / either. repeat: true fires again after the price has gone 1 % back across the line (above / below); a move alert waits one window between firings. At most 100 per key. Checked once a minute; a stale price never fires. Add an endpoint with the price.alert event to receive them. Gully ID accounts use the RouterHouse app (/v1/account/alerts) and get them in the RouterHouse bot.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PriceAlertInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceAlert"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "KEY_REQUIRED or invalid key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SERVER_ONLY: manage webhooks from your server (no Origin header) or in the RouterHouse dashboard",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found for this key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "TOO_MANY_ALERTS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "NO_PRICE: RouterHouse has no price for this token, so the alert could never fire",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit reached (see Retry-After)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Retry shortly",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-try-it": false
+      }
+    },
+    "/v1/alerts/{id}": {
+      "get": {
+        "operationId": "getAlert",
+        "tags": [
+          "prices"
+        ],
+        "summary": "One alert and its last firings",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^pa_[0-9a-f]{12}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Alert",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "KEY_REQUIRED or invalid key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SERVER_ONLY: manage webhooks from your server (no Origin header) or in the RouterHouse dashboard",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found for this key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit reached (see Retry-After)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Retry shortly",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-try-it": false
+      },
+      "patch": {
+        "operationId": "updateAlert",
+        "tags": [
+          "prices"
+        ],
+        "summary": "Pause or resume (state), or change the note",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "active",
+                      "paused"
+                    ]
+                  },
+                  "note": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 80
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Alert",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceAlert"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "KEY_REQUIRED or invalid key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SERVER_ONLY: manage webhooks from your server (no Origin header) or in the RouterHouse dashboard",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found for this key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit reached (see Retry-After)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Retry shortly",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-try-it": false
+      },
+      "delete": {
+        "operationId": "deleteAlert",
+        "tags": [
+          "prices"
+        ],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted"
+          },
+          "401": {
+            "description": "KEY_REQUIRED or invalid key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SERVER_ONLY: manage webhooks from your server (no Origin header) or in the RouterHouse dashboard",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found for this key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit reached (see Retry-After)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Retry shortly",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-try-it": false
+      }
+    },
+    "/v1/follows": {
+      "get": {
+        "operationId": "listFollows",
+        "tags": [
+          "portfolio"
+        ],
+        "summary": "Wallets your key follows",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Follows",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "KEY_REQUIRED or invalid key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SERVER_ONLY: manage webhooks from your server (no Origin header) or in the RouterHouse dashboard",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found for this key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit reached (see Retry-After)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Retry shortly",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-try-it": false
+      },
+      "post": {
+        "operationId": "followWallet",
+        "tags": [
+          "portfolio"
+        ],
+        "summary": "Follow a wallet: its swaps on any venue arrive as signed wallet.swap webhooks, each with a copy you confirm yourself",
+        "description": "chainId, address, optional nickname (yours, never shown as who owns it), sizing { mode: usd, value } or { mode: pct, value } (a share of your own balance: give wallet), slippageBps (10..1000, default 100). At most 10 wallets per chain, 100 per key, 20 alerts an hour. Swaps are read from chain data (EVM: the wallet's token transfers per transaction; Solana: its parsed transactions through the public Solana RPC). Each event carries copy: a link to app.routerhouse.xyz with the pair and amount filled in, and unsigned /v1/order parameters. Nothing trades by itself; no session key.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "chainId",
+                  "address"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Following"
+          },
+          "401": {
+            "description": "KEY_REQUIRED or invalid key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SERVER_ONLY: manage webhooks from your server (no Origin header) or in the RouterHouse dashboard",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found for this key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "TOO_MANY_FOLLOWS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit reached (see Retry-After)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Retry shortly",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-try-it": false
+      }
+    },
+    "/v1/follows/{id}": {
+      "delete": {
+        "operationId": "unfollowWallet",
+        "tags": [
+          "portfolio"
+        ],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^fw_[0-9a-f]{12}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Stopped"
+          },
+          "401": {
+            "description": "KEY_REQUIRED or invalid key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SERVER_ONLY: manage webhooks from your server (no Origin header) or in the RouterHouse dashboard",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found for this key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit reached (see Retry-After)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Retry shortly",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-try-it": false
+      }
+    },
+    "/v1/wallets/{address}/swaps": {
+      "get": {
+        "operationId": "getWalletSwaps",
+        "tags": [
+          "portfolio"
+        ],
+        "summary": "A wallet's recent swaps on any venue, read from chain data",
+        "description": "EVM: the last hours (1..72, at most about 20,000 blocks) of the wallet's token transfers grouped per transaction; Solana: its last 25 transactions. USD at today's price when this answer was read (said in usdBasis). Public; cached a minute; its own per-address limit.",
+        "parameters": [
+          {
+            "name": "address",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "pattern": "^0x[0-9a-fA-F]{40}$"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^[1-9A-HJ-NP-Za-km-z]{32,44}$"
+                }
+              ]
+            }
+          },
+          {
+            "name": "chainId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "solana"
+                  ]
+                }
+              ]
+            },
+            "description": "Only this chain"
+          },
+          {
+            "name": "hours",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 72,
+              "default": 24
+            },
+            "description": "How far back (EVM)"
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Swaps",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad address",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-try-it": true
+      }
+    },
+    "/v1/leaderboard": {
+      "get": {
+        "operationId": "getLeaderboard",
+        "tags": [
+          "portfolio"
+        ],
+        "summary": "Wallets by realised results on swaps routed through RouterHouse",
+        "description": "Average cost, every fill valued in dollars when RouterHouse read it (within minutes). A sale whose buy RouterHouse did not see has an unknown cost and is not counted (costUnknownFills). Past results say nothing about the future; nothing here says who owns a wallet.",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 90,
+              "default": 30
+            },
+            "description": "Window"
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Leaderboard",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Retry shortly",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-try-it": true
+      }
+    },
     "/v1/orders/{orderId}": {
       "get": {
         "operationId": "getTrackedOrder",
@@ -1608,7 +3008,7 @@
           "webhooks"
         ],
         "summary": "Add an endpoint (the signing secret is answered once)",
-        "description": "Public https URLs only; at most 5 per key. Events default to all three.",
+        "description": "Public https URLs only; at most 5 per key. Events default to all five (order.filled, order.failed, order.expired, price.alert, wallet.swap).",
         "security": [
           {
             "apiKey": []
@@ -1638,7 +3038,9 @@
                       "enum": [
                         "order.filled",
                         "order.failed",
-                        "order.expired"
+                        "order.expired",
+                        "price.alert",
+                        "wallet.swap"
                       ]
                     }
                   },
@@ -1863,7 +3265,9 @@
                       "enum": [
                         "order.filled",
                         "order.failed",
-                        "order.expired"
+                        "order.expired",
+                        "price.alert",
+                        "wallet.swap"
                       ]
                     }
                   },
@@ -2535,6 +3939,27 @@
     }
   },
   "webhooks": {
+    "priceAlert": {
+      "post": {
+        "summary": "A price.alert event, POSTed to your endpoint",
+        "description": "Same signing and retries as order events. data: alertId, chainId, token, symbol, condition, priceUsd, source, text (and changePct, fromUsd for a move alert).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookEvent"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Received"
+          }
+        }
+      }
+    },
     "orderEvent": {
       "post": {
         "summary": "An order event, POSTed to your endpoint",
@@ -2613,7 +4038,9 @@
               "enum": [
                 "order.filled",
                 "order.failed",
-                "order.expired"
+                "order.expired",
+                "price.alert",
+                "wallet.swap"
               ]
             }
           },
@@ -2746,6 +4173,8 @@
               "order.filled",
               "order.failed",
               "order.expired",
+              "price.alert",
+              "wallet.swap",
               "webhook.test"
             ]
           },
@@ -2899,6 +4328,122 @@
               },
               "details": {
                 "type": "object"
+              }
+            }
+          }
+        }
+      },
+      "PaymentRequired": {
+        "type": "object",
+        "required": [
+          "x402Version",
+          "error",
+          "accepts"
+        ],
+        "properties": {
+          "x402Version": {
+            "type": "integer",
+            "const": 1
+          },
+          "error": {
+            "type": "object",
+            "required": [
+              "code",
+              "message"
+            ],
+            "properties": {
+              "code": {
+                "type": "string",
+                "examples": [
+                  "PAYMENT_REQUIRED",
+                  "PAYMENT_REFUSED",
+                  "PAYMENT_MALFORMED",
+                  "PAYMENT_NETWORK",
+                  "RECEIPT_USED",
+                  "RECEIPT_EXPIRED"
+                ]
+              },
+              "message": {
+                "type": "string"
+              }
+            }
+          },
+          "resource": {
+            "type": "string",
+            "format": "uri"
+          },
+          "accepts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "scheme",
+                "network",
+                "asset",
+                "amount",
+                "payTo"
+              ],
+              "properties": {
+                "scheme": {
+                  "type": "string",
+                  "examples": [
+                    "exact"
+                  ]
+                },
+                "network": {
+                  "type": "string",
+                  "examples": [
+                    "base"
+                  ]
+                },
+                "asset": {
+                  "type": "string",
+                  "examples": [
+                    "USDC"
+                  ]
+                },
+                "amount": {
+                  "type": "string",
+                  "description": "Price of one call in the asset's base units",
+                  "examples": [
+                    "1000"
+                  ]
+                },
+                "payTo": {
+                  "type": "string"
+                },
+                "maxTimeoutSeconds": {
+                  "type": "integer"
+                },
+                "resource": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "extra": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "pay": {
+            "type": "object",
+            "properties": {
+              "steps": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "maxCallsPerReceipt": {
+                "type": "integer"
+              },
+              "receiptLifetimeSeconds": {
+                "type": "integer"
+              },
+              "freeAlternative": {
+                "type": "string"
               }
             }
           }
@@ -3176,7 +4721,46 @@
           },
           "tradable": {
             "type": "boolean",
-            "description": "false when the fair-price rule refuses the route, or when a token is a tokenised stock (stock trading opens after audit and counsel). /v1/order builds no transaction then."
+            "description": "false when the fair-price rule refuses the route, when a stock order is refused against the stock's reference, or when stock trading is switched off on the chain. /v1/order builds no transaction then."
+          },
+          "stockLinked": {
+            "type": "object",
+            "description": "Present when a token is stock-linked without a verified wrapper record (a wrapped xStock, a leveraged stock-perp token): found by address list or by a conservative pattern on the token's own symbol() and name(). With STOCK_TRADING on, a wrapped stock with a fresh Cairn perp-implied feed of the same share is judged against that feed; any other stock-linked token is refused (422 FAIR_PRICE_REFUSED); with the switch off, 422 STOCK_TRADING_CLOSED.",
+            "properties": {
+              "inputToken": {
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "outputToken": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "symbol": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "kind": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "list",
+                      "pattern"
+                    ]
+                  }
+                }
+              },
+              "text": {
+                "type": "string"
+              }
+            }
           },
           "tradableReason": {
             "type": [
@@ -4380,6 +5964,510 @@
             }
           }
         ]
+      },
+      "Price": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "symbol": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decimals": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "usd": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fresh": {
+            "type": "boolean"
+          },
+          "source": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "cairn",
+              "coingecko",
+              "stable",
+              "route",
+              null
+            ]
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "thin": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "liquidityUsd": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        }
+      },
+      "PriceAlertInput": {
+        "type": "object",
+        "required": [
+          "chainId",
+          "token",
+          "type"
+        ],
+        "properties": {
+          "chainId": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string",
+                "const": "solana"
+              }
+            ]
+          },
+          "token": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "above",
+              "below",
+              "move"
+            ]
+          },
+          "usd": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "pct": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 500
+          },
+          "windowMin": {
+            "type": "integer",
+            "enum": [
+              15,
+              60,
+              240,
+              1440
+            ]
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "up",
+              "down",
+              "either"
+            ]
+          },
+          "repeat": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 80
+          }
+        }
+      },
+      "PriceAlert": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "chainId": {},
+          "token": {
+            "type": "string"
+          },
+          "symbol": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "condition": {
+            "type": "object"
+          },
+          "text": {
+            "type": "string"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "repeat": {
+            "type": "boolean"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "active",
+              "paused",
+              "done"
+            ]
+          },
+          "lastCheck": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "The last check: price, source and result (a stale price says so and never fires)"
+          },
+          "fired": {
+            "type": "integer"
+          },
+          "lastFiredAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        }
+      },
+      "Portfolio": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string"
+          },
+          "family": {
+            "type": "string",
+            "enum": [
+              "evm",
+              "solana"
+            ]
+          },
+          "totalUsd": {
+            "type": "number"
+          },
+          "unpricedTokens": {
+            "type": "integer"
+          },
+          "chains": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "chainsNotRead": {
+            "type": "array"
+          },
+          "fills": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "fillsAvailable": {
+            "type": "boolean"
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "TokenChecks": {
+        "type": "object",
+        "properties": {
+          "chainId": {},
+          "chainName": {
+            "type": "string"
+          },
+          "token": {
+            "type": "string"
+          },
+          "symbol": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "summary": {
+            "type": "object",
+            "properties": {
+              "passed": {
+                "type": "integer"
+              },
+              "found": {
+                "type": "integer"
+              },
+              "notChecked": {
+                "type": "integer"
+              },
+              "text": {
+                "type": "string"
+              }
+            }
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "passed",
+                    "found",
+                    "not-checked",
+                    "info"
+                  ]
+                },
+                "text": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "price": {
+            "type": "object"
+          },
+          "facts": {
+            "type": "object"
+          },
+          "wording": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        }
+      },
+      "TokenFacts": {
+        "type": "object",
+        "properties": {
+          "chainId": {
+            "type": "integer"
+          },
+          "address": {
+            "type": "string",
+            "pattern": "^0x[0-9a-fA-F]{40}$"
+          },
+          "symbol": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decimals": {
+            "type": "integer"
+          },
+          "logo": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "https only"
+          },
+          "testToken": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "priceUsd": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "price": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "usd": {
+                "type": "number"
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "stable",
+                  "chainlink",
+                  "coingecko",
+                  "cairn",
+                  "gully-core-index",
+                  "routerhouse-quote"
+                ]
+              },
+              "text": {
+                "type": "string"
+              }
+            }
+          },
+          "unpriced": {
+            "type": "boolean"
+          },
+          "marketCapUsd": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "marketCap": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "liquidity": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "usd": {
+                "type": "number"
+              },
+              "thin": {
+                "type": "boolean"
+              },
+              "pool": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "text": {
+                "type": "string"
+              }
+            }
+          },
+          "change24hPct": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "chart": {
+            "type": "object",
+            "properties": {
+              "range": {
+                "type": "string"
+              },
+              "points": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "description": "[unix ms, USD]"
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "gully-core-pool",
+                  "gully-core-sampled",
+                  "routerhouse-samples"
+                ]
+              },
+              "text": {
+                "type": "string"
+              }
+            }
+          },
+          "curve": {
+            "type": "object",
+            "properties": {
+              "onCurve": {
+                "type": "boolean"
+              },
+              "venue": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "graduatesTo": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "routing": {
+                "type": "string",
+                "enum": [
+                  "live",
+                  "not-listed"
+                ]
+              },
+              "text": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "route": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "readAt": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
       },
       "Venue": {
         "type": "object",

@@ -39,7 +39,7 @@ Build on it anywhere:
 
 | | |
 |---|---|
-| Starters | [`examples/`](examples): plain HTML, Next.js, Vite, Node backend, Node bot, Telegram bot, Python, Go |
+| Starters | [`examples/`](examples): plain HTML, Next.js, Vite, Node backend, Node bot, Telegram bot, Discord bot, Python, Go |
 | WordPress | [`integrations/wordpress`](integrations/wordpress): a swap block and a shortcode |
 | Postman, Bruno | [`collections/`](collections), generated from the live OpenAPI spec |
 | Integration kits | [`docs/distribution/kits`](docs/distribution/kits): wallets, price comparers, trading bots, launchpads, portfolio apps |

@@ -43,8 +43,12 @@ Any other wallet works through a `TransactionSender` (`sendTransaction({ to, dat
   `refuse`, `none`) and `safety` (transfer, sell-back and liquidity checks in plain words), plus `tradable`. Show both
   before anything is signed. `executeOrder` sends nothing, not even an approval, for a route with `tradable: false`
   (`FAIR_PRICE_REFUSED`, or `STOCK_TRADING_CLOSED` for tokenised stocks).
-- **Stocks (quotes only):** `stocks(chainId)` lists tokenised stocks with the issuer's rules; `stockQuote({ chainId, token,
-  side, amountUsd })` quotes a dollar amount against a reference price. Stock trading opens after audit and counsel.
+- **Stocks:** `stocks(chainId)` lists tokenised stocks with the issuer's rules and says whether stock orders are open on
+  that chain right now (`tradable`); `stockQuote({ chainId, token, side, amountUsd })` compares a dollar amount against a
+  reference price. Orders go through `order()` and are judged against the stock's reference.
+- **Coin facts, prices, portfolio, token checks, alerts, follows:** typed (`TokenFacts`, `Price`, `Portfolio`,
+  `TokenChecks`, `PriceAlert`); the client methods come with the next SDK version. Until then call the paths with `fetch`
+  (see `examples/node-backend/routerhouse.mjs`).
 - **Private mode:** `private: true` on a quote or order (the call is counted with no chain or dollar figure, never cached).
 - **Integrator fees are not supported yet**: the API refuses `platformFeeBps` > 0 with `NOT_SUPPORTED_YET`, and the SDK
   shows that refusal rather than dropping the field.

@@ -1,19 +1,39 @@
 # Examples
 
-Each folder runs against the live API (https://api.routerhouse.xyz). All but telegram-bot install only published packages (telegram-bot uses the SDK from this repo until it is on npm).
+Each folder runs against the live API (https://api.routerhouse.xyz) and needs no RouterHouse npm package: nothing is
+published on npm yet, so the starters use plain `fetch` / the standard library, or the hosted, hash-pinned builds under
+`routerhouse.xyz/sdk/<version>/`. Every example only reads: it quotes and builds **unsigned** orders. Nothing here holds
+a key, signs or sends; the user's own wallet does.
 
 | Folder | What | Run |
 |---|---|---|
-| `html-hosted` | The same swap box and the SDK from `routerhouse.xyz/sdk/<version>/` with a hash: nothing to download | open `index.html` from any web server |
-| `vite-swap` | Vite page: widget + a table of every route compared (hosted builds, hash-checked) | `npm install && npm run dev` |
+| `python` | Quote on any chain (Solana too), unsigned order, webhook check; standard library | `python quote.py all` |
+| `go` | The same in Go; standard library | `go run . all` |
+| `node-backend` | Server: quote, unsigned order for your user's wallet, coin facts, stocks, webhooks. `chains.mjs`: one quote per chain | `node server.mjs`, `node chains.mjs all` |
 | `node-bot` | Price-watch bot: quotes on a timer, a line when your level is crossed (quotes only) | `node bot.mjs` |
+| `telegram-bot` | Telegram bot: menu, chain picker, quote with the routes compared, share card, "Swap in app" link, unsigned orders | `node index.mjs` (dry run without a token) |
+| `discord-bot` | Discord bot: `/quote` and `/venues` as embeds with link buttons; interactions checked with Ed25519 | `node server.mjs` |
+| `html-hosted` | The swap box and the SDK from `routerhouse.xyz/sdk/<version>/` with a hash: nothing to download | open `index.html` from any web server |
 | `html-widget` | One script, one element: a swap box in a plain page | `curl -fsSLO https://app.routerhouse.xyz/vendor/routerhouse-widget/routerhouse-widget-0.1.0.js && npx serve .` |
-| `nextjs-swap` | Next.js page: widget + server quote route + webhook route | `npm install && npm run dev` |
-| `node-backend` | Quote, build an order for your user's wallet, receive webhooks | `node server.mjs` |
-| `telegram-bot` | Trading bot starter: quotes + unsigned orders for the user's own wallet (never signs) | `node examples/telegram-bot/index.mjs` (dry run) |
-| `python` | Quote + webhook check, standard library | `python quote.py` |
-| `go` | Quote + webhook check, standard library | `go run .` |
-| `live.mjs` | The SDK's live checks | `npm run build && npm run live` |
+| `vite-swap` | Vite page: widget, chain picker, a table of every route compared (hosted builds, hash-checked) | `npm install && npm run dev` |
+| `nextjs-swap` | Next.js page: widget + server quote route (your key stays on the server) + webhook route | `npm install && npm run dev` |
+| `live.mjs` | The SDK's live checks (needs the repo build) | `npm run build && npm run live` |
+
+What every starter shows, because the API answers it:
+
+- **Chains**: Base 8453, BNB Chain 56, Robinhood Chain 4663, Kinetiq Elysium 99901, and Solana (`chainId=solana`,
+  mints instead of 0x addresses, `otherAmountThreshold` instead of `minOutAmount`, a base64 transaction for the order).
+- **Routes compared after network fee**: `venues[].netOutAmount` is the amount out minus that route's network fee. The
+  router ranks on it (`ranking.text` says so), so the starters sort and show that figure, never the raw `outAmount`.
+- **Checks**: `fairPrice.verdict` (ok, warn, refuse, none) and `safety.summary`; `tradable: false` with
+  `tradableReason` when no order can be built.
+- **Refusals**: the API's own `error.code` (`BUSY`, `RATE_LIMITED`, `NO_ROUTE`, `SLIPPAGE_TOO_HIGH`,
+  `FAIR_PRICE_REFUSED`, `VENUE_NOT_AVAILABLE`, `INSUFFICIENT_BALANCE`, ...). `429` and `503` carry `Retry-After`:
+  the starters wait that long, or tell the user how long.
+- **Share links**: `https://api.routerhouse.xyz/s/swap?chain=<id>&buy=<token>` unfurls as a card in chat apps and
+  opens the swap for that coin (EVM token addresses).
+- **Stocks**: `GET /v1/stocks?chainId=` answers `tradable` for the chain right now; read it, never assume it. Stock
+  orders go through `/v1/order` like any other.
 
 `fixtures/webhook.json` is one shared test vector for `RouterHouse-Signature`; every example's check is tested
-against it. `tools/examples-check.sh` runs every example (offline tests + one live quote each) in containers.
+against it. `tools/examples-check.sh` runs every example (offline tests + live quotes) in containers.

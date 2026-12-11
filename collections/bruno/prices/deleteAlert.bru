@@ -1,0 +1,25 @@
+meta {
+  name: deleteAlert
+  type: http
+  seq: 7
+}
+
+delete {
+  url: {{baseUrl}}/v1/alerts/:id
+  body: none
+  auth: apikey
+}
+
+params:path {
+  id: {{webhookId}}
+}
+
+headers {
+  Accept: application/json
+}
+
+auth:apikey {
+  key: X-API-Key
+  value: {{apiKey}}
+  placement: header
+}

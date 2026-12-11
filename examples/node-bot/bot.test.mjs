@@ -14,7 +14,8 @@ test('decide speaks once per crossing', () => {
 });
 test('quote: an error answer becomes an Error with the API message', async () => {
   const f = async () => new Response(JSON.stringify({ error: { code: 'BUSY', message: 'busy' } }), { status: 503, headers: { 'retry-after': '3' } });
-  await assert.rejects(quote({ chainId: 8453, sell: 'a', buy: 'b', amount: '1' }, f), (e) => e.message === 'busy' && e.retryAfter === 3);
+  await assert.rejects(quote({ chainId: 8453, sell: 'a', buy: 'b', amount: '1' }, f), (e) => e.message === 'busy' && e.code === 'BUSY' && e.retryAfter === 3);
+  assert.deepEqual(Object.keys(TOKENS), ['56', '4663', '8453', '99901']);
 });
 test('live quote on Base', { skip: !process.env.LIVE && 'set LIVE=1' }, async () => {
   const t = TOKENS[8453];

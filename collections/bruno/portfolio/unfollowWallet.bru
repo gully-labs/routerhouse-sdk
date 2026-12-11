@@ -1,0 +1,25 @@
+meta {
+  name: unfollowWallet
+  type: http
+  seq: 4
+}
+
+delete {
+  url: {{baseUrl}}/v1/follows/:id
+  body: none
+  auth: apikey
+}
+
+params:path {
+  id: {{webhookId}}
+}
+
+headers {
+  Accept: application/json
+}
+
+auth:apikey {
+  key: X-API-Key
+  value: {{apiKey}}
+  placement: header
+}

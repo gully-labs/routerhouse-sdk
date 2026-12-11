@@ -9,21 +9,63 @@
   <script src="https://routerhouse.xyz/sdk/0.1.0/routerhouse-widget.js"
           integrity="sha384-a9jl9DL5rqdtY6tF3jBSbcQqlYeLN+LApHNJiOhQSuLPs6qr0QVeEra7642qcfh2"
           crossorigin="anonymous" defer></script>
-  <style>body { margin: 0; min-height: 100vh; display: grid; place-items: center; gap: 16px; background: #0b0b0c; color: #e8e6e1; font-family: system-ui, sans-serif; } pre { margin: 0; font-size: 13px; }</style>
+  <style>
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; align-content: center; gap: 16px; padding: 24px 16px; box-sizing: border-box; background: #0b0b0c; color: #e8e6e1; font-family: system-ui, sans-serif; }
+    pre { margin: 0; font-size: 13px; white-space: pre-wrap; max-width: 64ch; } a { color: inherit; }
+    label { font-size: 13px; display: flex; gap: 8px; align-items: center; } select { min-height: 44px; padding: 0 12px; font: inherit; }
+  </style>
 </head>
 <body>
   <!-- chain: 8453 Base, 56 BNB Chain, 4663 Robinhood Chain, 99901 Kinetiq Elysium. The visitor's own wallet signs. -->
-  <routerhouse-swap chain="8453" sell="ETH" buy="USDC" theme="dark"></routerhouse-swap>
+  <label>Chain
+    <select id="chain" aria-label="Chain">
+      <option value="8453">Base</option><option value="56">BNB Chain</option><option value="4663">Robinhood Chain</option><option value="99901">Kinetiq Elysium</option>
+    </select>
+  </label>
+  <routerhouse-swap id="swap" chain="8453" sell="ETH" buy="USDC" theme="dark"></routerhouse-swap>
   <pre id="q">Asking for a quote…</pre>
+  <a id="share" target="_blank" rel="noopener" hidden>Share card</a>
   <script type="module">
     // Optional: the SDK as an ES module from the same hosted path (quotes only here; nothing is signed).
     import { RouterHouse } from 'https://routerhouse.xyz/sdk/0.1.0/routerhouse-sdk.mjs';
+    const NATIVE = '0x0000000000000000000000000000000000000000';
+    // a small native-coin sale per chain: [buy token, amount in the smallest unit, label, buy symbol, buy decimals]
+    const PAIRS = {
+      8453: ['0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913', '1000000000000000', '0.001 ETH', 'USDC', 6],
+      56: ['0x55d398326f99059fF775485246999027B3197955', '10000000000000000', '0.01 BNB', 'USDT', 18],
+      4663: ['0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168', '1000000000000000', '0.001 ETH', 'USDG', 6],
+      99901: ['0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65', '10000000000000000', '0.01 HYPE', 'USDC', 6],
+    };
     const rh = new RouterHouse();
-    const out = document.getElementById('q');
-    try {
-      const q = await rh.quote({ chainId: 8453, inputToken: '0x0000000000000000000000000000000000000000', outputToken: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913', amount: '1000000000000000' });
-      out.textContent = `0.001 ETH -> ${(Number(q.outAmount) / 1e6).toFixed(4)} USDC via ${q.route.venue} (${q.venues.length} routes compared, ranked after network fee)` + (q.ranking ? `\n${q.ranking.text}` : '');
-    } catch (e) { out.textContent = `No quote: ${e.message}`; }
+    const out = document.getElementById('q'); const share = document.getElementById('share'); const pick = document.getElementById('chain');
+    async function show(chainId) {
+      const [buy, amount, label, sym, dec] = PAIRS[chainId];
+      out.textContent = 'Asking for a quote…'; share.hidden = true;
+      try {
+        const q = await rh.quote({ chainId: Number(chainId), inputToken: NATIVE, outputToken: buy, amount });
+        if (pick.value !== String(chainId)) return;
+        const u = (raw) => (Number(raw) / 10 ** dec).toFixed(4);
+        // The router ranks on netOutAmount (amount out minus that route's network fee): sort and show that figure.
+        const rows = [...q.venues].sort((a, b) => (BigInt(b.netOutAmount ?? b.outAmount) > BigInt(a.netOutAmount ?? a.outAmount) ? 1 : -1));
+        out.textContent = [
+          `${label} -> ${u(q.outAmount)} ${sym} via ${q.route.venue} (at least ${u(q.minOutAmount)})`,
+          ...rows.slice(0, 5).map((v) => `${v.chosen ? '*' : ' '} ${v.name}: ${u(v.netOutAmount ?? v.outAmount)} ${sym} after network fee`),
+          q.ranking?.text ?? `${q.venues.length} routes compared, ranked after network fee`,
+          q.fairPrice ? `Fair price: ${q.fairPrice.verdict}` : '',
+          q.safety ? `Checks: ${q.safety.summary}` : '',
+          q.tradable === false ? `No order can be built: ${q.tradableReason}` : '',
+        ].filter(Boolean).join('\n');
+        share.href = `https://api.routerhouse.xyz/s/swap?chain=${chainId}&buy=${buy}`; share.hidden = false; // unfurls as a card in chat apps
+      } catch (e) {
+        // RouterHouseError: the API's own code, and retryAfter (seconds) when the router is busy or the limit is reached
+        out.textContent = e.code === 'BUSY' || e.code === 'RATE_LIMITED' ? `RouterHouse is busy right now.${e.retryAfter ? ` Try again in ${Math.ceil(e.retryAfter)} s.` : ''}` : `No quote: ${e.code ?? ''} ${e.message}`;
+      }
+    }
+    pick.addEventListener('change', () => {
+      const w = document.getElementById('swap'); w.removeAttribute('sell'); w.removeAttribute('buy'); w.setAttribute('chain', pick.value); // the widget picks that chain's default pair
+      show(pick.value);
+    });
+    show(pick.value);
     document.addEventListener('routerhouse:sent', (e) => console.log('sent', e.detail.hash));
   </script>
 </body>

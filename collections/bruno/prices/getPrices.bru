@@ -1,0 +1,20 @@
+meta {
+  name: Prices from RouterHouse's references
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/v1/prices?chainId=8453&tokens=
+  body: none
+  auth: none
+}
+
+params:query {
+  chainId: 8453
+  tokens: 
+}
+
+headers {
+  Accept: application/json
+}
