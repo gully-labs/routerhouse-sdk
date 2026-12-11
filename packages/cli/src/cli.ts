@@ -363,7 +363,7 @@ export async function run(argv: string[], outOrEnv?: ((s: string) => void) | Run
         if (json) return out(JSON.stringify(list, null, 2)), 0;
         head();
         for (const x of list.stocks) out(`${x.symbol.padEnd(8)} ${x.issuer.padEnd(12)} ${x.address}${x.quoted ? '' : muted(st, `  (not quoted: ${x.excludedReason ?? 'n/a'})`)}`);
-        out(muted(st, list.tradableReason));
+        if (list.tradableReason) out(muted(st, list.tradableReason));
         next(`routerhouse stocks quote --chain ${chainKey(id)} --token ${list.stocks[0]?.symbol ?? '<symbol>'} --usd 100`);
         return 0;
       }
