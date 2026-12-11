@@ -14,4 +14,4 @@ wallet. It never signs, never sends and never takes a private key.
 
 **Local:** `{ "mcpServers": { "routerhouse": { "command": "npx", "args": ["-y", "routerhouse", "mcp"] } } }`
 
-**Category:** Finance / Blockchain. **Licence:** MIT. **Repo:** https://github.com/gully-labs/routerhouse-sdk
+**Category:** Finance / Blockchain. **Licence:** MIT. **Repo:** https://github.com/routerhouse/routerhouse-sdk

@@ -14,3 +14,7 @@ print(q["outAmount"], [v["name"] for v in q["venues"]])
 `get_order(...)` returns a ready-to-sign transaction for the taker (or the approval transactions to send first). The
 client never signs. Outside venues pass through the fill router contract (https://docs.routerhouse.xyz/fees/). Integrator
 fees are not supported yet.
+
+---
+
+[routerhouse.xyz](https://routerhouse.xyz) · [Docs](https://docs.routerhouse.xyz) · [X](https://x.com/RouterHouse) · [Telegram](https://t.me/Router_House) · [GitHub](https://github.com/routerhouse)

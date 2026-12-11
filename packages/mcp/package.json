@@ -13,11 +13,11 @@
   ],
   "homepage": "https://docs.routerhouse.xyz/mcp/",
   "bugs": {
-    "url": "https://github.com/gully-labs/routerhouse-sdk/issues"
+    "url": "https://github.com/routerhouse/routerhouse-sdk/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/gully-labs/routerhouse-sdk.git",
+    "url": "git+https://github.com/routerhouse/routerhouse-sdk.git",
     "directory": "packages/mcp"
   },
   "license": "MIT",

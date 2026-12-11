@@ -89,3 +89,7 @@ configureIcons({ token: (chainId, address) => `https://your.cdn/${chainId}/${add
 
 Only `https:` and `data:image/...` URLs are loaded; a token's own `logoURI` wins. Vue, Svelte and plain HTML render the
 elements as they are (Vue: mark tags starting with `routerhouse-` as custom elements).
+
+---
+
+[routerhouse.xyz](https://routerhouse.xyz) · [Docs](https://docs.routerhouse.xyz) · [X](https://x.com/RouterHouse) · [Telegram](https://t.me/Router_House) · [GitHub](https://github.com/routerhouse)

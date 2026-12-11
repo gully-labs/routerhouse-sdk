@@ -11,7 +11,7 @@ export const KIT = new URL('.', import.meta.url).href;
 export const rh = new RouterHouse({ timeoutMs: 20000, retries: 1 });
 export const NATIVE = '0x0000000000000000000000000000000000000000';
 export const SOL = 'So11111111111111111111111111111111111111112';
-export const REPO = 'https://github.com/gully-labs/routerhouse-sdk';
+export const REPO = 'https://github.com/routerhouse/routerhouse-sdk';
 
 /** Chains the demos offer. Names and explorers are replaced by the API's own list when it answers (liveChains). */
 export const CHAINS = [

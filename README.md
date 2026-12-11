@@ -1,7 +1,7 @@
 # RouterHouse SDK
 
-Developer kit for **RouterHouse by Gully Core**: one swap API for Base, BNB Chain, Robinhood Chain, Kinetiq Elysium,
-Anubis and Solana. Free to integrate. Every quote lists the venues it compared. RouterHouse never signs: transactions go to your
+Developer kit for **RouterHouse by Gully Core**: one swap API for Base, BNB Chain, Robinhood Chain, Kinetiq Elysium, Solana
+and Anubis. Free to integrate. Every quote lists the venues it compared. RouterHouse never signs: transactions go to your
 user's own wallet.
 
 | Package | What |
@@ -55,10 +55,24 @@ Plain facts:
   dropping the fee.
 - Built but **not open yet** (each call ends in `NOT_OPEN_YET`): signed limit orders and DCA, cross-chain orders, the EVM
   integrator fee, Solana `closeInputAccount`, stealth addresses (experimental). See [packages/sdk](packages/sdk#not-open-yet).
-- Kinetiq Elysium routes through outside venues as well as Gully Core pools; Anubis through Gully Core pools only. Solana
-  quotes and orders use mints (`chainId=solana`); Orca is not offered there.
+- Kinetiq Elysium routes through Gully Core pools and five outside venues (Uniswap v3, Ramses CL, BOXA V3, ElysPump V3,
+  Uniswap v2); Anubis through Gully Core pools only. Solana quotes and orders use mints (`chainId=solana`) and route
+  through DEEP and the Solana venues listed by `GET /v1/chains/solana/venues`; Orca is not offered there.
 
 npm organization: [`routerhouse`](https://www.npmjs.com/org/routerhouse). Nothing is published yet.
+
+## Follow RouterHouse
+
+| | |
+|---|---|
+| Website | https://routerhouse.xyz |
+| Docs | https://docs.routerhouse.xyz |
+| Status | https://status.routerhouse.xyz |
+| X | https://x.com/RouterHouse |
+| Telegram channel | https://t.me/Router_House |
+| Telegram bot | https://t.me/routerhousebot |
+| GitHub | https://github.com/routerhouse |
+| npm | https://www.npmjs.com/org/routerhouse |
 
 Develop: `npm ci && npm run build && npm test`. Regenerate the Python and Go clients after a spec change:
 `npm run gen:clients`. Live example (quotes only): `node examples/live.mjs`.

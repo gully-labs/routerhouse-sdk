@@ -8,7 +8,7 @@ Live: https://demo.routerhouse.xyz/ (see `../demos/README.md` for the address of
 
 The page is static files that import `../demo-kit/`, so serve the `examples` folder:
 
-    git clone https://github.com/gully-labs/routerhouse-sdk.git
+    git clone https://github.com/routerhouse/routerhouse-sdk.git
     cd routerhouse-sdk/examples
     npx serve .        # then open /terminal/
 

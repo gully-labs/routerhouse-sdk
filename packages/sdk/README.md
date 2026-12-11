@@ -96,3 +96,7 @@ order settler, and its calldata carries exactly the terms the API returned (reci
 `allowOtherRecipient`, refund address, amounts, destination, deadline). The destination swap (when the token you want is
 not a fill asset) is not sent here: after the fill arrives the recipient runs it with `executeOrder` on the destination
 chain (`order.destinationSwap.after`). Also: `rh.xchain.pairs()`, `rh.xchain.status(id, from, to)`.
+
+---
+
+[routerhouse.xyz](https://routerhouse.xyz) · [Docs](https://docs.routerhouse.xyz) · [X](https://x.com/RouterHouse) · [Telegram](https://t.me/Router_House) · [GitHub](https://github.com/routerhouse)
