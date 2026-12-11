@@ -2,8 +2,8 @@
 /**
  * Plugin Name:       RouterHouse Swap
  * Plugin URI:        https://docs.routerhouse.xyz/wordpress/
- * Description:       A token swap box for your site, by RouterHouse by Gully Core. Add the "RouterHouse Swap" block or the [routerhouse_swap] shortcode. The visitor's own wallet signs every swap; this plugin holds no keys.
- * Version:           0.1.0
+ * Description:       A token swap box for your site, by RouterHouse by Gully Core. Add the "RouterHouse Swap" block, the [routerhouse_swap] shortcode, or a Buy button for your coin with [routerhouse_buy]. The visitor's own wallet signs every swap; this plugin holds no keys.
+ * Version:           0.2.0
  * Requires at least: 6.1
  * Requires PHP:      7.4
  * Author:            Gully Labs
@@ -17,9 +17,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-const ROUTERHOUSE_SWAP_VERSION = '0.1.0';
+const ROUTERHOUSE_SWAP_VERSION = '0.2.0';
 // The widget this plugin ships (assets/routerhouse-widget.js) is byte-identical to the hosted, version-pinned file:
-const ROUTERHOUSE_SWAP_HOSTED_URL = 'https://routerhouse.xyz/sdk/0.1.0/routerhouse-widget.js';
+const ROUTERHOUSE_SWAP_HOSTED_URL = 'https://routerhouse.xyz/sdk/0.2.0/routerhouse-widget.js';
 const ROUTERHOUSE_SWAP_INTEGRITY  = 'sha384-a9jl9DL5rqdtY6tF3jBSbcQqlYeLN+LApHNJiOhQSuLPs6qr0QVeEra7642qcfh2';
 
 /** Chains the swap box can open on: id => name. */
@@ -56,7 +56,35 @@ function routerhouse_swap_clean( $atts ) {
 	if ( isset( $atts['accent'] ) && preg_match( '/^#[0-9a-fA-F]{6}$/', (string) $atts['accent'] ) ) {
 		$out['accent'] = (string) $atts['accent'];
 	}
+	// lock="buy": visitors cannot change the coin bought (your coin); lock="pair": nor the coin they pay with
+	if ( in_array( $atts['lock'] ?? '', array( 'buy', 'pair' ), true ) ) {
+		$out['lock'] = $atts['lock'];
+	}
+	// the coin card (price, market cap, liquidity, 24 h chart): on with a lock; facts="on" / "off" to choose
+	if ( in_array( $atts['facts'] ?? '', array( 'on', 'off' ), true ) ) {
+		$out['facts'] = $atts['facts'];
+	}
+	if ( 'off' === ( $atts['share'] ?? '' ) ) {
+		$out['share'] = 'off';
+	}
 	return $out;
+}
+
+/** The markup of one Buy button: [routerhouse_buy chain="8453" buy="0x..."]. It opens the swap box with the pair fixed. */
+function routerhouse_buy_markup( $atts ) {
+	$c   = routerhouse_swap_clean( $atts );
+	$out = array( 'chain' => $c['chain'], 'buy' => $c['buy'], 'theme' => $c['theme'] );
+	if ( isset( $c['accent'] ) ) {
+		$out['accent'] = $c['accent'];
+	}
+	if ( isset( $atts['label'] ) && is_string( $atts['label'] ) && '' !== trim( $atts['label'] ) ) {
+		$out['label'] = mb_substr( wp_strip_all_tags( $atts['label'] ), 0, 40 );
+	}
+	$html = '<routerhouse-buy';
+	foreach ( $out as $k => $v ) {
+		$html .= ' ' . $k . '="' . esc_attr( $v ) . '"';
+	}
+	return $html . '></routerhouse-buy>';
 }
 
 /** The markup of one swap box. */
@@ -100,6 +128,12 @@ function routerhouse_swap_shortcode( $atts ) {
 	return routerhouse_swap_markup( $atts );
 }
 add_shortcode( 'routerhouse_swap', 'routerhouse_swap_shortcode' );
+
+function routerhouse_buy_shortcode( $atts ) {
+	wp_enqueue_script( 'routerhouse-swap-widget' );
+	return routerhouse_buy_markup( $atts );
+}
+add_shortcode( 'routerhouse_buy', 'routerhouse_buy_shortcode' );
 
 function routerhouse_swap_init() {
 	register_block_type(
