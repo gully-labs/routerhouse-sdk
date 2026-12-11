@@ -15,9 +15,9 @@ a key, signs or sends; the user's own wallet does.
 | `discord-bot` | Discord bot: `/quote` and `/venues` as embeds with link buttons; interactions checked with Ed25519 | `node server.mjs` |
 | `html-hosted` | The swap box and the SDK from `routerhouse.xyz/sdk/<version>/` with a hash: nothing to download | open `index.html` from any web server |
 | `html-widget` | One script, one element: a swap box in a plain page | `curl -fsSLO https://app.routerhouse.xyz/vendor/routerhouse-widget/routerhouse-widget-0.1.0.js && npx serve .` |
-<<<<<<< HEAD
 | `vite-swap` | Vite page: widget, chain picker, a table of every route compared (hosted builds, hash-checked) | `npm install && npm run dev` |
 | `nextjs-swap` | Next.js page: widget + server quote route (your key stays on the server) + webhook route | `npm install && npm run dev` |
+| `node-backend/solana.mjs` | Solana: quote SOL to USDC with every route leg, build the unsigned transaction for the user's own Solana wallet | `node solana.mjs 10000000 <your Solana public key>` |
 | `live.mjs` | The SDK's live checks (needs the repo build) | `npm run build && npm run live` |
 
 What every starter shows, because the API answers it:
@@ -35,15 +35,6 @@ What every starter shows, because the API answers it:
   opens the swap for that coin (EVM token addresses).
 - **Stocks**: `GET /v1/stocks?chainId=` answers `tradable` for the chain right now; read it, never assume it. Stock
   orders go through `/v1/order` like any other.
-=======
-| `nextjs-swap` | Next.js page: widget + server quote route + webhook route | `npm install && npm run dev` |
-| `node-backend` | Quote, build an order for your user's wallet, receive webhooks | `node server.mjs` |
-| `node-backend/solana.mjs` | Solana: quote SOL to USDC with every route leg, build the unsigned transaction for the user's own Solana wallet | `node solana.mjs 10000000 <your Solana public key>` |
-| `telegram-bot` | Trading bot starter: quotes + unsigned orders for the user's own wallet (never signs) | `node examples/telegram-bot/index.mjs` (dry run) |
-| `python` | Quote + webhook check, standard library | `python quote.py` |
-| `go` | Quote + webhook check, standard library | `go run .` |
-| `live.mjs` | The SDK's live checks | `npm run build && npm run live` |
->>>>>>> 0281725 (Hold every RouterHouse surface here to the live API: stack check + rh-* checks, Solana starter, stale Elysium wording)
 
 `fixtures/webhook.json` is one shared test vector for `RouterHouse-Signature`; every example's check is tested
 against it. `tools/examples-check.sh` runs every example (offline tests + live quotes) in containers.
