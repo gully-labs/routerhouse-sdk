@@ -64,7 +64,7 @@ export function foot(p) {
     '- Build **unsigned** orders only. The user\'s own wallet signs and sends. RouterHouse never signs, and nothing here holds a key.',
     '- Never ask for, store or print a private key, seed phrase or wallet password.',
     '- Before the user signs, show the minimum out, the router fee, the fair-price verdict and the safety checks. Never',
-    '  call a route the cheapest or the top price: say it is the route RouterHouse chose from the venues it compared.',
+    '  claim a route gives the top price: say it is the route RouterHouse chose from the venues it compared.',
     '- A feature that is not open yet answers `NOT_OPEN_YET`. Report it; do not work around it.',
     skill,
     `- Rules for agents in this repo: [AGENTS.md](${REPO}/blob/main/AGENTS.md). Plain-text docs for models: https://docs.routerhouse.xyz/llms.txt`,
