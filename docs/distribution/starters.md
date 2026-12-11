@@ -17,4 +17,4 @@ builds. None of them signs anything: orders are unsigned and the user's own wall
 | Go | `examples/go` | `npm create routerhouse@latest my-app -- --template go` |
 
 `npm create routerhouse` works once `create-routerhouse` is on npm. Until then copy the folder from
-<https://github.com/gully-labs/routerhouse-sdk/tree/main/examples>.
+<https://github.com/routerhouse/routerhouse-sdk/tree/main/examples>.

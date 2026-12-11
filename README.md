@@ -1,7 +1,7 @@
 # RouterHouse SDK
 
-Developer kit for **RouterHouse by Gully Core**: one swap API for Base, BNB Chain, Robinhood Chain, Kinetiq Elysium and
-Anubis. Free to integrate. Every quote lists the venues it compared. RouterHouse never signs: transactions go to your
+Developer kit for **RouterHouse by Gully Core**: one swap API for Base, BNB Chain, Robinhood Chain, Kinetiq Elysium, Solana
+and Anubis. Free to integrate. Every quote lists the venues it compared. RouterHouse never signs: transactions go to your
 user's own wallet.
 
 | Package | What |
@@ -52,9 +52,23 @@ Plain facts:
   Core pool routes do not use it and pay no router fee.
 - Integrator fees are **not supported yet** (they need the next fill router contract). The API refuses a fee request
   rather than ignoring it.
-- Kinetiq Elysium routes through Gully Core pools only today.
+- Kinetiq Elysium routes through Gully Core pools and five outside venues (Uniswap v3, Ramses CL, BOXA V3, ElysPump V3,
+  Uniswap v2). Solana routes through DEEP and the Solana venues listed by `GET /v1/chains/solana/venues`.
 
 npm organization: [`routerhouse`](https://www.npmjs.com/org/routerhouse). Nothing is published yet.
+
+## Follow RouterHouse
+
+| | |
+|---|---|
+| Website | https://routerhouse.xyz |
+| Docs | https://docs.routerhouse.xyz |
+| Status | https://status.routerhouse.xyz |
+| X | https://x.com/RouterHouse |
+| Telegram channel | https://t.me/Router_House |
+| Telegram bot | https://t.me/routerhousebot |
+| GitHub | https://github.com/routerhouse |
+| npm | https://www.npmjs.com/org/routerhouse |
 
 Develop: `npm ci && npm run build && npm test`. Regenerate the Python and Go clients after a spec change:
 `npm run gen:clients`. Live example (quotes only): `node examples/live.mjs`.

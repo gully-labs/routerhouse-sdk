@@ -20,3 +20,7 @@ Chains come from the API (`routerhouse chains`); `--chain` takes a short name (`
 settings file. The CLI never signs, sends or holds a private key: `order` needs `--dry-run` and prints the unsigned
 transaction. To sign from a terminal, use `gullycore router swap` (@gullylabs/core-cli). Outside venues pass through the
 fill router contract (https://docs.routerhouse.xyz/fees/). Exit codes: 0 ok, 1 error, 2 usage, 75 try again later. MIT.
+
+---
+
+[routerhouse.xyz](https://routerhouse.xyz) · [Docs](https://docs.routerhouse.xyz) · [X](https://x.com/RouterHouse) · [Telegram](https://t.me/Router_House) · [GitHub](https://github.com/routerhouse)
