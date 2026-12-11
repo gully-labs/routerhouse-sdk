@@ -1,4 +1,4 @@
-import { RouterHouseError } from './errors.js';
+import { RouterHouseError, notOpenYet, rethrowNotOpenYet } from './errors.js';
 import { FALLBACK_CHAINS } from './chains.generated.js';
 import { xchainQuery, xchainBody } from './xchain.js';
 import type { XchainPairs, XchainQuote, XchainQuoteParams, XchainOrder, XchainOrderParams, XchainStatus, XchainChainId } from './xchain.js';
@@ -31,8 +31,8 @@ function query(p: QuoteParams & Partial<OrderParams>): string {
   if (p.slippageBps !== undefined) q.set('slippageBps', String(p.slippageBps));
   if (p.venues?.length) q.set('venues', p.venues.join(','));
   if (p.excludeVenues?.length) q.set('excludeVenues', p.excludeVenues.join(','));
-  // Passed through on purpose: the API answers NOT_SUPPORTED_YET (422), so an integrator sees the refusal, never a
-  // silently dropped fee.
+  // NOT OPEN YET on EVM: passed through on purpose, the API answers NOT_SUPPORTED_YET (422) and the client turns it
+  // into NOT_OPEN_YET, so an integrator sees the refusal, never a silently dropped fee.
   const feeBps = p.integratorFeeBps ?? p.platformFeeBps;
   const feeTo = p.integrator ?? p.feeRecipient;
   if (feeBps !== undefined) q.set('platformFeeBps', String(feeBps)); // the API's parameter name (spec)
@@ -62,6 +62,7 @@ function solanaQuery(p: SolanaQuoteParams & Partial<SolanaOrderParams>): string 
   return q.toString();
 }
 const isSolana = (p: { chainId: unknown }): p is SolanaQuoteParams => p.chainId === 'solana';
+const hasEvmFee = (p: QuoteParams): boolean => (p.integratorFeeBps ?? p.platformFeeBps) !== undefined || !!(p.integrator ?? p.feeRecipient);
 
 const sleep = (ms: number, signal?: AbortSignal) => new Promise<void>((resolve, reject) => {
   if (signal?.aborted) return reject(signal.reason ?? new Error('aborted'));
@@ -136,7 +137,8 @@ export class RouterHouse {
   quote(params: SolanaQuoteParams, signal?: AbortSignal): Promise<SolanaQuote>;
   quote(params: QuoteParams, signal?: AbortSignal): Promise<Quote>;
   quote(params: QuoteParams | SolanaQuoteParams, signal?: AbortSignal): Promise<Quote | SolanaQuote> {
-    return this.get(`/v1/quote?${isSolana(params) ? solanaQuery(params) : query(params as QuoteParams)}`, signal);
+    const p = this.get<Quote | SolanaQuote>(`/v1/quote?${isSolana(params) ? solanaQuery(params) : query(params as QuoteParams)}`, signal);
+    return isSolana(params) || !hasEvmFee(params as QuoteParams) ? p : p.catch((e) => rethrowNotOpenYet('evmIntegratorFee', e));
   }
 
   /**
@@ -146,8 +148,15 @@ export class RouterHouse {
    */
   order(params: SolanaOrderParams, signal?: AbortSignal): Promise<SolanaOrder>;
   order(params: OrderParams, signal?: AbortSignal): Promise<Order>;
-  order(params: OrderParams | SolanaOrderParams, signal?: AbortSignal): Promise<Order | SolanaOrder> {
-    return this.get(`/v1/order?${isSolana(params) ? solanaQuery(params as SolanaOrderParams) : query(params as OrderParams)}`, signal);
+  async order(params: OrderParams | SolanaOrderParams, signal?: AbortSignal): Promise<Order | SolanaOrder> {
+    if (isSolana(params)) {
+      const o = await this.get<SolanaOrder>(`/v1/order?${solanaQuery(params as SolanaOrderParams)}`, signal);
+      // closeInputAccount is not open yet: an order built without the close must not pass as "deposit reclaimed".
+      if ((params as SolanaOrderParams).closeInputAccount && (params as SolanaOrderParams).taker && !o?.closeAccount) throw notOpenYet('closeInputAccount');
+      return o;
+    }
+    const p = this.get<Order>(`/v1/order?${query(params as OrderParams)}`, signal);
+    return hasEvmFee(params as OrderParams) ? p.catch((e) => rethrowNotOpenYet('evmIntegratorFee', e)) : p;
   }
 
   /** Tokenised stocks on a chain, with the issuer's rules. `tradable` says whether stock orders are open there; orders go through order(). */
@@ -269,16 +278,19 @@ export class RouterHouse {
   };
 
   /**
-   * Cross-chain orders between Base, BNB Chain, Robinhood Chain and Kinetiq Elysium. Opens when RouterHouse switches
-   * cross-chain on: until then the API answers 404 for every /v1/xchain path. order() returns UNSIGNED steps; run them
-   * with executeXchainOrder() so each is checked and signed in the user's own wallet.
+   * NOT OPEN YET. Cross-chain orders between Base, BNB Chain, Robinhood Chain and Kinetiq Elysium. RouterHouse has not
+   * switched cross-chain on: every call ends in a RouterHouseError with code 'NOT_OPEN_YET'. Nothing here works today.
+   * When it opens, order() returns UNSIGNED steps; run them with executeXchainOrder() in the user's own wallet.
+   * @experimental
    */
   readonly xchain = {
-    pairs: (signal?: AbortSignal): Promise<XchainPairs> => this.get('/v1/xchain/pairs', signal),
-    quote: (params: XchainQuoteParams, signal?: AbortSignal): Promise<XchainQuote> => this.get(`/v1/xchain/quote?${xchainQuery(params)}`, signal),
-    order: (params: XchainOrderParams, signal?: AbortSignal): Promise<XchainOrder> => this.get('/v1/xchain/order', signal, 'POST', xchainBody(params)),
+    /** Built but not open yet on RouterHouse. */
+    notOpenYet: true as const,
+    pairs: (signal?: AbortSignal): Promise<XchainPairs> => this.get<XchainPairs>('/v1/xchain/pairs', signal).catch((e) => rethrowNotOpenYet('crossChain', e)),
+    quote: (params: XchainQuoteParams, signal?: AbortSignal): Promise<XchainQuote> => this.get<XchainQuote>(`/v1/xchain/quote?${xchainQuery(params)}`, signal).catch((e) => rethrowNotOpenYet('crossChain', e)),
+    order: (params: XchainOrderParams, signal?: AbortSignal): Promise<XchainOrder> => this.get<XchainOrder>('/v1/xchain/order', signal, 'POST', xchainBody(params)).catch((e) => rethrowNotOpenYet('crossChain', e)),
     status: (orderId: string, from: XchainChainId, to: XchainChainId, signal?: AbortSignal): Promise<XchainStatus> =>
-      this.get(`/v1/xchain/orders/${encodeURIComponent(orderId)}?from=${encodeURIComponent(String(from))}&to=${encodeURIComponent(String(to))}`, signal),
+      this.get<XchainStatus>(`/v1/xchain/orders/${encodeURIComponent(orderId)}?from=${encodeURIComponent(String(from))}&to=${encodeURIComponent(String(to))}`, signal).catch((e) => rethrowNotOpenYet('crossChain', e)),
   };
 
   /** Polls status() until the transaction is mined (success or reverted) or the timeout passes. */

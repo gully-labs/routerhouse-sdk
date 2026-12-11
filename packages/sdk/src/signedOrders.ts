@@ -4,7 +4,7 @@
 // PermitWitnessTransferFrom with the order as its witness. A RouterHouse keeper fills it once at least `minOut` can arrive,
 // never below. The maker pays no gas for the fill. This module only BUILDS the typed data and talks to the API: the
 // maker's own wallet signs (viem `signTypedData`, or EIP-1193 `eth_signTypedData_v4` with `typedDataJson`).
-import { RouterHouseError } from './errors.js';
+import { RouterHouseError, rethrowNotOpenYet } from './errors.js';
 import type { Address, Hex } from './types.js';
 
 export const PERMIT2_ADDRESS = '0x000000000022D473030F116dDEE9F6B43aC78BA3' as const;
@@ -140,8 +140,15 @@ export const cancelMessage = (id: string) => `Cancel RouterHouse order ${id}`;
 
 export interface SignedOrdersOptions { apiKey?: string; baseUrl?: string; fetch?: typeof fetch; timeoutMs?: number }
 
+/**
+ * NOT OPEN YET. Signed limit orders and DCA: the RouterHouse order book is not live, so every call ends in a
+ * RouterHouseError with code 'NOT_OPEN_YET' (or KEY_REQUIRED without a key). Nothing here works today.
+ * @experimental
+ */
 /** API calls for signed orders. A key narrows listing to the key's own orders; a single order is readable by its id. */
 export class SignedOrders {
+  /** This feature is built but not open yet on RouterHouse. */
+  readonly notOpenYet = true as const;
   private base: string; private key?: string; private f: typeof fetch; private t: number;
   constructor(o: SignedOrdersOptions = {}) {
     this.base = (o.baseUrl ?? 'https://api.routerhouse.xyz').replace(/\/$/, '');
@@ -153,7 +160,7 @@ export class SignedOrders {
     if (this.key) headers['x-api-key'] = this.key;
     const r = await this.f(this.base + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(this.t) });
     const j: any = await r.json().catch(() => ({}));
-    if (!r.ok) throw new RouterHouseError(j?.error?.message ?? `HTTP ${r.status}`, (j?.error?.code ?? 'HTTP_ERROR') as any, r.status);
+    if (!r.ok) rethrowNotOpenYet('signedOrders', new RouterHouseError(j?.error?.message ?? `HTTP ${r.status}`, (j?.error?.code ?? 'HTTP_ERROR') as any, r.status));
     return j as T;
   }
   typedDataInfo(chainId: number) { return this.req<{ settler: Address; feePips: number | null; suggestedMaxFeePips: number }>('GET', `/v1/orders/typed-data?chainId=${chainId}`); }

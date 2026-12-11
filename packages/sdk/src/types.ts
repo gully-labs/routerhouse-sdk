@@ -32,16 +32,18 @@ export interface QuoteParams {
   /** Venue ids to leave out. */
   excludeVenues?: string[];
   /**
-   * Your app's fee: 1..100 basis points (at most 1 %) of what the venue consumes, taken from the input and paid to
-   * `integrator` in the same transaction. Open only on chains where `chains()` lists `integratorFees.open`
-   * (RouterHouse FillRouter v2); elsewhere the API answers NOT_SUPPORTED_YET.
+   * NOT OPEN YET on EVM chains. Your app's fee, 1..100 basis points, paid to `integrator` in the same transaction. It
+   * needs RouterHouse FillRouter v2, which is not live: today the API refuses it and the SDK throws a RouterHouseError
+   * with code 'NOT_OPEN_YET' (never a silently dropped fee). Sent as the API's `platformFeeBps`. Solana integrator
+   * fees (SolanaQuoteParams.platformFeeBps + feeAccount) work today.
+   * @experimental
    */
   integratorFeeBps?: number;
-  /** Who receives your fee. Required with `integratorFeeBps`. */
+  /** NOT OPEN YET on EVM (see integratorFeeBps). Who receives your fee; sent as the API's `feeRecipient`. @experimental */
   integrator?: Address;
-  /** @deprecated alias of `integratorFeeBps`. */
+  /** NOT OPEN YET on EVM: the API's name for integratorFeeBps. @experimental */
   platformFeeBps?: number;
-  /** @deprecated alias of `integrator`. */
+  /** NOT OPEN YET on EVM: the API's name for integrator. @experimental */
   feeRecipient?: Address;
   /** Private mode: the call is counted with no chain and no dollar figure, and the answer is never cached. */
   private?: boolean;
@@ -69,7 +71,7 @@ export interface SolanaQuoteParams {
   /** Venue names to allow, e.g. ['DeepSwap', 'DEEP Curve'] (see venues('solana')). */
   dexes?: string[];
   excludeDexes?: string[];
-  /** Integrator fee, 0..1000 bps, paid in the same transaction to feeAccount. */
+  /** Integrator fee, 0..1000 bps, paid in the same transaction to feeAccount. Open on Solana today. */
   platformFeeBps?: number;
   /** Token account of the fee mint, or a wallet when the fee mint is SOL. */
   feeAccount?: string;
@@ -81,6 +83,11 @@ export interface SolanaOrderParams extends SolanaQuoteParams {
   /** The base58 wallet that signs and sends. */
   taker: string;
   /**
+   * NOT OPEN YET: the live API does not close the account yet. With this option set, order() throws a RouterHouseError
+   * with code 'NOT_OPEN_YET' when the answer carries no `closeAccount`, so an order built without the close never
+   * passes as "deposit reclaimed". Leave it out to get the order.
+   * @experimental
+   *
    * Sell all and reclaim the deposit. When the order sells the WHOLE balance of the taker's input token account,
    * that account is closed in the same transaction and its rent deposit returns to the taker as SOL. Free: no fee on
    * the deposit. 'auto' adds the close only when it is safe and fits (the route never changes); true prefers the close
