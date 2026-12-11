@@ -21,6 +21,9 @@ compared, then an order for your user's own wallet to sign.
 
 ## Quickstart (30 seconds)
 
+**What's new in 0.2.0:** wallet adapters (`@routerhouse/sdk/viem`, `/ethers`, `/solana`), typed error classes, retries
+that follow `Retry-After`, `verifyWebhook()`, and order `issues` (balance / gas). See [CHANGELOG.md](./CHANGELOG.md).
+
 ```sh
 npm install @routerhouse/sdk
 ```

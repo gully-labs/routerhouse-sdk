@@ -5,10 +5,19 @@ Quotes, ready-to-sign swap transactions (with their approval steps) and transact
 from __future__ import annotations
 
 import json
+import random
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from typing import Any, Dict, List, Optional, TypedDict, Union
+from typing import Any, Callable, Dict, List, Optional, TypedDict, Union
+
+from ._errors import (  # noqa: F401  (hand-written: error classes, order issues)
+    ERROR_CLASSES, NOT_OPEN_YET, AuthError, BadRequestError, BusyError, InsufficientBalanceError, InsufficientGasError, NetworkError, NoRouteError,
+    NotFoundError, NotOpenYetError, PaymentRequiredError, PriceRefusedError, RateLimitedError, RouterHouseError, StockClosedError, UpstreamError,
+    assert_no_issues, error_for, order_issues,
+)
+from .webhook import parse_webhook, verify_webhook  # noqa: F401  (hand-written)
 
 DEFAULT_BASE_URL = "https://api.routerhouse.xyz"
 API_VERSION = "1.0.0"
@@ -443,32 +452,41 @@ VenueList = TypedDict("VenueList", {
 }, total=False)
 
 
-class RouterHouseError(Exception):
-    """Any non-2xx answer: .code is the API's error code, .status the HTTP status."""
-
-    def __init__(self, message: str, code: str, status: int, details: Optional[Dict[str, Any]] = None, retry_after: Optional[float] = None):
-        super().__init__(message)
-        self.code = code
-        self.status = status
-        self.details = details or {}
-        self.retry_after = retry_after
-
-    @property
-    def retryable(self) -> bool:
-        return self.status in (429, 503) or self.code in ("NETWORK", "TIMEOUT")
-
-
 class RouterHouse:
     """RouterHouse by Gully Core. api_key = a Gully RPC key (optional; without one a small per-IP limit applies).
-    The client never signs: an order's transaction goes to the user's own wallet."""
+    The client never signs: an order's transaction goes to the user's own wallet.
 
-    def __init__(self, api_key: Optional[str] = None, base_url: str = DEFAULT_BASE_URL, timeout: float = 20.0):
+    timeout = seconds per request. retries = how often a read is retried after 429 / 503 / a network error (a POST, PATCH
+    or DELETE only after 429 RATE_LIMITED), waiting Retry-After when the API sends it, else 0.5 s, 1 s, 2 s... with jitter;
+    a wait longer than max_retry_delay seconds is not waited for."""
+
+    def __init__(self, api_key: Optional[str] = None, base_url: str = DEFAULT_BASE_URL, timeout: float = 20.0, retries: int = 2, max_retry_delay: float = 10.0,
+                 on_retry: Optional[Callable[[int, float, RouterHouseError], None]] = None):
         self.api_key = api_key
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
+        self.retries = max(0, int(retries))
+        self.max_retry_delay = max_retry_delay
+        self.on_retry = on_retry
         self.last_rate_limit: Dict[str, Optional[str]] = {}
 
     def _get(self, path: str, query: Dict[str, Any], method: str = "GET", body: Any = None) -> Any:
+        attempt = 0
+        while True:
+            try:
+                return self._once(path, query, method, body)
+            except RouterHouseError as e:
+                if not e.retryable or attempt >= self.retries or (method != "GET" and not (e.status == 429 and e.code == "RATE_LIMITED")):
+                    raise
+                wait = e.retry_after if e.retry_after is not None else 0.5 * (2 ** attempt) * (0.75 + random.random() * 0.5)
+                if wait > self.max_retry_delay:
+                    raise
+                attempt += 1
+                if self.on_retry:
+                    self.on_retry(attempt, wait, e)
+                time.sleep(wait)
+
+    def _once(self, path: str, query: Dict[str, Any], method: str = "GET", body: Any = None) -> Any:
         q = {k: (",".join(v) if isinstance(v, (list, tuple)) else str(v)) for k, v in query.items() if v is not None}
         url = self.base_url + path + ("?" + urllib.parse.urlencode(q) if q else "")
         headers = {"accept": "application/json", "user-agent": "routerhouse-python/" + API_VERSION}
@@ -490,9 +508,27 @@ class RouterHouse:
                 body = {}
             err = body.get("error") or {}
             ra = e.headers.get("retry-after")
-            raise RouterHouseError(err.get("message") or "HTTP %d" % e.code, err.get("code") or "INTERNAL", e.code, err.get("details"), float(ra) if ra else None) from None
-        except (urllib.error.URLError, TimeoutError) as e:
-            raise RouterHouseError("Could not reach RouterHouse: %s" % e, "NETWORK", 0) from None
+            try:
+                retry_after = float(ra) if ra else None
+            except ValueError:
+                retry_after = None
+            raise error_for(err.get("message") or "HTTP %d" % e.code, err.get("code") or ("RATE_LIMITED" if e.code == 429 else "INTERNAL"), e.code, err.get("details"), retry_after) from None
+        except TimeoutError:
+            raise error_for("RouterHouse did not answer in time", "TIMEOUT", 0) from None
+        except urllib.error.URLError as e:
+            if isinstance(e.reason, TimeoutError):
+                raise error_for("RouterHouse did not answer in time", "TIMEOUT", 0) from None
+            raise error_for("Could not reach RouterHouse: %s" % e, "NETWORK", 0) from None
+
+    def search_tokens(self, chain_id: Union[int, str], q: str, limit: Optional[int] = None) -> Any:
+        """Tokens on one chain whose name or symbol matches q, ranked by pool liquidity. NOT OPEN YET: until the API serves
+        GET /v1/tokens/search this raises NotOpenYetError (code NOT_OPEN_YET)."""
+        try:
+            return self._get("/v1/tokens/search", {"chainId": chain_id, "q": q.strip(), "limit": limit})
+        except RouterHouseError as e:
+            if e.status == 404 or e.code in ("NOT_FOUND", "NOT_OPEN", "NOT_OPEN_YET", "NOT_SUPPORTED_YET"):
+                raise NotOpenYetError(NOT_OPEN_YET["token_search"] + " The API answered: %s (%s)" % (e.code, e), "NOT_OPEN_YET", e.status, {"feature": "tokenSearch", "apiCode": e.code}) from None
+            raise
 
     def get_chains(self) -> "ChainList":
         """Chains RouterHouse serves."""
@@ -627,4 +663,4 @@ class RouterHouse:
         return self._get("/v1/webhooks/deliveries/" + urllib.parse.quote(str(delivery_id), safe="") + "/resend", {}, "POST")
 
 
-__all__ = ["RouterHouse", "RouterHouseError", "DEFAULT_BASE_URL", "WebhookEndpoint", "WebhookEndpointWithSecret", "WebhookDelivery", "WebhookEvent", "OrderState", "PaymentRequired", "VenueQuote", "Transaction", "Quote", "Order", "Approval", "Status", "FairPrice", "ReferenceSide", "Safety", "WrapperFacts", "StockList", "StockQuote", "Chain", "ChainList", "SolanaQuote", "SolanaOrder", "Price", "PriceAlertInput", "PriceAlert", "Portfolio", "TokenChecks", "TokenFacts", "Venue", "VenueList"]
+__all__ = ["RouterHouse", "RouterHouseError", "DEFAULT_BASE_URL", "ERROR_CLASSES", "error_for", "verify_webhook", "parse_webhook", "order_issues", "assert_no_issues", "RateLimitedError", "BusyError", "AuthError", "BadRequestError", "NoRouteError", "PriceRefusedError", "StockClosedError", "InsufficientBalanceError", "InsufficientGasError", "NotFoundError", "UpstreamError", "NetworkError", "NotOpenYetError", "PaymentRequiredError", "WebhookEndpoint", "WebhookEndpointWithSecret", "WebhookDelivery", "WebhookEvent", "OrderState", "PaymentRequired", "VenueQuote", "Transaction", "Quote", "Order", "Approval", "Status", "FairPrice", "ReferenceSide", "Safety", "WrapperFacts", "StockList", "StockQuote", "Chain", "ChainList", "SolanaQuote", "SolanaOrder", "Price", "PriceAlertInput", "PriceAlert", "Portfolio", "TokenChecks", "TokenFacts", "Venue", "VenueList"]

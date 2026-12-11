@@ -1,8 +1,8 @@
-import { RouterHouseError, notOpenYet, rethrowNotOpenYet } from './errors.js';
+import { RouterHouseError, routerHouseError, notOpenYet, rethrowNotOpenYet } from './errors.js';
 import { FALLBACK_CHAINS } from './chains.generated.js';
 import { xchainQuery, xchainBody } from './xchain.js';
 import type { XchainPairs, XchainQuote, XchainQuoteParams, XchainOrder, XchainOrderParams, XchainStatus, XchainChainId } from './xchain.js';
-import type { SolanaOrder, SolanaOrderParams, SolanaQuote, SolanaQuoteParams, Chain, Order, OrderParams, Quote, QuoteParams, StockList, StockQuote, StockQuoteParams, TokenFacts, TokenChecks, Price, Portfolio, PriceAlert, PriceAlertInput, RateLimitInfo, TxStatus, VenueList, Hex, Transaction, Address, ApprovalStep, OrderState, WebhookEndpoint, WebhookEndpointWithSecret, WebhookDelivery, WebhookEventType } from './types.js';
+import type { SolanaOrder, SolanaOrderParams, SolanaQuote, SolanaQuoteParams, Chain, Order, OrderParams, Quote, QuoteParams, StockList, StockQuote, StockQuoteParams, TokenFacts, TokenChecks, Price, Portfolio, PriceAlert, PriceAlertInput, RateLimitInfo, TxStatus, VenueList, Hex, Transaction, Address, ApprovalStep, OrderState, OrderIssue, TokenSearchResult, SolanaOrder as SolanaOrderT, WebhookEndpoint, WebhookEndpointWithSecret, WebhookDelivery, WebhookEventType } from './types.js';
 
 export const DEFAULT_BASE_URL = 'https://api.routerhouse.xyz';
 
@@ -19,6 +19,8 @@ export interface RouterHouseOptions {
   retries?: number;
   /** The longest single wait between retries, ms (default 10000). A longer Retry-After is not waited for. */
   maxRetryDelayMs?: number;
+  /** Called before each retry wait (logging, metrics). */
+  onRetry?(info: { attempt: number; waitMs: number; error: RouterHouseError; path: string; method: string }): void;
   fetch?: typeof fetch;
 }
 
@@ -80,6 +82,7 @@ export class RouterHouse {
   private readonly timeoutMs: number;
   private readonly retries: number;
   private readonly maxRetryDelayMs: number;
+  private readonly onRetry?: RouterHouseOptions['onRetry'];
   private readonly fetchFn: typeof fetch;
   private chainCache: { at: number; chains: Chain[]; fallback: boolean } | null = null;
 
@@ -93,6 +96,7 @@ export class RouterHouse {
     this.timeoutMs = opts.timeoutMs ?? 20000;
     this.retries = Math.max(0, Math.floor(opts.retries ?? 2));
     this.maxRetryDelayMs = opts.maxRetryDelayMs ?? 10000;
+    this.onRetry = opts.onRetry;
     const f = opts.fetch ?? (globalThis as { fetch?: typeof fetch }).fetch;
     if (!f) throw new Error('RouterHouse: no fetch available; pass options.fetch');
     this.fetchFn = f.bind(globalThis);
@@ -101,7 +105,7 @@ export class RouterHouse {
   /** Chains served right now (always from the API), with venue counts, the router fee and the fill router. */
   async chains(signal?: AbortSignal): Promise<Chain[]> {
     const body = await this.get<{ chains?: Chain[] } | null>('/v1/chains', signal);
-    if (!body || !Array.isArray(body.chains)) throw new RouterHouseError('RouterHouse answered /v1/chains without a chain list', 'INTERNAL', 200);
+    if (!body || !Array.isArray(body.chains)) throw routerHouseError('RouterHouse answered /v1/chains without a chain list', 'INTERNAL', 200);
     const chains = body.chains;
     this.chainCache = { at: Date.now(), chains, fallback: false };
     return chains;
@@ -173,6 +177,32 @@ export class RouterHouse {
     if (p.amountUsd !== undefined) q.set('amountUsd', String(p.amountUsd));
     return this.get(`/v1/stocks/quote?${q.toString()}`, signal);
   }
+
+  /**
+   * Tokens on one chain whose name or symbol matches `q` (or whose address starts with it), ranked by pool liquidity.
+   * NOT OPEN YET until the API serves GET /v1/tokens/search: until then every call ends in a RouterHouseError with code
+   * 'NOT_OPEN_YET' (check `rh.supports('tokenSearch')` first). It never throws for a query with no match: `tokens` is [].
+   */
+  searchTokens(chainId: number | 'solana', q: string, opts: { limit?: number; signal?: AbortSignal } = {}): Promise<TokenSearchResult> {
+    const p = new URLSearchParams({ chainId: String(chainId), q: q.trim() });
+    if (opts.limit !== undefined) p.set('limit', String(opts.limit));
+    return this.get<TokenSearchResult>(`/v1/tokens/search?${p.toString()}`, opts.signal).catch((e) => rethrowNotOpenYet('tokenSearch', e));
+  }
+
+  /**
+   * Whether the API serves a feature right now (read once from its OpenAPI document, cached 10 min). Use it to show or
+   * hide UI for features that open later; the calls themselves still end in NOT_OPEN_YET when a feature is closed.
+   */
+  async supports(feature: 'tokenSearch' | 'orderIssues', signal?: AbortSignal): Promise<boolean> {
+    if (!this.specCache || Date.now() - this.specCache.at > 600000) {
+      const spec = await this.get<{ paths?: Record<string, unknown>; components?: { schemas?: Record<string, { properties?: Record<string, unknown> }> } }>('/openapi.json', signal);
+      this.specCache = { at: Date.now(), spec: spec ?? {} };
+    }
+    const spec = this.specCache.spec;
+    if (feature === 'tokenSearch') return !!spec.paths?.['/v1/tokens/search'];
+    return !!spec.components?.schemas?.Order && 'issues' in ((spec.components.schemas.Order as { allOf?: Array<{ properties?: object }>; properties?: object }).properties ?? (spec.components.schemas.Order as { allOf?: Array<{ properties?: object }> }).allOf?.at(-1)?.properties ?? {});
+  }
+  private specCache: { at: number; spec: { paths?: Record<string, unknown>; components?: { schemas?: Record<string, { properties?: Record<string, unknown> }> } } } | null = null;
 
   /** Coin facts for a token: name, symbol, logo, USD price, market cap, pool depth (thin under $500), a 24 h series. */
   tokenFacts(chainId: number | 'solana', address: string, signal?: AbortSignal): Promise<TokenFacts> {
@@ -299,7 +329,7 @@ export class RouterHouse {
     for (;;) {
       const s = await this.status(tx, chainId, signal).catch((e) => { if (e instanceof RouterHouseError && e.retryable) return null; throw e; });
       if (s && (s.status === 'success' || s.status === 'reverted')) return s;
-      if (Date.now() > end) throw new RouterHouseError('The transaction was not mined in time', 'TIMEOUT', 0, { tx });
+      if (Date.now() > end) throw routerHouseError('The transaction was not mined in time', 'TIMEOUT', 0, { tx });
       await sleep(intervalMs, signal);
     }
   }
@@ -309,10 +339,13 @@ export class RouterHouse {
       try {
         return await this.once<T>(path, signal, method, body);
       } catch (e) {
-        // Only reads are retried: a POST/PATCH/DELETE may already have taken effect.
-        if (!(e instanceof RouterHouseError) || !e.retryable || attempt >= this.retries || signal?.aborted || method !== 'GET') throw e;
+        // Reads are retried on 429 / 503 / network / timeout. A POST/PATCH/DELETE is retried only after 429
+        // RATE_LIMITED (refused at the limiter, so it cannot have taken effect); a 503 or a lost answer may have.
+        if (!(e instanceof RouterHouseError) || !e.retryable || attempt >= this.retries || signal?.aborted) throw e;
+        if (method !== 'GET' && !(e.status === 429 && e.code === 'RATE_LIMITED')) throw e;
         const wait = e.retryAfter !== undefined ? e.retryAfter * 1000 : 500 * 2 ** attempt * (0.75 + Math.random() * 0.5);
         if (wait > this.maxRetryDelayMs) throw e;
+        this.onRetry?.({ attempt: attempt + 1, waitMs: wait, error: e, path, method });
         await sleep(wait, signal);
       }
     }
@@ -334,7 +367,7 @@ export class RouterHouse {
       });
     } catch (e) {
       if (signal?.aborted) throw e;
-      throw new RouterHouseError(ac.signal.aborted ? 'RouterHouse did not answer in time' : 'Could not reach RouterHouse', ac.signal.aborted ? 'TIMEOUT' : 'NETWORK', 0);
+      throw routerHouseError(ac.signal.aborted ? 'RouterHouse did not answer in time' : 'Could not reach RouterHouse', ac.signal.aborted ? 'TIMEOUT' : 'NETWORK', 0);
     } finally {
       clearTimeout(t);
       signal?.removeEventListener('abort', onAbort);
@@ -346,14 +379,35 @@ export class RouterHouse {
     if (res.ok) return body as T;
     const err = (body as { error?: { code?: string; message?: string; details?: Record<string, unknown> } } | null)?.error;
     const ra = res.headers.get('retry-after');
-    const raNum = ra !== null && /^\d+(\.\d+)?$/.test(ra.trim()) ? Number(ra) : undefined;
-    throw new RouterHouseError(err?.message ?? `HTTP ${res.status}`, err?.code ?? (res.status === 429 ? 'RATE_LIMITED' : 'INTERNAL'), res.status, err?.details, raNum);
+    let raNum = ra !== null && /^\d+(\.\d+)?$/.test(ra.trim()) ? Number(ra) : undefined;
+    if (raNum === undefined && ra) { const at = Date.parse(ra); if (!Number.isNaN(at)) raNum = Math.max(0, Math.ceil((at - Date.now()) / 1000)); }
+    throw routerHouseError(err?.message ?? `HTTP ${res.status}`, err?.code ?? (res.status === 429 ? 'RATE_LIMITED' : 'INTERNAL'), res.status, err?.details, raNum);
   }
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Running an order in the user's own wallet
 // ---------------------------------------------------------------------------------------------------------------------
+
+/**
+ * The shortfalls of an order (EVM or Solana) as a list: not enough of the input token, or of the native coin for the
+ * network fee. [] when RouterHouse found none (or did not check: older answers carry no `issues`).
+ */
+export function orderIssues(order: Pick<Order, 'issues'> | Pick<SolanaOrderT, 'issues'> | null | undefined): Array<OrderIssue & { kind: 'balance' | 'gas' }> {
+  const out: Array<OrderIssue & { kind: 'balance' | 'gas' }> = [];
+  const i = order?.issues;
+  if (i?.balance) out.push({ ...i.balance, kind: 'balance' });
+  if (i?.gas) out.push({ ...i.gas, kind: 'gas' });
+  return out;
+}
+
+/** Throws InsufficientBalanceError / InsufficientGasError when the order carries a shortfall. Nothing is signed. */
+export function assertNoIssues(order: Pick<Order, 'issues'> | Pick<SolanaOrderT, 'issues'> | null | undefined): void {
+  for (const x of orderIssues(order)) {
+    const what = x.kind === 'gas' ? 'the network fee' : 'this swap';
+    throw routerHouseError(x.message || `Not enough ${x.token} for ${what}: the wallet holds ${x.have}, it needs ${x.need} (base units).`, x.kind === 'gas' ? 'INSUFFICIENT_GAS' : 'INSUFFICIENT_BALANCE', 0, { token: x.token, have: x.have, need: x.need, kind: x.kind });
+  }
+}
 
 export interface WalletCall { to: Address; data: Hex; value: bigint }
 
@@ -407,12 +461,12 @@ export function eip1193Sender(provider: Eip1193, { callsTimeoutMs = 180000, poll
         const st = (await provider.request({ method: 'wallet_getCallsStatus', params: [id] })) as { status?: number | string; receipts?: Array<{ transactionHash: Hex; status?: string }> };
         const done = st?.status === 200 || st?.status === 'CONFIRMED' || st?.status === 'success';
         const failed = typeof st?.status === 'number' && st.status >= 400;
-        if (failed) throw new RouterHouseError('The wallet could not complete the approval calls', 'SIMULATION_FAILED', 0, { id, status: st.status });
+        if (failed) throw routerHouseError('The wallet could not complete the approval calls', 'SIMULATION_FAILED', 0, { id, status: st.status });
         if (done && st.receipts?.length) {
-          if (st.receipts.some((r) => r.status !== undefined && r.status !== '0x1' && r.status !== 'success')) throw new RouterHouseError('An approval call reverted', 'SIMULATION_FAILED', 0, { id });
+          if (st.receipts.some((r) => r.status !== undefined && r.status !== '0x1' && r.status !== 'success')) throw routerHouseError('An approval call reverted', 'SIMULATION_FAILED', 0, { id });
           return st.receipts.map((r) => r.transactionHash);
         }
-        if (Date.now() > end) throw new RouterHouseError('The wallet did not finish the approval calls in time', 'TIMEOUT', 0, { id });
+        if (Date.now() > end) throw routerHouseError('The wallet did not finish the approval calls in time', 'TIMEOUT', 0, { id });
         await sleep(pollMs);
       }
     },
@@ -453,7 +507,7 @@ const pad = (v: bigint) => v.toString(16).padStart(64, '0');
 export function checkApproval(a: ApprovalStep, order: Pick<Order, 'inAmount' | 'inputToken'>, nowSec: number, maxSeconds = 3600): WalletCall {
   const data = a.transaction.data.toLowerCase() as Hex;
   const amount = BigInt(order.inAmount);
-  const bad = (why: string) => new RouterHouseError(`RouterHouse returned an approval this SDK will not send: ${why}`, 'UNSAFE_APPROVAL', 0, { approval: a });
+  const bad = (why: string) => routerHouseError(`RouterHouse returned an approval this SDK will not send: ${why}`, 'UNSAFE_APPROVAL', 0, { approval: a });
   if (BigInt(a.transaction.value || '0') !== 0n) throw bad('it carries value');
   if (a.token.toLowerCase() !== order.inputToken.toLowerCase()) throw bad('it is for another token');
   if (data.startsWith(ERC20_APPROVE) && data.length === 10 + 128) {
@@ -487,32 +541,33 @@ export async function executeOrder(client: RouterHouse, sender: TransactionSende
   const chainId = Number(params.chainId);
   const taker = params.taker;
   if (!opts.allowOtherRecipient && params.recipient && params.recipient.toLowerCase() !== taker.toLowerCase()) {
-    throw new RouterHouseError('The output must go to the account that signs (taker = recipient). Pass allowOtherRecipient to send it elsewhere.', 'BAD_REQUEST', 0);
+    throw routerHouseError('The output must go to the account that signs (taker = recipient). Pass allowOtherRecipient to send it elsewhere.', 'BAD_REQUEST', 0);
   }
   const checkOrder = (o: Order) => {
-    if (o.taker && o.taker.toLowerCase() !== taker.toLowerCase()) throw new RouterHouseError('The order was built for another account', 'UNSAFE_ORDER', 0);
-    if (!opts.allowOtherRecipient && o.recipient && o.recipient.toLowerCase() !== taker.toLowerCase()) throw new RouterHouseError('The order sends the output to another account', 'UNSAFE_ORDER', 0);
-    if (o.transaction && o.transaction.chainId !== chainId) throw new RouterHouseError('The order is for another chain', 'UNSAFE_ORDER', 0);
+    if (o.taker && o.taker.toLowerCase() !== taker.toLowerCase()) throw routerHouseError('The order was built for another account', 'UNSAFE_ORDER', 0);
+    if (!opts.allowOtherRecipient && o.recipient && o.recipient.toLowerCase() !== taker.toLowerCase()) throw routerHouseError('The order sends the output to another account', 'UNSAFE_ORDER', 0);
+    if (o.transaction && o.transaction.chainId !== chainId) throw routerHouseError('The order is for another chain', 'UNSAFE_ORDER', 0);
     // The swap goes to the contract the route names, and allowances go only to that contract (through Permit2 when the
     // order uses it). An answer that points an approval or the swap anywhere else is not sent.
     const target = o.route?.contract?.toLowerCase();
     if (target) {
-      if (o.transaction && o.transaction.to.toLowerCase() !== target) throw new RouterHouseError('The swap transaction is not for the contract the route names', 'UNSAFE_ORDER', 0);
+      if (o.transaction && o.transaction.to.toLowerCase() !== target) throw routerHouseError('The swap transaction is not for the contract the route names', 'UNSAFE_ORDER', 0);
       const permit2 = new Set(o.approvals.filter((a) => a.transaction.data.toLowerCase().startsWith(PERMIT2_APPROVE)).map((a) => a.transaction.to.toLowerCase()));
       for (const a of o.approvals) {
         const sp = a.spender.toLowerCase();
         const viaPermit2 = a.transaction.data.toLowerCase().startsWith(PERMIT2_APPROVE);
-        if (viaPermit2 ? sp !== target : sp !== target && !permit2.has(sp)) throw new RouterHouseError('An approval is for a contract the route does not use', 'UNSAFE_APPROVAL', 0, { approval: a });
+        if (viaPermit2 ? sp !== target : sp !== target && !permit2.has(sp)) throw routerHouseError('An approval is for a contract the route does not use', 'UNSAFE_APPROVAL', 0, { approval: a });
       }
     }
     // Nothing is approved or sent for a route the fair-price rule refuses or a stock token the API marks not tradable (closed market, missing reference).
     if (o.tradable === false || o.fairPrice?.verdict === 'refuse') {
       const stock = o.safety?.outputToken?.stock || o.safety?.inputToken?.stock;
-      throw new RouterHouseError(o.tradableReason || o.fairPrice?.text || 'This route is not tradable', stock ? 'STOCK_TRADING_CLOSED' : 'FAIR_PRICE_REFUSED', 0, { fairPrice: o.fairPrice });
+      throw routerHouseError(o.tradableReason || o.fairPrice?.text || 'This route is not tradable', stock ? 'STOCK_TRADING_CLOSED' : 'FAIR_PRICE_REFUSED', 0, { fairPrice: o.fairPrice });
     }
   };
 
   let order = await client.order(params, opts.signal);
+  assertNoIssues(order);
   checkOrder(order);
   // Two rounds at most: the route can move to another contract while the first approvals are being mined. An approval
   // already sent is never asked for twice (the API may simply not have seen it yet: APPROVAL_PENDING below).
@@ -532,21 +587,22 @@ export async function executeOrder(client: RouterHouse, sender: TransactionSende
         const hash = await sender.sendTransaction({ ...c, chainId, account: taker });
         opts.onSent?.({ kind: 'approval', hash });
         const s = await client.waitForStatus(hash, chainId, { signal: opts.signal });
-        if (s.status !== 'success') throw new RouterHouseError('The approval transaction failed', 'SIMULATION_FAILED', 0, { hash });
+        if (s.status !== 'success') throw routerHouseError('The approval transaction failed', 'SIMULATION_FAILED', 0, { hash });
         hashes.push(hash);
       }
     }
     order = await client.order(params, opts.signal);
+    assertNoIssues(order);
     checkOrder(order);
   }
-  if (!order.transaction) throw new RouterHouseError(order.next || 'No transaction was built', order.approvals.length ? 'APPROVAL_PENDING' : 'NO_ROUTE', 0);
+  if (!order.transaction) throw routerHouseError(order.next || 'No transaction was built', order.approvals.length ? 'APPROVAL_PENDING' : 'NO_ROUTE', 0);
 
   // Price protection check against a fresh quote (the order's own output when a quote cannot be had).
   const maxGap = BigInt(opts.maxMinOutGapBps ?? 500);
   let ref = BigInt(order.outAmount);
   try { ref = BigInt((await client.quote(params, opts.signal)).outAmount); } catch (e) { if (opts.signal?.aborted) throw e; }
   if (BigInt(order.minOutAmount) * 10000n < ref * (10000n - maxGap)) {
-    throw new RouterHouseError(`The swap's minimum output is more than ${Number(maxGap) / 100}% under a fresh quote; ask again or lower slippageBps`, 'PRICE_MOVED', 0, { minOutAmount: order.minOutAmount, freshOutAmount: ref.toString() });
+    throw routerHouseError(`The swap's minimum output is more than ${Number(maxGap) / 100}% under a fresh quote; ask again or lower slippageBps`, 'PRICE_MOVED', 0, { minOutAmount: order.minOutAmount, freshOutAmount: ref.toString() });
   }
 
   const tx = order.transaction;

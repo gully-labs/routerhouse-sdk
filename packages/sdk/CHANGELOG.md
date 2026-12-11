@@ -9,6 +9,29 @@
 
 ## 0.2.0 (first upload to npm; 0.1.0 was never published)
 
+- **Typed errors**: every answer is an instance of its kind (`RateLimitedError`, `BusyError`, `AuthError`,
+  `BadRequestError`, `NoRouteError`, `PriceRefusedError`, `StockClosedError`, `InsufficientBalanceError`,
+  `InsufficientGasError`, `NotFoundError`, `UpstreamError`, `NetworkError`, `NotOpenYetError`, `RefusedBySdkError`,
+  `PaymentRequiredError`), all still `RouterHouseError` with the API's `code`. `ERROR_CLASSES` maps every code the live
+  spec names; a test fails when the spec names a code without a class.
+- **Retries**: reads retry on 429 / 503 / network errors / timeouts, waiting the API's `Retry-After` (seconds or an
+  HTTP date), else 0.5 s, 1 s, 2 s... with jitter; a POST / PATCH / DELETE only after 429 `RATE_LIMITED` (refused at the
+  limiter, so it cannot have taken effect). `onRetry` option; every call takes an `AbortSignal` that also stops the wait.
+- **`verifyWebhook(rawBody, header, secret, { toleranceSec })`**: same check as `verifyWebhookSignature`, takes the raw
+  bytes or text, accepts several `v1=` values (secret rotation), constant-time compare. Shared test vectors in
+  `tools/fixtures/webhook-vectors.json` (also used by the Python and Go clients).
+- **Wallet adapters** on their own subpaths (nothing imported unless used; optional peer dependencies):
+  `@routerhouse/sdk/viem` (`viemSender`, `executeOrderWithViem`: a viem WalletClient, also the one wagmi's
+  `getWalletClient` returns), `@routerhouse/sdk/ethers` (`ethersSender`, `executeOrderWithEthers`: an ethers v6 Signer),
+  `@routerhouse/sdk/solana` (`executeSolanaOrder`: a Wallet Standard wallet signs and sends the Solana transaction).
+- **Order issues**: `Order.issues` / `SolanaOrder.issues` (`balance`, `gas`: token, have, need), `orderIssues()`,
+  `assertNoIssues()`; `executeOrder` and `executeSolanaOrder` stop with `InsufficientBalanceError` /
+  `InsufficientGasError` before any wallet prompt. The live API does not send `issues` yet; until it does, the
+  wallet's own check applies.
+- **Not open yet**: `searchTokens(chainId, q)` (GET /v1/tokens/search) ends in `NOT_OPEN_YET` until the API serves it.
+  `supports('tokenSearch' | 'orderIssues')` reads the live spec, so an app can show the feature the day it opens.
+- Size budgets (`.size-limit.cjs`), tree-shaking and ESM / CommonJS checks of every export path in CI; API reference
+  generated with TypeDoc (`npm run docs:api`).
 - A client method for every path of the live API (34 operations): `tokenFacts`, `prices`, `portfolio`,
   `tokenChecks`, `walletSwaps`, `leaderboard`, `alerts.*`, `follows.*` join quotes, orders, stocks, status,
   public figures, order tracking and webhooks. `tools/spec.test.mjs` fails when the live spec has a path, parameter,

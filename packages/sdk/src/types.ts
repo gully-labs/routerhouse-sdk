@@ -150,6 +150,8 @@ export interface SolanaOrder extends SolanaQuote {
   lastValidBlockHeight?: number | null;
   /** Only when closeInputAccount was asked for: whether the input token account is closed, the deposit returned, or why not. */
   closeAccount?: SolanaCloseAccount;
+  /** Shortfalls found for this taker (not enough of the input token, or of SOL for fees), when RouterHouse checked. */
+  issues?: OrderIssues | null;
 }
 
 export interface VenueQuote {
@@ -363,6 +365,53 @@ export interface Order extends Quote {
   orderId?: string;
   /** With batch=true: the calls to send as one atomic wallet batch. */
   batch?: { calls: { to: Address; data: Hex; value: string }[] } | null;
+  /**
+   * What stops this order from running for this taker, when RouterHouse checked it: not enough of the input token
+   * (`balance`) or not enough native coin for the network fee (`gas`). When set, `transaction` is null.
+   * Older API answers carry no `issues`; executeOrder() then relies on the wallet's own check.
+   */
+  issues?: OrderIssues | null;
+}
+
+/** One shortfall: the token, what the taker holds and what the order needs (base units, as strings). */
+export interface OrderIssue {
+  token: string;
+  have: string;
+  need: string;
+  /** A plain sentence from the API, when it sends one. */
+  message?: string;
+  [k: string]: unknown;
+}
+
+/** Shortfalls RouterHouse found for this taker before building the transaction. */
+export interface OrderIssues {
+  balance?: OrderIssue | null;
+  gas?: OrderIssue | null;
+  [k: string]: unknown;
+}
+
+/** One hit of searchTokens(): ranked by pool liquidity. */
+export interface TokenSearchHit {
+  chainId: number | SolanaChainId;
+  address: string;
+  symbol: string;
+  name: string;
+  decimals: number;
+  logo?: string | null;
+  /** USD in the deepest pool RouterHouse reads for this token, when known. */
+  liquidityUsd?: number | null;
+  /** Pool depth under $500. */
+  thin?: boolean;
+  /** Listed in the RouterHouse venue registry / Gully Core records. */
+  listed?: boolean;
+  [k: string]: unknown;
+}
+
+export interface TokenSearchResult {
+  chainId: number | SolanaChainId;
+  q: string;
+  tokens: TokenSearchHit[];
+  [k: string]: unknown;
 }
 
 export interface Chain {

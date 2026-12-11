@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math/rand"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -452,27 +453,72 @@ func (e *Error) Error() string {
 	return fmt.Sprintf("routerhouse: %s (%d): %s", e.Code, e.Status, e.Message)
 }
 
-// Retryable is true for rate limits, busy answers and network failures.
-func (e *Error) Retryable() bool { return e.Status == 429 || e.Status == 503 || e.Code == "NETWORK" }
-
-// Client calls the RouterHouse Order API. APIKey is a Gully RPC key (optional). It never signs anything.
-type Client struct {
-	BaseURL    string
-	APIKey     string
-	HTTPClient *http.Client
+// Retryable is true for rate limits, busy answers, network failures and timeouts.
+func (e *Error) Retryable() bool {
+	return e.Status == 429 || e.Status == 503 || e.Code == "NETWORK" || e.Code == "TIMEOUT"
 }
 
-// New returns a client for the public API.
+// Client calls the RouterHouse Order API. APIKey is a Gully RPC key (optional). It never signs anything.
+//
+// Retries is how often a read is retried after a 429, a 503, a network error or a timeout (a POST, PATCH or DELETE
+// only after 429 RATE_LIMITED, which cannot have taken effect). The wait is the API's Retry-After when it sends one,
+// else 0.5 s, 1 s, 2 s... with jitter; a wait longer than MaxRetryDelay (default 10 s) is not waited for. The context
+// cancels the request and every wait. OnRetry, when set, is called before each wait.
+type Client struct {
+	BaseURL       string
+	APIKey        string
+	HTTPClient    *http.Client
+	Retries       int
+	MaxRetryDelay time.Duration
+	OnRetry       func(attempt int, wait time.Duration, err *Error)
+}
+
+// New returns a client for the public API (20 s timeout per request, 2 retries).
 func New(apiKey string) *Client {
-	return &Client{BaseURL: DefaultBaseURL, APIKey: apiKey, HTTPClient: &http.Client{Timeout: 20 * time.Second}}
+	return &Client{BaseURL: DefaultBaseURL, APIKey: apiKey, HTTPClient: &http.Client{Timeout: 20 * time.Second}, Retries: 2}
 }
 
 func (c *Client) get(ctx context.Context, path string, q url.Values, out any) error {
 	return c.do(ctx, http.MethodGet, path, q, nil, out)
 }
 
-// do sends one request; body (when not nil) goes as JSON.
+// do sends a request with the retries described on Client.
 func (c *Client) do(ctx context.Context, method, path string, q url.Values, body any, out any) error {
+	for attempt := 0; ; attempt++ {
+		err := c.doOnce(ctx, method, path, q, body, out)
+		e, ok := err.(*Error)
+		if err == nil || !ok || !e.Retryable() || attempt >= c.Retries {
+			return err
+		}
+		if method != http.MethodGet && !(e.Status == 429 && e.Code == "RATE_LIMITED") {
+			return err
+		}
+		wait := e.RetryAfter
+		if wait <= 0 {
+			wait = time.Duration(float64(500*time.Millisecond) * float64(int64(1)<<attempt) * (0.75 + rand.Float64()*0.5))
+		}
+		limit := c.MaxRetryDelay
+		if limit <= 0 {
+			limit = 10 * time.Second
+		}
+		if wait > limit {
+			return err
+		}
+		if c.OnRetry != nil {
+			c.OnRetry(attempt+1, wait, e)
+		}
+		t := time.NewTimer(wait)
+		select {
+		case <-ctx.Done():
+			t.Stop()
+			return ctx.Err()
+		case <-t.C:
+		}
+	}
+}
+
+// doOnce sends one request; body (when not nil) goes as JSON.
+func (c *Client) doOnce(ctx context.Context, method, path string, q url.Values, body any, out any) error {
 	u := strings.TrimRight(c.BaseURL, "/") + path
 	if len(q) > 0 {
 		u += "?" + q.Encode()
@@ -503,6 +549,12 @@ func (c *Client) do(ctx context.Context, method, path string, q url.Values, body
 	}
 	res, err := hc.Do(req)
 	if err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if ue, ok := err.(*url.Error); ok && ue.Timeout() {
+			return &Error{Code: "TIMEOUT", Message: err.Error()}
+		}
 		return &Error{Code: "NETWORK", Message: err.Error()}
 	}
 	defer res.Body.Close()
@@ -518,6 +570,9 @@ func (c *Client) do(ctx context.Context, method, path string, q url.Values, body
 		e := &Error{Status: res.StatusCode, Code: body.Error.Code, Message: body.Error.Message, Details: body.Error.Details}
 		if e.Code == "" {
 			e.Code = "INTERNAL"
+			if res.StatusCode == 429 {
+				e.Code = "RATE_LIMITED"
+			}
 			e.Message = res.Status
 		}
 		if s, err := strconv.Atoi(res.Header.Get("Retry-After")); err == nil {
