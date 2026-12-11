@@ -1,6 +1,6 @@
 {
   "$comment": "One place for the metadata every published package carries. Edit here, then run `node tools/sync-meta.mjs`; tools/sync-meta.test.mjs fails when a package.json differs. repository is permanent per published version: set it to the RouterHouse GitHub organization before the first publish.",
-  "repository": "https://github.com/gully-labs/routerhouse-sdk",
+  "repository": "https://github.com/routerhouse/routerhouse-sdk",
   "author": "Gully Labs <team@gullylabs.xyz> (https://gullylabs.xyz)",
   "license": "MIT",
   "engines": {

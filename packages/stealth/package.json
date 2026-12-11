@@ -11,11 +11,11 @@
   ],
   "homepage": "https://docs.routerhouse.xyz/",
   "bugs": {
-    "url": "https://github.com/gully-labs/routerhouse-sdk/issues"
+    "url": "https://github.com/routerhouse/routerhouse-sdk/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/gully-labs/routerhouse-sdk.git",
+    "url": "git+https://github.com/routerhouse/routerhouse-sdk.git",
     "directory": "packages/stealth"
   },
   "license": "MIT",
