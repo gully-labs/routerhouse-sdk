@@ -284,7 +284,7 @@ test('an API key is never sent over plain http (a local mock is fine)', () => {
 test('Solana: quote/order with chainId "solana" send base58 mints, dexes, taker; venues("solana")', async () => {
   const { SOLANA, SOL_MINT, resolveSolanaToken } = await import('../dist/index.js');
   const DEEP = 'DpyVL7crxmDAgKuCZ6heGVkPzGAWyx7fkRDRrASadeep';
-  const f = fake((u) => ({ body: u.pathname.endsWith('/venues') ? { chainId: 'solana', venues: [{ id: 'DEEPSWAP', contract: 'HCrCy6bzHhZ1b6bXwQAucEFkKXyzYMh3hgAR8UPrYSEP', enabled: true }] } : { chain: 'solana', outAmount: '7', routePlan: [] } }));
+  const f = fake((u) => ({ body: u.pathname.endsWith('/venues') ? { chainId: 'solana', venues: [{ id: 'DEEPSWAP', contract: 'HCrCy6bzHhZ1b6bXwQAucEFkKXyzYMh3hgAR8UPrYSEP', enabled: true }] } : { chain: 'solana', outAmount: '7', routePlan: [], ...(u.searchParams.get('closeInputAccount') ? { closeAccount: { requested: u.searchParams.get('closeInputAccount') === 'auto' ? 'auto' : true, applied: false, reason: 'not_full_balance', rentReclaimLamports: 0, feeLamports: 0 } } : {}) } }));
   const rh = new RouterHouse({ fetch: f.fetch });
   const q = await rh.quote({ chainId: SOLANA, inputMint: SOL_MINT, outputMint: DEEP, amount: 10_000_000n, dexes: ['DeepSwap', 'DEEP Curve'] });
   assert.equal(q.chain, 'solana');

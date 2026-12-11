@@ -2,6 +2,7 @@ package routerhouse
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -25,8 +26,13 @@ func TestQuoteAndErrors(t *testing.T) {
 	defer srv.Close()
 	c := New("rk_x")
 	c.BaseURL = srv.URL
-	q, err := c.GetQuote(context.Background(), QuoteParams{ChainID: "8453", InputToken: "0x0000000000000000000000000000000000000000", OutputToken: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", Amount: "10000000000000000", ExcludeVenues: []string{"A", "B"}})
+	raw, err := c.GetQuote(context.Background(), QuoteParams{ChainID: "8453", InputToken: "0x0000000000000000000000000000000000000000", OutputToken: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", Amount: "10000000000000000", ExcludeVenues: []string{"A", "B"}})
 	if err != nil {
+		t.Fatal(err)
+	}
+	// the answer is an EVM Quote or a Solana quote (oneOf): decode an EVM answer into Quote
+	var q Quote
+	if err := json.Unmarshal(*raw, &q); err != nil {
 		t.Fatal(err)
 	}
 	if q.OutAmount != "14531027" || len(q.Venues) != 1 || !q.Venues[0].Chosen {

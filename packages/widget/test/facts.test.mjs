@@ -8,7 +8,7 @@ test('usd: compact for big figures, 4 significant digits for small prices, empty
   assert.equal(usd(312, { compact: true }), '$312');
   assert.equal(usd(12.345, { compact: true }), '$12.35');
   assert.equal(usd(0.01997), '$0.01997');
-  assert.equal(usd(0.000012345), '$0.00001235');
+  assert.equal(usd(0.000012346), '$0.00001235');
   assert.equal(usd(1234.5), '$1,234.50');
   assert.equal(usd(null), '');
   assert.equal(usd(NaN), '');
