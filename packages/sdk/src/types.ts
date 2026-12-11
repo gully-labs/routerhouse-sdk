@@ -152,6 +152,8 @@ export interface Quote {
   /** false when the fair-price rule refuses the route or a token is a tokenised stock: no transaction is built. */
   tradable: boolean;
   tradableReason: string | null;
+  /** Present when a token is stock-linked without a verified wrapper record (found by address list or by its own symbol and name). */
+  stockLinked?: Record<string, unknown>;
 }
 
 export interface ReferenceSide {
@@ -232,10 +234,10 @@ export interface StockListItem {
   wrapper: WrapperFacts | null;
 }
 
-/** Tokenised stocks on a chain. Quotes only: stock trading through RouterHouse opens after audit and counsel. */
+/** Tokenised stocks on a chain. `tradable` says whether stock orders are open there right now; orders go through order(). */
 export interface StockList {
   chainId: number;
-  tradable: false;
+  tradable: boolean;
   tradableReason: string;
   stocks: StockListItem[];
   notes: string[];
@@ -449,4 +451,98 @@ export type EvmChain = Chain & { chainId: number };
 /** True for EVM chains; false for Solana. Use it before code that needs a numeric chain id. */
 export function isEvmChain<T extends { chainId: number | string }>(c: T): c is T & { chainId: number } {
   return typeof c.chainId === 'number';
+}
+
+// ---- coin facts, prices, wallet views, checks, alerts, follows (read the API reference for every field) -------------
+
+/** Coin facts for a token: what a coin card shows. Money is in USD; `unpriced` means no price could be read. */
+export interface TokenFacts {
+  chainId: number;
+  address: string;
+  symbol: string | null;
+  name: string | null;
+  decimals: number;
+  /** https only */
+  logo: string | null;
+  testToken: string | null;
+  priceUsd: number | null;
+  price: { usd: number; source: string; text: string } | null;
+  unpriced: boolean;
+  marketCapUsd: number | null;
+  marketCap: Record<string, unknown> | null;
+  /** Depth of the pool the route delivers the token from. thin = under $500. */
+  liquidity: { usd: number; thin: boolean; pool: string | null; text: string } | null;
+  change24hPct: number | null;
+  chart: { range: string; points: number[][]; source: string; text: string };
+  curve: { onCurve: boolean; venue: string | null; graduatesTo: string | null; routing: 'live' | 'not-listed' | (string & {}); text: string | null };
+  route: Record<string, unknown> | null;
+  readAt: string;
+  notes: string[];
+}
+
+export interface Price {
+  token: string;
+  symbol: string | null;
+  decimals: number | null;
+  usd: number | null;
+  fresh: boolean;
+  source: string | null;
+  label: string | null;
+  reason: string | null;
+  thin: boolean | null;
+  liquidityUsd: number | null;
+}
+
+export interface Portfolio {
+  address: string;
+  family: 'evm' | 'solana';
+  totalUsd: number;
+  unpricedTokens: number;
+  chains: Array<Record<string, unknown>>;
+  chainsNotRead: unknown[];
+  fills: Array<Record<string, unknown>>;
+  fillsAvailable: boolean;
+  notes: string[];
+}
+
+/** Automatic checks of one token. A clean result means "no red flags found", never more than that. */
+export interface TokenChecks {
+  chainId: number | 'solana';
+  chainName: string;
+  token: string;
+  symbol: string | null;
+  summary: { passed: number; found: number; notChecked: number; text: string };
+  checks: Array<Record<string, unknown>>;
+  price: Record<string, unknown>;
+  facts: Record<string, unknown>;
+  wording: string;
+  url: string;
+}
+
+export interface PriceAlertInput {
+  chainId: number | 'solana';
+  token: string;
+  type: 'above' | 'below' | 'move';
+  usd?: number;
+  pct?: number;
+  windowMin?: 15 | 60 | 240 | 1440;
+  direction?: 'up' | 'down' | 'either';
+  repeat?: boolean;
+  note?: string;
+}
+
+export interface PriceAlert {
+  id: string;
+  chainId: number | 'solana';
+  token: string;
+  symbol: string | null;
+  condition: Record<string, unknown>;
+  text: string;
+  note: string | null;
+  repeat: boolean;
+  state: 'active' | 'paused' | 'done';
+  lastCheck: Record<string, unknown> | null;
+  fired: number;
+  lastFiredAt: string | null;
+  createdAt: string;
 }

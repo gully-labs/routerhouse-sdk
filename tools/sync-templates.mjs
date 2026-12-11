@@ -9,7 +9,7 @@ import { join, relative, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-export const MAP = { backend: 'node-backend', nextjs: 'nextjs-swap', python: 'python', go: 'go', vite: 'vite-swap', bot: 'node-bot' };
+export const MAP = { backend: 'node-backend', nextjs: 'nextjs-swap', python: 'python', go: 'go', vite: 'vite-swap', bot: 'node-bot', telegram: 'telegram-bot', discord: 'discord-bot' };
 // also what running the examples leaves behind (tools/examples-check.sh runs before npm test in CI)
 const SKIP = /(^|\/)(node_modules|\.next|__pycache__|dist)(\/|$)|(^|\/)src\/vendor(\/|$)|(^|\/)public\/routerhouse-widget\.js$|\.test\.mjs$|^test_.*\.py$|_test\.go$|\.gitkeep$|routerhouse-widget-[\d.]+\.js$|(^|\/)next-env\.d\.ts$|(^|\/)package-lock\.json$|(^|\/)\.env(\.local)?$|\.tsbuildinfo$|(^|\/)routerhouse-example-go$/;
 

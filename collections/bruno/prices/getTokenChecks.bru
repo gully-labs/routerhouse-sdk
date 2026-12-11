@@ -1,0 +1,20 @@
+meta {
+  name: Automatic checks of one token (the public /safety page)
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/v1/safety/:chainId/:token
+  body: none
+  auth: none
+}
+
+params:path {
+  chainId: 8453
+  token: {{stockToken}}
+}
+
+headers {
+  Accept: application/json
+}

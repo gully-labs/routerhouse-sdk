@@ -1,0 +1,1 @@
+{ "name": "routerhouse-telegram-bot", "private": true, "type": "module", "license": "MIT", "scripts": { "start": "node index.mjs", "test": "node --test" }, "engines": { "node": ">=18" } }

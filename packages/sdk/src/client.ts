@@ -145,12 +145,12 @@ export class RouterHouse {
     return this.get(`/v1/order?${isSolana(params) ? solanaQuery(params as SolanaOrderParams) : query(params as OrderParams)}`, signal);
   }
 
-  /** Tokenised stocks on a chain, with the issuer's rules. Quotes only: stock trading opens after audit and counsel. */
+  /** Tokenised stocks on a chain, with the issuer's rules. `tradable` says whether stock orders are open there; orders go through order(). */
   stocks(chainId: number, signal?: AbortSignal): Promise<StockList> {
     return this.get(`/v1/stocks?chainId=${encodeURIComponent(String(chainId))}`, signal);
   }
 
-  /** A quote for buying or selling a stock token for a dollar amount, judged against a reference price. Never tradable yet. */
+  /** A quote for buying or selling a stock token for a dollar amount, judged against a reference price. A comparison only: build the order with order(). */
   stockQuote(p: StockQuoteParams, signal?: AbortSignal): Promise<StockQuote> {
     const q = new URLSearchParams();
     q.set('chainId', String(p.chainId));

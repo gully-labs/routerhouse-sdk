@@ -2,8 +2,8 @@
 
 Telegram, Discord and keeper bots that quote and build orders.
 
-- **Start from:** `examples/telegram-bot` (quotes + unsigned orders for the user's own address) and
-  `examples/node-bot` (price watch).
+- **Start from:** `examples/telegram-bot` (quotes + unsigned orders for the user's own address),
+  `examples/discord-bot` (slash commands, quotes only) and `examples/node-bot` (price watch).
 - **Quote loop:** at most one quote per pair every 10 s without a key; honour `Retry-After`. Identical quotes within a
   few seconds share one answer on our side, so polling faster gains nothing.
 - **Orders:** `GET /v1/order?…&taker=<user's address>` returns an unsigned transaction. Hand it to the user's wallet

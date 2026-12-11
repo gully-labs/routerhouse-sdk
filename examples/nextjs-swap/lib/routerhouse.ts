@@ -7,8 +7,9 @@ const API = process.env.ROUTERHOUSE_API ?? 'https://api.routerhouse.xyz';
 export async function rh<T>(path: string): Promise<T> {
   const key = process.env.ROUTERHOUSE_API_KEY;
   const r = await fetch(API + path, { headers: { accept: 'application/json', ...(key ? { 'x-api-key': key } : {}) }, cache: 'no-store' });
-  const j = await r.json();
-  if (!r.ok) throw Object.assign(new Error(j?.error?.message ?? `HTTP ${r.status}`), { status: r.status, code: j?.error?.code });
+  const j = await r.json().catch(() => null);
+  // the API's own code (BUSY, RATE_LIMITED, NO_ROUTE, ...) and Retry-After in seconds, for the caller to pass on
+  if (!r.ok) throw Object.assign(new Error(j?.error?.message ?? `HTTP ${r.status}`), { status: r.status, code: j?.error?.code ?? `HTTP_${r.status}`, retryAfter: Number(r.headers.get('retry-after')) || 0 });
   return j as T;
 }
 

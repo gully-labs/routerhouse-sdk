@@ -5,11 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>RouterHouse + Vite</title>
   <script src="/routerhouse-widget.js" defer></script>
-  <style>body { margin: 0; min-height: 100vh; display: grid; place-items: center; gap: 16px; background: #0b0b0c; color: #e8e6e1; font-family: system-ui, sans-serif; } table { border-collapse: collapse; font-size: 13px; } td, th { padding: 4px 12px; text-align: left; }</style>
+  <style>
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; align-content: center; gap: 16px; padding: 24px 16px; box-sizing: border-box; background: #0b0b0c; color: #e8e6e1; font-family: system-ui, sans-serif; }
+    table { border-collapse: collapse; font-size: 13px; } td, th { padding: 4px 12px; text-align: left; } caption { caption-side: top; text-align: left; padding: 0 12px 8px; opacity: .75; max-width: 60ch; }
+    ul { margin: 0; padding: 0 12px; list-style: none; font-size: 13px; max-width: 60ch; display: grid; gap: 4px; } a { color: inherit; }
+    label { font-size: 13px; display: flex; gap: 8px; align-items: center; } select { min-height: 44px; padding: 0 12px; font: inherit; }
+  </style>
 </head>
 <body>
-  <routerhouse-swap chain="8453" sell="ETH" buy="USDC" theme="dark"></routerhouse-swap>
+  <label>Chain <select id="chain" aria-label="Chain"></select></label>
+  <routerhouse-swap id="swap" chain="8453" sell="ETH" buy="USDC" theme="dark"></routerhouse-swap>
   <table id="venues" aria-label="Routes compared"></table>
+  <ul id="facts" aria-label="Quote facts"></ul>
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>

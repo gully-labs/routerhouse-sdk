@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // create-routerhouse: writes a small starter that uses RouterHouse by Gully Core. No dependencies; never asks for a key
-// or a private key. Usage: npm create routerhouse@latest my-app [-- --template node|web|backend|nextjs|vite|bot|python|go] [--chain base]
+// or a private key. Usage: npm create routerhouse@latest my-app [-- --template node|web|backend|nextjs|vite|bot|telegram|discord|python|go] [--chain base]
 import { mkdirSync, writeFileSync, readdirSync, readFileSync, existsSync, realpathSync, statSync } from 'node:fs';
 import { join, resolve, basename, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,7 +16,7 @@ export const PUBLISHED = { sdk: false, widget: false };
 export const WIDGET_FILE = 'routerhouse-widget-0.1.0.js';
 export const WIDGET_URL = `https://app.routerhouse.xyz/vendor/routerhouse-widget/${WIDGET_FILE}`;
 /** node + web are written here; the rest are copies of the repo's examples (templates/, kept equal by a test). */
-export const FOLDER_TEMPLATES = ['backend', 'nextjs', 'vite', 'bot', 'python', 'go'];
+export const FOLDER_TEMPLATES = ['backend', 'nextjs', 'vite', 'bot', 'telegram', 'discord', 'python', 'go'];
 export const TEMPLATES = ['node', 'web', ...FOLDER_TEMPLATES];
 const TEMPLATE_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'templates');
 export const API = 'https://api.routerhouse.xyz';
@@ -99,8 +99,10 @@ try {
   console.log(\`\${formatUnits(q.inAmount, tin.decimals)} \${tin.symbol} -> about \${formatUnits(q.outAmount, tout.decimals)} \${tout.symbol} on \${chainName(chainId, chains)}\`);
   for (const v of q.venues) console.log(\`\${v.chosen ? '>' : ' '} \${v.name}: \${formatUnits(v.netOutAmount ?? v.outAmount, tout.decimals)} after network fee\`);
   if (q.ranking) console.log(q.ranking.text);
+  if (q.fairPrice) console.log(\`fair price: \${q.fairPrice.verdict}\`);
+  if (q.safety) console.log(\`checks: \${q.safety.summary}\`);
 } catch (e) {
-  if (e instanceof RouterHouseError) { console.log(\`\${e.code}: \${e.message}\`); process.exit(e.code === 'NO_ROUTE' ? 0 : 1); }
+  if (e instanceof RouterHouseError) { console.log(\`\${e.code}: \${e.message}\${e.retryAfter ? \` (retry after \${e.retryAfter} s)\` : ''}\`); process.exit(e.code === 'NO_ROUTE' ? 0 : 1); }
   throw e;
 }
 `,
@@ -117,7 +119,7 @@ function fetchNode(common, name, chain) {
 // Node 18+, no dependencies. SELL / BUY: 0x addresses (0x000...000 = the native coin); AMOUNT in the smallest unit.
 const API = process.env.ROUTERHOUSE_API ?? 'https://api.routerhouse.xyz';
 const key = process.env.ROUTERHOUSE_API_KEY;
-const get = async (path) => { const r = await fetch(API + path, { headers: key ? { 'x-api-key': key } : {} }); const j = await r.json(); if (!r.ok) throw Object.assign(new Error(j?.error?.message ?? r.status), { code: j?.error?.code }); return j; };
+const get = async (path) => { const r = await fetch(API + path, { headers: key ? { 'x-api-key': key } : {} }); const j = await r.json().catch(() => null); if (!r.ok) throw Object.assign(new Error(j?.error?.message ?? r.status), { code: j?.error?.code ?? \`HTTP_\${r.status}\`, retryAfter: Number(r.headers.get('retry-after')) || 0 }); return j; };
 const chainId = Number(process.env.CHAIN ?? ${chain.chainId});
 const { chains } = await get('/v1/chains');
 if (!chains.some((c) => c.chainId === chainId)) { console.error(\`RouterHouse does not serve chain \${chainId}. Served: \${chains.map((c) => \`\${c.name} \${c.chainId}\`).join(', ')}\`); process.exit(1); }
@@ -129,7 +131,9 @@ try {
   console.log(\`\${q.inAmount} in -> about \${q.outAmount} out (smallest units) via \${q.route.venue}\`);
   for (const v of q.venues) console.log(\`\${v.chosen ? '>' : ' '} \${v.name}: \${v.netOutAmount ?? v.outAmount} after network fee\`);
   if (q.ranking) console.log(q.ranking.text);
-} catch (e) { console.log(\`\${e.code}: \${e.message}\`); process.exit(e.code === 'NO_ROUTE' ? 0 : 1); }
+  if (q.fairPrice) console.log(\`fair price: \${q.fairPrice.verdict}\`);
+  if (q.safety) console.log(\`checks: \${q.safety.summary}\`);
+} catch (e) { console.log(\`\${e.code}: \${e.message}\${e.retryAfter ? \` (retry after \${e.retryAfter} s)\` : ''}\`); process.exit(e.code === 'NO_ROUTE' ? 0 : 1); }
 `,
   };
 }
@@ -225,6 +229,8 @@ const HELP = `create-routerhouse: start a RouterHouse by Gully Core project
   npm create routerhouse@latest my-app -- --template nextjs     Next.js page: widget + server quote route + webhook route
   npm create routerhouse@latest my-app -- --template vite       Vite page: widget + the routes compared (hosted builds, hash-checked)
   npm create routerhouse@latest my-app -- --template bot        Node price-watch bot (quotes only)
+  npm create routerhouse@latest my-app -- --template telegram   Telegram bot: menu, chain picker, quotes, unsigned orders
+  npm create routerhouse@latest my-app -- --template discord    Discord bot: /quote and /venues, signed interactions
   npm create routerhouse@latest my-app -- --template python|go  quote + webhook check, standard library only
   options: --template ${TEMPLATES.join('|')}, --chain <short name or id> (node and web; any chain RouterHouse serves; default base)`;
 
@@ -235,7 +241,7 @@ async function main() {
   try {
     const r = create(o, process.cwd(), await loadChains());
     console.log(`${ORANGE('╱╲ RouterHouse')} project ready: ${r.dir} (${r.chain.name})`);
-    const NEXT = { node: PUBLISHED.sdk ? 'npm install && npm run quote' : 'npm run quote', web: 'npm start', backend: 'npm start', nextjs: 'npm install && npm run dev', vite: 'npm install && npm run dev', bot: 'npm start', python: 'python quote.py', go: 'go run .' };
+    const NEXT = { node: PUBLISHED.sdk ? 'npm install && npm run quote' : 'npm run quote', web: 'npm start', backend: 'npm start', nextjs: 'npm install && npm run dev', vite: 'npm install && npm run dev', bot: 'npm start', telegram: 'npm start   (a dry run until TELEGRAM_BOT_TOKEN is set)', discord: 'npm start   (needs DISCORD_PUBLIC_KEY)', python: 'python quote.py', go: 'go run .' };
     console.log(`next: cd ${o.dir} && ${NEXT[o.template]}`);
     return 0;
   } catch (e) { console.error(`error: ${e.message}`); return 1; }

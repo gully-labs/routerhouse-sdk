@@ -1,0 +1,24 @@
+meta {
+  name: Balances in USD and RouterHouse trade history for one wallet
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/v1/portfolio/:address
+  body: none
+  auth: none
+}
+
+params:query {
+  ~chainId: 8453
+  ~tokens: 
+}
+
+params:path {
+  address: 
+}
+
+headers {
+  Accept: application/json
+}

@@ -1,0 +1,20 @@
+meta {
+  name: Coin facts for a token (widgets and coin cards)
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/v1/tokens/:chainId/:address
+  body: none
+  auth: none
+}
+
+params:path {
+  chainId: 8453
+  address: 
+}
+
+headers {
+  Accept: application/json
+}
