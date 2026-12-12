@@ -1,3 +1,16 @@
+<!-- moved: this copy is archived. The repo lives at https://github.com/routerhouse/routerhouse-sdk -->
+<a href="https://github.com/routerhouse/routerhouse-sdk">
+<picture>
+  <source media="(prefers-color-scheme: dark) and (max-width: 600px)" srcset="brand/moved/moved-dark-narrow.svg">
+  <source media="(max-width: 600px)" srcset="brand/moved/moved-light-narrow.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="brand/moved/moved-dark.svg">
+  <img alt="RouterHouse by Gully Core: this repo moved to github.com/routerhouse/routerhouse-sdk. This copy is archived and read-only." src="brand/moved/moved-light.svg" width="100%">
+</picture>
+</a>
+
+> [!IMPORTANT]
+> **Moved to [github.com/routerhouse/routerhouse-sdk](https://github.com/routerhouse/routerhouse-sdk).** This copy is archived and read-only: open issues and pull requests there. Starters you can copy: [github.com/routerhouse/examples](https://github.com/routerhouse/examples).
+
 <p align="center">
   <a href="https://routerhouse.xyz"><img src="brand/npm/repo.gif" width="960" alt="RouterHouse by Gully Core: routerhouse-sdk. SDKs, CLI, widget and starters for the RouterHouse swap API."></a>
 </p>
